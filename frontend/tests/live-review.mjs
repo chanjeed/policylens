@@ -50,6 +50,17 @@ try {
   await tab("History");
   await page.locator(".history-list").getByText(/Analysis · Completed/i).waitFor();
   console.log("PASS: real worker analysis, deadline, quoted evidence, masked PDF, original and history", externalId);
+
+  const ask = async (question, expected) => {
+    await page.getByLabel("Question", { exact: true }).fill(question);
+    await tab("Ask copilot");
+    await page.getByRole("log").locator(".exchange-answer").filter({ hasText: expected }).waitFor();
+  };
+  await ask("What is missing for this lumbar MRI?", /Documentation to verify: conservative care summary/i);
+  await ask("Which expedited cases are at risk?", /expedited cases (are )?due within 24 hours/i);
+  const history = await page.request.get("/api" + path + "/copilot");
+  assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence"]);
+  console.log("PASS: lumbar MRI missing document, expedited risk and recorded intents");
 } finally {
   await browser.close();
 }
