@@ -1,0 +1,52 @@
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const errors: Record<string, string> = {
+  account_unavailable: "This demo account is unavailable.",
+  authentication_required: "Sign in again to continue.",
+  case_already_decided: "This case already has a final decision.",
+  case_not_found: "This case is unavailable for the current account.",
+  database_unavailable: "The workbench could not reach the database. Try again.",
+  decision_reason_required: "Enter a reason for this decision.",
+  distinct_second_reviewer_required: "A different physician must complete the second review.",
+  intake_editor_cannot_sign: "A reviewer who edited intake cannot sign this case.",
+  second_review_outcome_conflict: "The second reviewer must confirm the first outcome.",
+  stale_document_version: "The supporting documents changed. Review the latest version before signing again.",
+};
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
+  const response = await fetch(path, {
+    ...init, headers, cache: "no-store", credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+    const fallback = response.status === 422
+      ? "Check the required fields and file format."
+      : `The request could not be completed (${response.status}).`;
+    const message = typeof detail === "string" ? errors[detail] : undefined;
+    throw new ApiError(response.status, message || fallback);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export function post<T>(path: string, data: unknown) {
+  return api<T>(path, {
+    method: "POST",
+    body: data instanceof FormData ? data : JSON.stringify(data),
+  });
+}
+
+export function casePath(id: string) {
+  return `/api/cases/${encodeURIComponent(id)}`;
+}
+
+export function documentPath(caseId: string, documentId: string, page?: number) {
+  return `${casePath(caseId)}/documents/${encodeURIComponent(documentId)}${page ? `#page=${page}` : ""}`;
+}
