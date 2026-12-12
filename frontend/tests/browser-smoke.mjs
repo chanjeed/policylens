@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
@@ -44,9 +45,36 @@ try {
   await queuedCase.click();
   await waitForHeading(externalId);
   await waitForHeading("Information request draft");
+  await page.getByRole("region", { name: "Information request draft" }).getByText("Attachments", { exact: true }).waitFor();
   await page.getByText("Correct an intake field", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Policy & evidence" }).count(), 0);
   assert.equal(await page.getByRole("heading", { name: "Reviewer decision", exact: true }).count(), 0);
+
+  const detailUrl = new URL("/api" + new URL(page.url()).pathname, base).href;
+  const readCase = async () => {
+    const response = await page.request.get(detailUrl);
+    assert.equal(response.status(), 200);
+    return response.json();
+  };
+  const before = await readCase();
+  assert.ok(before.missing_fields.includes("attachments"));
+  await page.getByRole("button", { name: "Documents", exact: true }).click();
+  const pdf = new URL("../../dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-A.pdf", import.meta.url);
+  await page.getByLabel("Add supporting document").setInputFiles(fileURLToPath(pdf));
+  await page.getByRole("button", { name: "Upload PDF" }).click();
+  await page.getByText("Supporting document received.", { exact: true }).waitFor();
+  await page.getByText("Clinical document 1", { exact: true }).waitFor();
+  const after = await readCase();
+  for (const key of ["id", "received_at", "due_at"]) {
+    assert.ok(before[key]);
+    assert.equal(after[key], before[key], key);
+  }
+  assert.equal(after.document_version, before.document_version + 1);
+  assert.equal(after.documents.length, 1);
+  assert.equal(after.documents[0].version, after.document_version);
+  assert.ok(!after.missing_fields.includes("attachments"));
+  await capture("supporting-document");
+  console.log("PASS: attachment request, upload, version increment and unchanged case, receipt and deadline.");
 
   await account().selectOption("nurse");
   await page.getByRole("button", { name: "Policy & evidence" }).click();
