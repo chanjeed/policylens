@@ -24,7 +24,7 @@
 | 18 | 検索比較 | 同条件でPostgreSQL案とBM25案を比較 | 両案200件・同時受付比較合格 |
 | 19 | 機能CI | 失敗時にステージング昇格が止まることを確認 | ローカル合格・実CI保留 |
 | 20 | セキュリティCI | 失敗時にステージング昇格が止まることを確認 | ローカル判定合格、CI実行待ち |
-| 21 | 臨床安全・AI品質CI | 失敗時にステージング昇格が止まることを確認 | ローカル判定合格、CI実行待ち |
+| 21 | 臨床安全・AI品質CI | 失敗時にステージング昇格が止まることを確認 | ローカル合格・実CI保留 |
 | 22 | 全ゲート通過 | 同じ成果物の昇格とステージングのスモークを確認 | CI実行待ち |
 | 23 | 障害検知 | OCR停止中の受付、期限追跡、滞留を確認 | ローカル実ワーカー・PostgreSQL合格、復旧はM24 |
 | 24 | 復旧 | 影響案件を期限順に再処理し、再検査 | 未確認 |
@@ -100,6 +100,10 @@ ComposeのAPIに合成Eの画像PDFを送信し、202応答とPostgreSQL保存�
 ## 19 ローカル機能ゲート
 
 再ビルドした専用Compose環境で `FAILED_GATE=functional bash ops/check_release.sh functional` の合成コントロールがBLOCK、終了1。`FAILED_GATE=none` で同ゲートがPASS、終了0。20方針、200件、画面・API疎通、再送、機能14テストとChromium受付・追送・権限を確認。M19〜22のGitHub Actions起動と昇格証跡は利用者の指定で保留。
+
+## 21 ローカル臨床安全ゲート
+
+`bash ops/check_release.sh clinical` が終了0。審査・採点テスト9件、OCR 18/18、200件で基準499/600・正解引用540/559・誤承認推奨0・エラー0を再確認。`FAILED_GATE=clinical python3 ops/verify_gate_control.py clinical` はBLOCK、終了1。GitHub Actionsでの失敗実行と昇格停止は未検証。
 
 ## 01 合成データの確認
 
