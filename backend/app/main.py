@@ -1,0 +1,474 @@
+"""PolicyLens review API and synthetic demonstration sessions."""
+
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+import os
+import re
+from textwrap import wrap
+from typing import Annotated, Literal, NoReturn
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from reportlab.pdfgen.canvas import Canvas
+from sqlalchemy import case as sql_case, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from . import workflow
+from .api_auth import (
+    COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
+)
+from .api_presenters import FINAL_STATUSES, active_analysis, case_detail, case_summary, criteria_projection, redact, utc
+from .api_schemas import CopilotRequest, DecisionRequest, IntakeCorrection, PortalRequest, Reference, SessionRequest
+from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
+from .db import get_session
+from .documents import MAX_DOCUMENT_BYTES
+from .models import Analysis, Audit, Case, Document
+
+
+app = FastAPI(title="PolicyLens review API")
+Database = Annotated[Session, Depends(get_session)]
+DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+@app.middleware("http")
+async def browser_boundary(request: Request, call_next):
+    origins = {origin.strip() for origin in os.getenv("POLICYLENS_ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",")}
+    origin = request.headers.get("origin")
+    if request.method not in SAFE_METHODS and (
+        request.headers.get("sec-fetch-site") == "cross-site" or (origin and origin not in origins)
+    ):
+        response = JSONResponse({"detail": "cross_origin_request"}, status_code=403)
+    else:
+        response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Cookie"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if response.headers.get("Content-Type", "").startswith("application/pdf"):
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_input(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    return JSONResponse({"detail": "invalid_request"}, status_code=422)
+
+
+@app.exception_handler(SQLAlchemyError)
+async def _database_unavailable(_request: Request, _error: SQLAlchemyError) -> JSONResponse:
+    # A DB driver exception can include bound values from a clinical request.
+    return JSONResponse({"detail": "database_unavailable"}, status_code=503)
+
+
+def _record(
+    db: Session, principal: Principal | None, action: str, outcome: str, *,
+    case_id: str | None = None, details: dict | None = None,
+) -> None:
+    workflow.audit(db, actor_id=principal.account if principal else "anonymous",
+                   actor_role=principal.role if principal else "anonymous", action=action,
+                   case_id=case_id, outcome=outcome, details=details)
+    db.commit()
+
+
+def _deny(
+    db: Session, principal: Principal | None, action: str, code: str, *,
+    status: int = 403, case_id: str | None = None,
+) -> NoReturn:
+    db.rollback()
+    _record(db, principal, action, "denied", case_id=case_id, details={"code": code})
+    raise HTTPException(status, code)
+
+
+def session_principal(request: Request, db: Database) -> Principal:
+    principal = authenticate(db, request.cookies.get(COOKIE_NAME))
+    if principal is None:
+        _deny(db, None, "authentication", "session_required", status=401)
+    return principal
+
+
+Authenticated = Annotated[Principal, Depends(session_principal)]
+
+
+def _identifier(value: str) -> str | None:
+    try:
+        return str(UUID(value))
+    except ValueError:
+        return None
+
+
+def _case(db: Session, principal: Principal, case_id: str, action: str) -> Case:
+    reference = _identifier(case_id)
+    item = db.get(Case, reference) if reference else None
+    if item is None or (principal.role == "provider" and item.provider_id != principal.provider_id):
+        _deny(db, principal, action, "case_not_found", status=404, case_id=reference)
+    return item
+
+
+def _capability(db: Session, principal: Principal, role: str, action: str, case_id: str | None = None) -> None:
+    if not principal.permits(role):
+        _deny(db, principal, action, "permission_required", case_id=case_id)
+
+
+def _upload_bytes(file: UploadFile) -> bytes:
+    return file.file.read(MAX_DOCUMENT_BYTES + 1)
+
+
+def _submitter(db: Session, principal: Principal, requested: str | None) -> str:
+    _capability(db, principal, "intake", "submit")
+    if principal.provider_id and requested and requested != principal.provider_id:
+        _deny(db, principal, "submit", "provider_scope_required")
+    return principal.provider_id or requested or "provider-demo"
+
+
+def _profile(principal: Principal) -> dict:
+    return {"account": principal.account, "role": principal.role, "capabilities": principal.capabilities}
+
+
+@app.get("/health", include_in_schema=False)
+@app.get("/api/health")
+def health(db: Database) -> dict:
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "demo_accounts": demo_accounts_enabled()}
+
+
+@app.post("/api/session")
+def login(body: SessionRequest, request: Request, response: Response, db: Database) -> dict:
+    session = start_session(db, body.account)
+    if session is None:
+        _deny(db, None, "login", "account_unavailable", status=401)
+    principal, token = session
+    _record(db, principal, "login", "allowed")
+    response.set_cookie(
+        COOKIE_NAME, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
+        secure=request.url.scheme == "https" or os.getenv("POLICYLENS_SECURE_COOKIE") == "1",
+    )
+    return _profile(principal)
+
+
+@app.get("/api/session")
+def current_session(principal: Authenticated) -> dict:
+    return _profile(principal)
+
+
+@app.delete("/api/session")
+def logout(request: Request, response: Response, db: Database) -> dict:
+    principal = authenticate(db, request.cookies.get(COOKIE_NAME))
+    if principal is not None:
+        end_sessions(db, principal.account)
+        _record(db, principal, "logout", "allowed")
+    response.delete_cookie(COOKIE_NAME)
+    return {"signed_out": True}
+
+
+@app.post("/api/intakes/json", status_code=202)
+def submit_json(body: PortalRequest, db: Database, principal: Authenticated) -> dict:
+    provider_id = _submitter(db, principal, body.provider_id or body.provider_npi)
+    try:
+        item = workflow.intake_json(db, provider_id=provider_id, actor_id=principal.account,
+                                    actor_role=principal.role, payload=body.payload())
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "submit", error.code, status=error.status_code)
+    db.commit()
+    return case_summary(item)
+
+
+@app.post("/api/intakes/fax", status_code=202)
+def submit_fax(
+    db: Database, principal: Authenticated, file: Annotated[UploadFile, File()],
+    external_id: Annotated[Reference | None, Form()] = None,
+    provider_id: Annotated[Reference | None, Form()] = None,
+    urgency: Annotated[Literal["standard", "expedited"], Form()] = "standard",
+) -> dict:
+    sender = _submitter(db, principal, provider_id)
+    try:
+        item = workflow.intake_fax(
+            db, provider_id=sender, actor_id=principal.account, actor_role=principal.role,
+            filename=file.filename or "fax.pdf", data=_upload_bytes(file), external_id=external_id, urgency=urgency,
+        )
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "submit", error.code, status=error.status_code)
+    db.commit()
+    return case_summary(item)
+
+
+@app.get("/api/cases")
+def cases(db: Database, principal: Authenticated) -> dict:
+    query = select(Case)
+    if principal.provider_id:
+        query = query.where(Case.provider_id == principal.provider_id)
+    query = query.order_by(
+        sql_case((Case.status.in_(FINAL_STATUSES), 1), else_=0), Case.deadline_at, Case.received_at, Case.id,
+    ).limit(100)
+    results = [case_summary(item) for item in db.scalars(query)]
+    _record(db, principal, "queue_view", "allowed", details={"case_count": len(results)})
+    return {"cases": results}
+
+
+@app.get("/api/cases/{case_id}")
+def case_view(case_id: str, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "case_view")
+    result = case_detail(db, item, principal)
+    _record(db, principal, "case_view", "allowed", case_id=item.id)
+    return result
+
+
+@app.patch("/api/cases/{case_id}/intake-fields")
+def correct_intake(case_id: str, body: IntakeCorrection, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "intake_correction")
+    reference = item.id
+    if principal.role != "intake":
+        _deny(db, principal, "intake_correction", "intake_role_required", case_id=reference)
+    fields = body.model_dump(exclude_unset=True, exclude_none=True)
+    if not fields:
+        _deny(db, principal, "intake_correction", "no_intake_corrections", status=422, case_id=reference)
+    try:
+        item = workflow.correct_intake(db, case_id=reference, actor_id=principal.account, corrections=fields)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "intake_correction", error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return case_detail(db, item, principal)
+
+
+@app.get("/api/cases/{case_id}/identifiers")
+def case_identifiers(case_id: str, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "unmask")
+    _capability(db, principal, "unmask", "unmask", item.id)
+    _record(db, principal, "unmask", "allowed", case_id=item.id)
+    return {"member_id": item.member_id, "provider_id": item.provider_id}
+
+
+@app.post("/api/cases/{case_id}/documents", status_code=202)
+def upload_document(case_id: str, db: Database, principal: Authenticated, file: Annotated[UploadFile, File()]) -> dict:
+    item = _case(db, principal, case_id, "document_upload")
+    _capability(db, principal, "upload", "document_upload", item.id)
+    reference = item.id
+    try:
+        document = workflow.add_document(
+            db, case_id=reference, actor_id=principal.account, actor_role=principal.role,
+            filename=file.filename or "clinical-document.pdf", data=_upload_bytes(file),
+        )
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "document_upload", error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return {"id": document.id, "document_version": document.version}
+
+
+def _masked_pdf(item: Case, result: dict, document_id: str) -> bytes | None:
+    pages = {page["page"]: page["text"] for page in result.get("pages", [])
+             if page.get("document_id") == document_id and type(page.get("page")) is int
+             and 0 < page["page"] <= 200 and isinstance(page.get("text"), str)}
+    if not pages:
+        return None
+    output = BytesIO()
+    canvas = Canvas(output, pagesize=(612, 792), pageCompression=1)
+    canvas.setTitle("PolicyLens redacted clinical evidence")
+    for number in range(1, max(pages) + 1):
+        canvas.setFont("Helvetica-Bold", 12)
+        canvas.drawString(40, 752, f"Redacted clinical evidence | Source page {number}")
+        content = redact(item, pages[number]) if number in pages else "No validated text available on this page."
+        lines = [line for paragraph in content.splitlines() for line in wrap(paragraph, width=95)]
+        text_object = canvas.beginText(40, 725)
+        text_object.setFont("Helvetica", 9)
+        text_object.setLeading(11)
+        for line in lines[:58]:
+            text_object.textLine(line)
+        if len(lines) > 58:
+            text_object.textLine("[View the cited evidence in the review screen.]")
+        canvas.drawText(text_object)
+        canvas.showPage()
+    canvas.save()
+    return output.getvalue()
+
+
+@app.get("/api/cases/{case_id}/documents/{document_id}")
+def read_document(case_id: str, document_id: str, db: Database, principal: Authenticated) -> Response:
+    item = _case(db, principal, case_id, "document_view")
+    _capability(db, principal, "review_documents", "document_view", item.id)
+    reference = item.id
+    doc_id = _identifier(document_id)
+    row = db.scalar(select(Document.id).where(Document.id == doc_id, Document.case_id == reference))
+    if not row:
+        _deny(db, principal, "document_view", "document_not_found", status=404, case_id=reference)
+    analysis = active_analysis(db, item)
+    data = _masked_pdf(item, analysis.result, row) if analysis else None
+    if not data:
+        _deny(db, principal, "document_view", "masked_document_unavailable", status=409, case_id=reference)
+    _record(db, principal, "masked_document_view", "allowed", case_id=reference, details={"document_id": row})
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="clinical.pdf"'})
+
+
+@app.get("/api/cases/{case_id}/documents/{document_id}/original")
+def download_original(case_id: str, document_id: str, db: Database, principal: Authenticated) -> Response:
+    item = _case(db, principal, case_id, "unmasked_document_view")
+    _capability(db, principal, "unmask", "unmasked_document_view", item.id)
+    doc_id = _identifier(document_id)
+    data = db.scalar(select(Document.data).where(Document.id == doc_id, Document.case_id == item.id))
+    if not data:
+        _deny(db, principal, "unmasked_document_view", "document_not_found", status=404, case_id=item.id)
+    _record(db, principal, "unmasked_document_view", "allowed", case_id=item.id, details={"document_id": doc_id})
+    return Response(data, media_type="application/octet-stream", headers={
+        "Content-Disposition": 'attachment; filename="clinical-original.pdf"',
+        "Content-Security-Policy": "sandbox",
+    })
+
+
+@app.get("/api/cases/{case_id}/criteria")
+def case_criteria(case_id: str, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "criteria_view")
+    _capability(db, principal, "review_documents", "criteria_view", item.id)
+    analysis = active_analysis(db, item)
+    result = analysis.result if analysis else {}
+    _record(db, principal, "criteria_view", "allowed", case_id=item.id)
+    return {"criteria": criteria_projection(item, result), "policy": policy_summary(result)}
+
+
+@app.get("/api/cases/{case_id}/tools/{tool}")
+def read_tool(case_id: str, tool: ReadTool, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "copilot_tool")
+    _capability(db, principal, "copilot", "copilot_tool", item.id)
+    result = run_read_tool(db, item, tool)
+    _record(db, principal, "copilot_tool", "allowed", case_id=item.id, details={"tool": tool})
+    return {"tool": tool, "result": result}
+
+
+@app.get("/api/cases/{case_id}/audit")
+def case_audit(case_id: str, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "audit_view")
+    _capability(db, principal, "review_documents", "audit_view", item.id)
+    events = db.scalars(select(Audit).where(Audit.case_id == item.id).order_by(
+        Audit.created_at.desc(), Audit.id,
+    ).limit(100))
+    result = [{"event": e.action, "at": utc(e.created_at), "account": e.actor_id,
+               "role": e.actor_role, "outcome": e.outcome} for e in events]
+    _record(db, principal, "audit_view", "allowed", case_id=item.id)
+    return {"events": result}
+
+
+@app.post("/api/cases/{case_id}/decisions")
+def decide(case_id: str, body: DecisionRequest, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "decision")
+    _capability(db, principal, "decide", "decision", item.id)
+    reference = item.id
+    reason = redact(item, body.reason) if body.reason else None
+    try:
+        workflow.decide(db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
+                        outcome=body.outcome, reason=reason, document_version=body.document_version)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "decision", error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return case_detail(db, item, principal)
+
+
+_RISK_INTENT = re.compile(r"deadline|time limit|time remaining|\b72\b|expedit|期限|迅速|滞留|残り時間", re.I)
+_EVIDENCE_INTENT = re.compile(
+    r"mri|policy|evidence|document|criteri|coverage|missing|support|requirements|腰椎|基準|方針|根拠|不足|資料", re.I,
+)
+_TOOL_INTENTS: tuple[tuple[ReadTool, re.Pattern[str]], ...] = (
+    ("eligibility", re.compile(r"eligib|適格|加入資格", re.I)),
+    ("history", re.compile(r"history|prior submissions|履歴", re.I)),
+    ("code", re.compile(r"service code|procedure code|サービスコード|手技コード", re.I)),
+)
+_FOLLOW_UP = re.compile(r"^(?:why|why is that|please explain|なぜ|詳しく|理由は)\s*[?？。.]?$", re.I)
+_HISTORY_INTENTS = {"case_evidence", "expedited_risk", "unsupported_question", "eligibility", "history", "code"}
+
+
+def _due_answer(db: Session) -> str:
+    current = datetime.now(UTC)
+    recommendation = Analysis.result["recommendation"].as_string()
+    cases_at_risk = db.execute(select(Case, recommendation).outerjoin(
+        Analysis, (Analysis.case_id == Case.id) & (Analysis.document_version == Case.document_version),
+    ).where(
+        Case.urgency == "expedited", Case.status.notin_(FINAL_STATUSES),
+        Case.deadline_at <= current + timedelta(hours=24),
+    ).order_by(Case.deadline_at, Case.id).limit(25))
+    rows = []
+    for case, case_recommendation in cases_at_risk:
+        remaining = int((utc(case.deadline_at) - current).total_seconds() / 60)
+        remaining_text = f"{remaining} minutes remaining" if remaining >= 0 else f"{abs(remaining)} minutes overdue"
+        case_data = case_summary(case, result={"recommendation": case_recommendation})
+        rows.append(f"- {case_data['id']}: {remaining_text}. {case_data['reason']}")
+    return ("Expedited cases due within 24 hours or overdue:\n" + "\n".join(rows)
+            if rows else "No expedited cases are due within 24 hours or overdue.")
+
+
+def _evidence_answer(item: Case, analysis: Analysis | None) -> tuple[str, list[dict]]:
+    if analysis is None:
+        return "An analysis for the current document version is unavailable. A reviewer must verify the evidence.", []
+    result = analysis.result
+    criteria = criteria_projection(item, result)
+    pending = [criterion for criterion in criteria if criterion["status"] != "met"]
+    if not criteria:
+        return "A reviewer must confirm the applicable policy and evidence before making a decision.", []
+    selected = pending or criteria
+    citations = [criterion["citation"] for criterion in selected if criterion["citation"]]
+    policy = policy_summary(result) or {}
+    heading = f"Policy {policy['id']} (version {policy['version']}). " if policy.get("id") and policy.get("version") else ""
+    status = ("Evidence is missing, unclear, or does not satisfy one or more criteria." if pending
+              else "The published criteria have been matched with evidence. A reviewer must confirm the decision.")
+    lines = []
+    for criterion in selected:
+        citation = criterion["citation"]
+        source = f" (source page {citation['page']})" if citation else " (no verified citation)"
+        lines.append(f"- {criterion['description']}: {criterion['status']}{source}")
+        if criterion["status"] != "met" and criterion["required_documents"]:
+            lines.append("  Documentation to verify: " + ", ".join(criterion["required_documents"]))
+    return heading + status + "\n" + "\n".join(lines), citations
+
+
+def _copilot_events(db: Session, item: Case, principal: Principal):
+    return db.scalars(select(Audit).where(
+        Audit.case_id == item.id,
+        Audit.actor_id == principal.account,
+        Audit.action == "copilot",
+    ).order_by(Audit.created_at.desc(), Audit.id).limit(20))
+
+
+@app.get("/api/cases/{case_id}/copilot")
+def copilot_history(case_id: str, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "copilot")
+    _capability(db, principal, "copilot", "copilot", item.id)
+    turns = [
+        {"intent": event.details["intent"], "at": utc(event.created_at),
+         "document_version": event.details.get("document_version")}
+        for event in _copilot_events(db, item, principal)
+        if event.details.get("intent") in _HISTORY_INTENTS
+    ]
+    _record(db, principal, "copilot_history", "allowed", case_id=item.id)
+    return {"turns": turns}
+
+
+@app.post("/api/cases/{case_id}/copilot")
+def copilot(case_id: str, body: CopilotRequest, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "copilot")
+    _capability(db, principal, "copilot", "copilot", item.id)
+    question = redact(item, body.question)
+    tool = next((label for label, pattern in _TOOL_INTENTS if pattern.search(question)), None)
+    previous_intent = None
+    if _FOLLOW_UP.fullmatch(question):
+        previous_intent = next((
+            event.details.get("intent")
+            for event in _copilot_events(db, item, principal)
+            if event.details.get("document_version") == item.document_version
+            and event.details.get("intent") in {"case_evidence", "expedited_risk"}
+        ), None)
+    citations: list[dict] = []
+    if previous_intent == "expedited_risk" or _RISK_INTENT.search(question):
+        intent = "expedited_risk"
+        answer = _due_answer(db)
+    elif tool is not None:
+        intent = tool
+        answer = tool_answer(tool, run_read_tool(db, item, tool))
+    elif previous_intent == "case_evidence" or _EVIDENCE_INTENT.search(question):
+        intent = "case_evidence"
+        answer, citations = _evidence_answer(item, active_analysis(db, item))
+    else:
+        intent = "unsupported_question"
+        answer = "Ask about this case's policy evidence or expedited deadline risk."
+    _record(db, principal, "copilot", "allowed", case_id=item.id, details={
+        "intent": intent, "document_version": item.document_version, "citation_count": len(citations),
+    })
+    return {"answer": answer, "citations": citations}
