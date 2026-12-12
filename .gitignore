@@ -1,0 +1,34 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+node_modules/
+.next/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.artifacts/
+*.db
+*.sqlite3
+
+# Reference material stays in the local workspace.
+/Weekly Report/
+/AI-Powered_Prior_Authorization_Copilot.pdf
+/Prior_Authorization_Copilot_JA.pdf
+
+# Full source downloads and generated cohort data stay local.
+/dataset/current_lcd/
+/dataset/lcd_pdf/
+/dataset/mtsamples.csv
+/dataset/member_history/csv/
+/dataset/member_history/fhir/
+/dataset/member_history/metadata/
+/dataset/fax_packets/packets/
+/dataset/fax_packets/pilot/
+/dataset/pa_requests/generated/
+/dataset/historical_decisions/historical_decisions.csv

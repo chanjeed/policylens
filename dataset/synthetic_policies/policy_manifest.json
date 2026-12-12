@@ -1,0 +1,805 @@
+[
+  {
+    "policy_id": "SYN-001",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "imaging",
+    "service_codes": [
+      "SYN-SVC-001"
+    ],
+    "path": "pdf/SYN-001_v1_Lumbar_MRI.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient evaluation of the lumbar spine for the documented episode.",
+    "limitations": "Use this policy for lumbar studies. Refer other spinal regions to the applicable imaging policy.",
+    "documentation_page": 7,
+    "criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "criterion_text": "The clinician's note expressly requests Lumbar MRI.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 3
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "criterion_text": "The note documents at least six completed weeks of conservative care for the current episode, or documents a new or progressive motor deficit for that episode.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 4,
+        "supporting_pages": [
+          5
+        ]
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "criterion_text": "The submitted packet includes a conservative care summary.",
+        "required_documents": [
+          "conservative care summary"
+        ],
+        "page": 7
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-002",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "surgery",
+    "service_codes": [
+      "SYN-SVC-002"
+    ],
+    "path": "pdf/SYN-002_v1_Cataract_Extraction.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Extraction of a cataract where a clinician has documented functional impact.",
+    "limitations": "Evaluation visits and laser treatment after prior surgery are outside this extraction policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "criterion_text": "The clinician's note expressly requests Cataract Extraction.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "criterion_text": "The note documents a vision-related limitation in a daily activity.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "criterion_text": "The submitted packet includes a visual assessment report.",
+        "required_documents": [
+          "visual assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-003",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "surgery",
+    "service_codes": [
+      "SYN-SVC-003"
+    ],
+    "path": "pdf/SYN-003_v1_Total_Knee_Arthroplasty.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Request for primary total replacement of the symptomatic knee.",
+    "limitations": "Revision and partial replacement require separate review.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "criterion_text": "The clinician's note expressly requests Total Knee Arthroplasty.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "criterion_text": "The note documents at least eight completed weeks of nonsurgical management for the affected knee.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "criterion_text": "The submitted packet includes a knee assessment report.",
+        "required_documents": [
+          "knee assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-004",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "procedure",
+    "service_codes": [
+      "SYN-SVC-004"
+    ],
+    "path": "pdf/SYN-004_v1_Epidural_Steroid_Injection.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Spinal injection requested for documented radiating symptoms.",
+    "limitations": "Requests describing axial back pain alone do not satisfy the symptom criterion in this version.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "criterion_text": "The clinician's note expressly requests Epidural Steroid Injection.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "criterion_text": "The note documents leg pain radiating below the knee.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "criterion_text": "The submitted packet includes a spine examination note.",
+        "required_documents": [
+          "spine examination note"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-005",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "medication",
+    "service_codes": [
+      "SYN-SVC-005"
+    ],
+    "path": "pdf/SYN-005_v1_Botulinum_Toxin_Injection.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Injection requested to address focal muscle overactivity with a functional impact.",
+    "limitations": "Cosmetic requests and indications outside focal muscle overactivity require a separate policy review.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "criterion_text": "The clinician's note expressly requests Botulinum Toxin Injection.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "criterion_text": "The note documents a functional limitation caused by focal muscle overactivity.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "criterion_text": "The submitted packet includes a functional assessment report.",
+        "required_documents": [
+          "functional assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-006",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-006"
+    ],
+    "path": "pdf/SYN-006_v1_Positive_Airway_Pressure_Device.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Initial request for a PAP device for obstructive sleep apnea.",
+    "limitations": "Replacement equipment and continued supply requests are outside the initial review.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-006-C1",
+        "criterion_text": "The clinician's note expressly requests Positive Airway Pressure Device.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-006-C2",
+        "criterion_text": "The note records a completed sleep study supporting obstructive sleep apnea.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-006-C3",
+        "criterion_text": "The submitted packet includes a sleep study report.",
+        "required_documents": [
+          "sleep study report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-007",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-007"
+    ],
+    "path": "pdf/SYN-007_v1_Home_Oxygen_Equipment.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Initial request for oxygen equipment intended for home use.",
+    "limitations": "Portable-only requests and continuation after the initial period require separate review.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-007-C1",
+        "criterion_text": "The clinician's note expressly requests Home Oxygen Equipment.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-007-C2",
+        "criterion_text": "The note records two qualifying measurements explicitly identified by the reviewer as obtained at rest.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-007-C3",
+        "criterion_text": "The submitted packet includes a oxygen assessment report.",
+        "required_documents": [
+          "oxygen assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-008",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-008"
+    ],
+    "path": "pdf/SYN-008_v1_Wheelchair_Seating.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Custom seating component for a patient currently using a wheelchair.",
+    "limitations": "Requests for a new wheelchair base are outside this seating component policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-008-C1",
+        "criterion_text": "The clinician's note expressly requests Wheelchair Seating.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-008-C2",
+        "criterion_text": "The note documents a seating problem that persists with the current cushion.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-008-C3",
+        "criterion_text": "The submitted packet includes a seating assessment report.",
+        "required_documents": [
+          "seating assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-009",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "therapy",
+    "service_codes": [
+      "SYN-SVC-009"
+    ],
+    "path": "pdf/SYN-009_v1_Wound_Care.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient follow-up for a documented wound.",
+    "limitations": "An initial visit without longitudinal measurements uses a separate intake review route.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-009-C1",
+        "criterion_text": "The clinician's note expressly requests Wound Care.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-009-C2",
+        "criterion_text": "The note documents that the wound was measured at two visits.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-009-C3",
+        "criterion_text": "The submitted packet includes a wound assessment report.",
+        "required_documents": [
+          "wound assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-010",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "therapy",
+    "service_codes": [
+      "SYN-SVC-010"
+    ],
+    "path": "pdf/SYN-010_v1_Outpatient_Physical_Therapy.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient physical therapy requested to improve mobility.",
+    "limitations": "Home health and inpatient therapy are outside this outpatient policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-010-C1",
+        "criterion_text": "The clinician's note expressly requests Outpatient Physical Therapy.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-010-C2",
+        "criterion_text": "The note specifies a measurable mobility goal.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-010-C3",
+        "criterion_text": "The submitted packet includes a therapy plan of care.",
+        "required_documents": [
+          "therapy plan of care"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-011",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "imaging",
+    "service_codes": [
+      "SYN-SVC-011"
+    ],
+    "path": "pdf/SYN-011_v1_Shoulder_MRI.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient shoulder MRI for a documented functional concern.",
+    "limitations": "Other anatomic regions and repeat surveillance imaging fall outside this policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-011-C1",
+        "criterion_text": "The clinician's note expressly requests Shoulder MRI.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-011-C2",
+        "criterion_text": "The note documents persistent shoulder functional limitation at a follow-up visit.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-011-C3",
+        "criterion_text": "The submitted packet includes a shoulder examination report.",
+        "required_documents": [
+          "shoulder examination report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-012",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "surgery",
+    "service_codes": [
+      "SYN-SVC-012"
+    ],
+    "path": "pdf/SYN-012_v1_Spinal_Fusion.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Request for fusion at a specified spinal level.",
+    "limitations": "Requests without a proposed level require further clinical review.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-012-C1",
+        "criterion_text": "The clinician's note expressly requests Spinal Fusion.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-012-C2",
+        "criterion_text": "The note documents a proposed spinal level for the procedure.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-012-C3",
+        "criterion_text": "The submitted packet includes a surgical planning note.",
+        "required_documents": [
+          "surgical planning note"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-013",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-013"
+    ],
+    "path": "pdf/SYN-013_v1_Knee_Brace.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Knee orthosis requested for instability during ordinary activity.",
+    "limitations": "Routine replacement and requests solely for sports use are outside this policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-013-C1",
+        "criterion_text": "The clinician's note expressly requests Knee Brace.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-013-C2",
+        "criterion_text": "The note documents instability during a routine activity.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-013-C3",
+        "criterion_text": "The submitted packet includes a orthotic assessment report.",
+        "required_documents": [
+          "orthotic assessment report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-014",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "diagnostic",
+    "service_codes": [
+      "SYN-SVC-014"
+    ],
+    "path": "pdf/SYN-014_v1_Home_Sleep_Apnea_Test.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Initial request for an unattended sleep apnea test.",
+    "limitations": "Laboratory testing and repeat testing require a separate review pathway.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-014-C1",
+        "criterion_text": "The clinician's note expressly requests Home Sleep Apnea Test.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-014-C2",
+        "criterion_text": "The note documents witnessed breathing pauses during sleep.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-014-C3",
+        "criterion_text": "The submitted packet includes a sleep evaluation report.",
+        "required_documents": [
+          "sleep evaluation report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-015",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-015"
+    ],
+    "path": "pdf/SYN-015_v1_Continuous_Glucose_Monitor.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Request for a continuous glucose monitoring device with a defined monitoring objective.",
+    "limitations": "Supply replacement and quantity changes are handled separately from the initial device request.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-015-C1",
+        "criterion_text": "The clinician's note expressly requests Continuous Glucose Monitor.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-015-C2",
+        "criterion_text": "The note documents a monitoring goal agreed with the patient.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-015-C3",
+        "criterion_text": "The submitted packet includes a diabetes monitoring plan.",
+        "required_documents": [
+          "diabetes monitoring plan"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-016",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "therapy",
+    "service_codes": [
+      "SYN-SVC-016"
+    ],
+    "path": "pdf/SYN-016_v1_Outpatient_Occupational_Therapy.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient occupational therapy requested for a daily living limitation.",
+    "limitations": "Workplace accommodation assessments without a treatment request are outside this policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-016-C1",
+        "criterion_text": "The clinician's note expressly requests Outpatient Occupational Therapy.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-016-C2",
+        "criterion_text": "The note identifies a daily activity affected by the functional limitation.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-016-C3",
+        "criterion_text": "The submitted packet includes a occupational therapy assessment.",
+        "required_documents": [
+          "occupational therapy assessment"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-017",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "therapy",
+    "service_codes": [
+      "SYN-SVC-017"
+    ],
+    "path": "pdf/SYN-017_v1_Outpatient_Speech_Therapy.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Outpatient speech therapy for a documented communication concern.",
+    "limitations": "Swallowing-only treatment uses a separate review pathway.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-017-C1",
+        "criterion_text": "The clinician's note expressly requests Outpatient Speech Therapy.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-017-C2",
+        "criterion_text": "The note documents a measurable communication goal.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-017-C3",
+        "criterion_text": "The submitted packet includes a speech and language assessment.",
+        "required_documents": [
+          "speech and language assessment"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-018",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-018"
+    ],
+    "path": "pdf/SYN-018_v1_Home_Nebulizer.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Home nebulizer requested after a supervised device-use assessment.",
+    "limitations": "Replacement of existing nebulizer equipment is reviewed under a separate policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-018-C1",
+        "criterion_text": "The clinician's note expressly requests Home Nebulizer.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-018-C2",
+        "criterion_text": "The note documents difficulty using an existing handheld device after observed instruction.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-018-C3",
+        "criterion_text": "The submitted packet includes a device technique assessment.",
+        "required_documents": [
+          "device technique assessment"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-019",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "equipment",
+    "service_codes": [
+      "SYN-SVC-019"
+    ],
+    "path": "pdf/SYN-019_v1_Compression_Garment.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Fitting of a compression garment for a documented limb concern.",
+    "limitations": "Non-custom retail garments and routine replacements are outside this fitting policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-019-C1",
+        "criterion_text": "The clinician's note expressly requests Compression Garment.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-019-C2",
+        "criterion_text": "The note documents limb measurements taken for the proposed garment.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-019-C3",
+        "criterion_text": "The submitted packet includes a garment fitting report.",
+        "required_documents": [
+          "garment fitting report"
+        ],
+        "page": 1
+      }
+    ]
+  },
+  {
+    "policy_id": "SYN-020",
+    "version": "1",
+    "plan_id": "DEMO-HEALTH",
+    "service_type": "therapy",
+    "service_codes": [
+      "SYN-SVC-020"
+    ],
+    "path": "pdf/SYN-020_v1_Low_Vision_Rehabilitation.pdf",
+    "effective_date": "2026-12-12",
+    "scope": "Rehabilitation services for a functional limitation associated with reduced vision.",
+    "limitations": "Routine refraction and eyewear purchases are outside this rehabilitation policy.",
+    "documentation_page": 2,
+    "criteria": [
+      {
+        "criterion_id": "SYN-020-C1",
+        "criterion_text": "The clinician's note expressly requests Low Vision Rehabilitation.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-020-C2",
+        "criterion_text": "The note documents a daily activity limited by reduced vision.",
+        "required_documents": [
+          "clinician request note"
+        ],
+        "page": 1
+      },
+      {
+        "criterion_id": "SYN-020-C3",
+        "criterion_text": "The submitted packet includes a low vision assessment.",
+        "required_documents": [
+          "low vision assessment"
+        ],
+        "page": 1
+      }
+    ]
+  }
+]
