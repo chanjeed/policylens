@@ -1,0 +1,32 @@
+[
+  {
+    "requests": 2,
+    "concurrency": 1,
+    "p95_seconds": {
+      "receipt": 0.011,
+      "queue": 0.658,
+      "receipt_to_first_model": 2.207,
+      "receipt_to_analysis": 38.418,
+      "copilot": 0.008,
+      "embedding": 0.515,
+      "generation": 36.174
+    },
+    "generation_tokens": 334,
+    "input_tokens_reported": 7080
+  },
+  {
+    "requests": 2,
+    "concurrency": 2,
+    "p95_seconds": {
+      "receipt": 0.009,
+      "queue": 14.162,
+      "receipt_to_first_model": 15.67,
+      "receipt_to_analysis": 28.743,
+      "copilot": 0.003,
+      "embedding": 0.556,
+      "generation": 12.492
+    },
+    "generation_tokens": 334,
+    "input_tokens_reported": 7080
+  }
+]
