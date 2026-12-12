@@ -1,0 +1,47 @@
+{
+  "source": "labelled synthetic OCR covers",
+  "packets_attempted": 3,
+  "packets_evaluated": 3,
+  "fields": {
+    "diagnosis_codes": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "member_id": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "provider_id": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "service_code": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "service_date": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "urgency": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    }
+  },
+  "unlabelled_fields": [
+    "supporting_findings"
+  ],
+  "overall": {
+    "passed": 18,
+    "total": 18,
+    "rate": 1.0
+  },
+  "packet_p95_seconds": 1.053565999998682,
+  "errors": []
+}

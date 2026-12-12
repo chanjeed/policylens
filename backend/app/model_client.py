@@ -43,6 +43,16 @@ class OllamaClient:
         self.total_calls = 0
 
     def _post(self, route: str, body: dict, *, timeout: float, audit: Audit | None) -> dict:
+        # Only local stateless inference is replayable. Audit each transport attempt.
+        try:
+            return self._attempt(route, body, timeout=timeout, audit=audit)
+        except httpx.TimeoutException:
+            try:
+                return self._attempt(route, body, timeout=timeout, audit=audit)
+            except httpx.TimeoutException:
+                raise AnalysisUnavailable("Local inference timed out twice.") from None
+
+    def _attempt(self, route: str, body: dict, *, timeout: float, audit: Audit | None) -> dict:
         started = perf_counter()
         is_generation = route == "/api/chat"
         event = {
@@ -70,6 +80,8 @@ class OllamaClient:
                 if type(data.get(key)) is int and data[key] >= 0:
                     event[key] = data[key]
             return data
+        except httpx.TimeoutException:
+            raise
         except (httpx.HTTPError, ValueError):
             raise AnalysisUnavailable("Local model inference is temporarily unavailable.") from None
         finally:
@@ -107,7 +119,7 @@ class OllamaClient:
                     {"role": "user", "content": content},
                 ],
             },
-            timeout=80,
+            timeout=150,
             audit=audit,
         )
         try:

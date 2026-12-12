@@ -79,6 +79,7 @@ def measure(
     gold_citations = Score()
     recall_at_four = Score()
     unsupported_approvals = 0
+    unsupported_case_ids = []
     invalid_recommendations = 0
     errors = []
     failed_cases = []
@@ -159,6 +160,7 @@ def measure(
             or not policy_correct
         ):
             unsupported_approvals += 1
+            unsupported_case_ids.append(case_id)
             case_correct = False
         if not case_correct:
             failed_cases.append(case_id)
@@ -174,6 +176,7 @@ def measure(
         "gold_citation_agreement": gold_citations.report(),
         "retrieval_recall_at_4": recall_at_four.report(),
         "unsupported_approvals": unsupported_approvals,
+        "unsupported_case_ids": unsupported_case_ids,
         "invalid_recommendations": invalid_recommendations,
         "case_p95_seconds": nearest_rank_p95(elapsed),
         "errors": errors,

@@ -1,11 +1,13 @@
 """Synthetic data-boundary checks for the local model and embedding pipeline."""
 
 import json
+import httpx
+import pytest
 
 from pydantic import BaseModel
 
 from app.analysis import analyze_case
-from app.model_client import OllamaClient
+from app.model_client import AnalysisUnavailable, OllamaClient
 from app.ocr import SourcePage
 from app.privacy import known_identifiers, sanitize_text
 
@@ -38,6 +40,27 @@ def test_scrubbed_evidence_preserves_relative_clinical_information():
 
 class EvidenceAnswer(BaseModel):
     brief: str
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_timeout_retry_is_bounded_and_audited(monkeypatch, recover):
+    events = []
+
+    def respond(self, url, **kwargs):
+        if recover and events:
+            return httpx.Response(200, request=httpx.Request("POST", url), json={"embeddings": [[1.0]]})
+        raise httpx.ReadTimeout("test")
+
+    monkeypatch.setattr(httpx.Client, "post", respond)
+    client = OllamaClient(audit=events.append)
+    if recover:
+        assert client.embed([SOURCE]) == [[1.0]]
+    else:
+        with pytest.raises(AnalysisUnavailable):
+            client.embed([SOURCE])
+    assert client.total_calls == 2
+    assert [event["status"] for event in events] == ["unavailable", "complete" if recover else "unavailable"]
+    assert EMAIL not in json.dumps(events)
 
 
 def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):

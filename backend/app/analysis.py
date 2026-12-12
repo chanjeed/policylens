@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .ocr import SourcePage, UnreadableDocument, read_pdf
-from .policy_search import Passage, Policy, load_policies, policy_candidates, rank_passages
+from .policy_search import Passage, Policy, load_policies, policy_candidates, rank_passages, tokens
 from .privacy import as_date, dataset_root, known_identifiers, sanitize_text
 
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -268,6 +268,54 @@ def _paths(criterion):
     return [(f"{criterion.id}-{i}", rule) for i, rule in enumerate(criterion.any_of, 1)]
 
 
+OTHER_EPISODE = re.compile(r"\b(?:prior|previous|different|separate|unrelated) (?:episode|encounter)\b", re.I)
+NEGATIVE = re.compile(r"\b(?:no|not|never|without|only|excludes?|denies|absent)\b", re.I)
+
+
+def _check_evidence(policy, criterion, excerpt, status):
+    """Reject contradictions even when the model supplied an exact quotation."""
+    if UNRESOLVED_CONFLICT.search(excerpt) or OTHER_EPISODE.search(excerpt):
+        return "unclear"
+    quote = excerpt.casefold()
+    rule = criterion.text.casefold()
+    if "expressly requests" in rule:
+        if policy.title.casefold() not in quote:
+            return "unclear"
+        if re.search(r"\b(?:was |is )?not requested\b", quote):
+            return "not_met"
+        if not re.search(r"\brequest(?:ed|s)?\b", quote):
+            return "unclear"
+    elif rule.startswith("the submitted packet includes"):
+        if not all(name.casefold() in quote for name in criterion.required_documents):
+            return "unclear"
+        if re.search(r"\b(?:explicitly excludes|does not include|not attached)\b", quote):
+            return "not_met"
+    return status
+
+
+def _needs_corroboration(policy, criteria):
+    """Escalate weak lexical support and ambiguous negation instead of suggesting approval."""
+    for rule, item in zip(policy.criteria, criteria, strict=True):
+        quote = item["citation"]["excerpt"]
+        if NEGATIVE.search(quote):
+            # Negation can refer to a different path in the same paragraph.
+            sentences = re.split(r"(?<=[.!?])\s+", quote)
+            if not any(
+                len(set(tokens(path)) & set(tokens(sentence))) >= 3
+                and not NEGATIVE.search(sentence)
+                for path in rule.any_of for sentence in sentences
+            ):
+                return True
+        numbers = set(re.findall(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b",
+                                 rule.text.casefold()))
+        if numbers and not rule.any_of and not numbers.intersection(tokens(quote)):
+            return True
+        terms = set(tokens(item["criterion_text"])) - {"note", "documents", "records", "clinician", "documented"}
+        if len(terms & set(tokens(quote))) < 2:
+            return True
+    return False
+
+
 def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]]) -> list[dict]:
     counts = Counter(finding.criterion_id for finding in findings.findings)
     resolved = {finding.criterion_id: finding for finding in findings.findings
@@ -282,7 +330,7 @@ def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]])
             if not excerpt:
                 outcomes.append(("unclear", None))
             else:
-                status = "unclear" if UNRESOLVED_CONFLICT.search(excerpt) else finding.result
+                status = _check_evidence(policy, criterion, excerpt, finding.result)
                 outcomes.append((status, {"document_id": passage.document_id,
                                                  "page": passage.page, "excerpt": excerpt}))
         # Any verified path suffices. A negative requires evidence against every path.
@@ -443,7 +491,10 @@ def analyze_case(
         result["criteria"] and not result["review_flags"] and not result["missing_fields"]
         and all(item["result"] == "met" for item in result["criteria"])
     ):
-        result["recommendation"] = "approve"
+        if _needs_corroboration(policy, result["criteria"]):
+            result["review_flags"].append("clinical_corroboration_required")
+        else:
+            result["recommendation"] = "approve"
     for item in result["criteria"]:
         if item["result"] != "met" and item["criterion_text"].casefold().startswith("the submitted packet"):
             missing.update(item["required_documents"])
