@@ -2,7 +2,7 @@
 
 PolicyLens is a synthetic-data prototype for a health plan's prior-authorization workbench. Its two screens cover the deadline queue and the case review. FAX and portal submissions feed the same case model. The worker extracts evidence and suggests approval or clinical review. A physician records the final decision in this prototype.
 
-[Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [API endpoints (日本語)](docs/api-endpoints.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
+[Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [API endpoints (日本語)](docs/api-endpoints.md) · [RAG guide (日本語)](docs/rag.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
 
 ## Run locally
 
