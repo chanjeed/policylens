@@ -26,12 +26,30 @@
 | 20 | セキュリティCI | 失敗時にステージング昇格が止まることを確認 | 未確認 |
 | 21 | 臨床安全・AI品質CI | 失敗時にステージング昇格が止まることを確認 | 未確認 |
 | 22 | 全ゲート通過 | 同じ成果物の昇格とステージングのスモークを確認 | 未確認 |
-| 23 | 障害検知 | OCR停止中の受付、期限追跡、滞留を確認 | 未確認 |
+| 23 | 障害検知 | OCR停止中の受付、期限追跡、滞留を確認 | ローカル実ワーカー・PostgreSQL合格、復旧はM24 |
 | 24 | 復旧 | 影響案件を期限順に再処理し、再検査 | 未確認 |
 | 25 | 負荷試験 | 工程別P95、待ち時間、利用量を測定 | 未確認 |
 | 26 | README | 新しい環境で起動・テスト・データ準備を再現 | 未確認 |
 | 27 | 本番設計・リリース | ADR、スコープ表、残存リスク、例外を確認 | 未確認 |
 | 28 | 証跡とデモ | 2問と人の最終判断を通し、すべての要件を照合 | 未確認 |
+
+## 23 OCR停止中の検知と影響範囲
+
+2026-12-12、空の一時PostgreSQL 16にマイグレーションを適用し、FastAPIと別プロセスのワーカーを使用した。Popplerが利用でき、Tesseractが未導入の隔離環境で実行した。既存サービスの停止は行っていない。
+
+1. `python scripts/prepare_demo.py --variant E --output .artifacts/demo` と `python scripts/prepare_demo.py --variant B --output .artifacts/outage-B` で別々の合成FAXを生成する。同一PDFを別の受付番号で送ると409になる。EのPDFはテキスト層がなく、全2ページの画像化に成功した。
+2. デモのproviderでEを通常申請として送信し、`python -m app.worker` を起動する。監査に `analysis / retry_scheduled` が出た後、別の受付番号でBを迅速申請として送信する。両方の受付が成功した。優先度は受付時の指定を用いた。
+3. 下記の照会で最新資料版の滞留を確認する。2件とも4回試行後に `failed / analysis_unavailable`、案件は `needs_review` となった。ワーカーは稼働を継続し、一覧APIの順序は迅速、通常。両案件の受付時刻と期限（72時間、168時間）は初回応答と一致した。
+
+```sql
+SELECT c.id, c.status, c.received_at, c.deadline_at,
+       j.status AS job_status, j.attempts, j.error_code
+FROM cases c JOIN jobs j ON c.id = j.case_id AND c.document_version = j.document_version
+WHERE j.status IN ('queued', 'running', 'failed')
+ORDER BY c.deadline_at;
+```
+
+検知は監査とDB照会による手動確認。エラーコードだけではOCRとモデルの停止を区別できない。M24では同一環境で障害を再現し、実OCRとモデルを復旧して対象を再処理し、品質と漏えいの再検査まで行う。
 
 ## 01 合成データの確認
 
