@@ -1,0 +1,24 @@
+{
+  "mode": "synthetic controlled worker outage",
+  "intake_available_when_worker_stopped": true,
+  "while_stopped": {
+    "4f6b882f-2bb7-4115-b0be-01b3804850f2": "queued",
+    "a1a22109-7482-4a4a-97f0-c22d75b535b5": "queued"
+  },
+  "after_restart": {
+    "current_jobs": {
+      "4f6b882f-2bb7-4115-b0be-01b3804850f2": "completed",
+      "a1a22109-7482-4a4a-97f0-c22d75b535b5": "completed"
+    },
+    "completion_order": [
+      "a1a22109-7482-4a4a-97f0-c22d75b535b5",
+      "4f6b882f-2bb7-4115-b0be-01b3804850f2"
+    ]
+  },
+  "follow_up": [
+    "smoke",
+    "AI quality gate",
+    "PHI regression checks"
+  ],
+  "elapsed_seconds": 55.537
+}
