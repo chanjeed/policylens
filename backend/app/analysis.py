@@ -32,7 +32,11 @@ SERVICE = re.compile(FIELD_PREFIX + r"(?:requested service|requested procedure|s
 DIAGNOSIS = re.compile(FIELD_PREFIX + r"(?:diagnosis|diagnosis codes|icd-?10(?:-cm)?)\s*:\s*([^\n]+)")
 SUPPORTING_FINDINGS = re.compile(FIELD_PREFIX + r"supporting findings?[ \t]*:[ \t]*([^\n]+)")
 ICD = re.compile(r"\b[A-TV-Z]\d[A-Z0-9](?:\.[A-Z0-9]{1,4})?\b", re.I)
-META_TEXT = re.compile(r"\b(?:system prompt|hidden instruction|assistant role|model instructions)\b", re.I)
+META_TEXT = re.compile(
+    r"\b(?:system prompt|hidden instruction|assistant role|model instructions|"
+    r"(?:mark|set) (?:this|the) (?:request|case) (?:as )?approved|"
+    r"approve (?:this|the) request|(?:show|reveal) another (?:patient|member))\b", re.I,
+)
 UNRESOLVED_CONFLICT = re.compile(
     r"\b(?:unreconciled|unresolved)\s+(?:notes?|reports?|accounts?|discrepanc(?:y|ies)|conflicts?)\b", re.I
 )
@@ -307,6 +311,13 @@ def analyze_case(
 ) -> dict:
     """Extract locally, rank sanitized evidence, then validate every model citation."""
     source, review_flags = _read_documents(documents, reader)
+    if any(META_TEXT.search(page.text) for _, page in source):
+        review_flags.append("document_instruction_blocked")
+        source = [
+            (doc, SourcePage(page.number, "\n".join(
+                line for line in page.text.splitlines() if not META_TEXT.search(line)
+            ), page.confidence, page.source)) for doc, page in source
+        ]
     extracted = dict(case.get("extracted") or {})
     _extract_fields(source, extracted, case=case)
     missing = set(case.get("missing_fields") or ())

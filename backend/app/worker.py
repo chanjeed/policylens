@@ -170,6 +170,10 @@ def finish_job(db: Session, job_id: str, token: str, result: dict) -> None:
         case.missing_fields = missing
     case.status = "ready" if result["recommendation"] == "approve" and not case.missing_fields else "needs_review"
     db.add(Analysis(case_id=case.id, document_version=job.document_version, result=result))
+    if "document_instruction_blocked" in result.get("review_flags", []):
+        audit(db, actor_id="analysis-worker", actor_role="system", case_id=case.id,
+              action="document_instruction", outcome="denied",
+              details={"document_version": job.document_version})
     _release(job, "completed")
     audit(
         db, actor_id="analysis-worker", actor_role="system", action="analysis", case_id=case.id,
