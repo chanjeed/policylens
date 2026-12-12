@@ -2,11 +2,25 @@
 
 from pathlib import Path
 
-from app.analysis import Finding, Findings, _validate, analyze_case
+from app.analysis import Finding, Findings, Selections, _resolve, _sources, _validate, analyze_case
 from app.policy_search import Passage, load_policies
 
 DATASET = Path(__file__).resolve().parents[2] / "dataset" / "synthetic_policies"
 POLICY = next(policy for policy in load_policies() if policy.id == "SYN-001")
+
+
+def test_numbered_sources_preserve_conflict_and_reject_unranked_references():
+    raw = "History\nTreatment lasted six weeks.\nAnother note reports only\nfive weeks.\nFollow-up\nPending."
+    passage = Passage("P1", "doc", 2, " ".join(raw.split()))
+    sources = _sources([passage], {("doc", 2): raw})
+    assert sources["P1S1"] == ("P1", "History Treatment lasted six weeks. Another note reports only five weeks.")
+    selected = Selections(findings=[
+        dict(criterion_id="first", result="unclear", source="P1S1"),
+        dict(criterion_id="other", result="met", source="P1S1"),
+    ])
+    first, other = _resolve(selected, {"first": sources, "other": {}}).findings
+    assert first.excerpt == sources["P1S1"][1]
+    assert other.passage is None and other.excerpt is None
 
 
 def test_model_cannot_cite_a_passage_from_another_criterion():
@@ -15,13 +29,43 @@ def test_model_cannot_cite_a_passage_from_another_criterion():
     documentation = Passage("P3", "doc-a", 3, "Included supporting document: conservative care summary.")
     findings = Findings(findings=[
         Finding(criterion_id=POLICY.criteria[0].id, result="met", passage="P1", excerpt=request.text),
-        Finding(criterion_id=POLICY.criteria[1].id, result="met", passage="P1", excerpt=request.text),
+        Finding(criterion_id=POLICY.criteria[1].id + "-1", result="met", passage="P1", excerpt=request.text),
         Finding(criterion_id=POLICY.criteria[2].id, result="met", passage="P3", excerpt="A fabricated source."),
     ])
     review = _validate(POLICY, findings, [[request], [treatment], [documentation]])
     assert [criterion["result"] for criterion in review] == ["met", "unclear", "unclear"]
     assert review[0]["citation"] == {"document_id": "doc-a", "page": 1, "excerpt": request.text}
     assert all(item["citation"] is None for item in review[1:])
+
+
+def test_alternative_requires_verified_evidence_and_all_paths_for_a_negative():
+    source = Passage("P1", "doc", 2, "Treatment was not completed. A new motor deficit is documented.")
+    standard = Finding(criterion_id="SYN-001-C2-1", result="not_met", passage="P1",
+                       excerpt="Treatment was not completed.")
+    alternative = Finding(criterion_id="SYN-001-C2-2", result="met", passage="P1",
+                          excerpt="A new motor deficit is documented.")
+
+    def outcome(*items):
+        return _validate(POLICY, Findings(findings=list(items)), [[], [source], []])[1]
+
+    assert outcome(standard)["result"] == "unclear"
+    assert outcome(standard, alternative)["result"] == "met"
+    assert outcome(standard, alternative)["citation"]["excerpt"] == alternative.excerpt
+    assert outcome(standard, alternative.model_copy(update={"passage": "P2"}))["result"] == "unclear"
+    assert outcome(standard, alternative, alternative)["result"] == "unclear"
+
+
+def test_unresolved_conflict_retains_citation_and_requires_review():
+    quote = "Unreconciled reports describe different durations."
+    source = Passage("P1", "doc", 1, quote)
+    for status in ("met", "not_met"):
+        findings = Findings(findings=[
+            Finding(criterion_id=f"SYN-001-C2-{path}", result=status, passage="P1", excerpt=quote)
+            for path in (1, 2)
+        ])
+        result = _validate(POLICY, findings, [[], [source], []])[1]
+        assert result["result"] == "unclear"
+        assert result["citation"]["excerpt"] == quote
 
 
 class StubClinicalModel:
@@ -36,16 +80,17 @@ class StubClinicalModel:
         excerpts = [
             "Requested service: Lumbar MRI.",
             "The note documents six completed weeks of conservative care for this episode.",
+            None,
             "Included supporting document: conservative care summary.",
         ]
         assessments = []
         for criterion, excerpt in zip(options["payload"]["criteria"], excerpts, strict=True):
             assert criterion["policy_excerpts"]
-            passage = next(item for item in criterion["evidence"] if excerpt in item["text"])
-            assessments.append(Finding(
-                criterion_id=criterion["criterion_id"], result="met",
-                passage=passage["passage"], excerpt=excerpt,
-            ))
+            if excerpt is None:
+                assessments.append(dict(criterion_id=criterion["criterion_id"], result="unclear", source="NONE"))
+                continue
+            source = next(key for key, text in criterion["evidence"].items() if excerpt in text)
+            assessments.append(dict(criterion_id=criterion["criterion_id"], result="met", source=source))
         return schema(findings=assessments)
 
 

@@ -2,6 +2,10 @@
   {
     "number": 1,
     "title": "Lumbar MRI",
+    "any_of": [
+      "At least six completed weeks of conservative care for the current episode.",
+      "A new or progressive motor deficit for the current episode."
+    ],
     "service_type": "imaging",
     "criterion": "The note documents at least six completed weeks of conservative care for the current episode, or documents a new or progressive motor deficit for that episode.",
     "document": "conservative care summary",

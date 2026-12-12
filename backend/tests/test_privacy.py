@@ -105,8 +105,7 @@ def test_document_recommendation_is_not_evidence_or_a_decision():
                     {
                         "criterion_id": item["criterion_id"],
                         "result": "met",
-                        "passage": item["evidence"][0]["passage"],
-                        "excerpt": "There are six completed weeks of conservative care.",
+                        "source": "P99S99",
                     }
                     for item in payload["criteria"]
                 ],

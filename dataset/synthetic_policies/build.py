@@ -137,6 +137,8 @@ def build_policy(item):
             for index, criterion in enumerate(criteria, 1)
         ],
     }
+    if item.get("any_of"):
+        metadata["criteria"][1]["any_of"] = item["any_of"]
     if layout:
         alternative_page = layout["alternative_page"]
         if f"{policy_id}-C2" not in pages[alternative_page-1]:

@@ -25,6 +25,7 @@ class Criterion:
     required_documents: tuple[str, ...]
     page: int
     supporting_pages: tuple[int, ...]
+    any_of: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,7 @@ def load_policies(root: Path | None = None) -> tuple[Policy, ...]:
             limitations=row["limitations"],
             criteria=tuple(
                 Criterion(item["criterion_id"], item["criterion_text"], tuple(item["required_documents"]),
-                          item["page"], tuple(item.get("supporting_pages", ())))
+                          item["page"], tuple(item.get("supporting_pages", ())), tuple(item.get("any_of", ())))
                 for item in row["criteria"]
             ),
         )

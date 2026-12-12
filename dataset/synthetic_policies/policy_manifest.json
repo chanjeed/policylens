@@ -28,6 +28,10 @@
           "clinician request note"
         ],
         "page": 4,
+        "any_of": [
+          "At least six completed weeks of conservative care for the current episode.",
+          "A new or progressive motor deficit for the current episode."
+        ],
         "supporting_pages": [
           5
         ]
