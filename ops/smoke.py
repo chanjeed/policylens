@@ -61,7 +61,7 @@ def wait_for_health(client: Client, timeout: float = 90) -> None:
         try:
             if client.api("GET", "/api/health").get("status") == "ok":
                 return
-        except (URLError, ValueError, TimeoutError):
+        except (ConnectionError, URLError, ValueError, TimeoutError):
             pass
         time.sleep(1)
     raise TimeoutError("PolicyLens API did not become healthy")

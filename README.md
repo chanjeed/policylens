@@ -11,11 +11,15 @@ Use Docker with Compose, and work from the repository root. Building the images 
 ~~~sh
 export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 24)"
 docker compose build api frontend
+docker compose pull db ollama
 docker compose up --pull never -d ollama
-docker compose exec -T ollama ollama show qwen2.5:7b
-docker compose exec -T ollama ollama show all-minilm
+docker compose exec -T ollama ollama pull qwen2.5:7b
+docker compose exec -T ollama ollama pull all-minilm
 docker compose up --no-build --pull never -d api worker frontend
+bash ops/check_stack.sh
 ~~~
+
+Run these commands in the same shell. Generate the password only when initializing a fresh database volume. On subsequent starts, supply the same password from your local secret manager. The last step requires Python 3 on the host, creates a synthetic request, checks the UI proxy and database, and calls both models from the worker. For occupied ports, export `POLICYLENS_UI_PORT` and `POLICYLENS_API_PORT` before starting Compose.
 
 The model checks expect the weights to be provisioned on the local Ollama service. The workbench is at http://localhost:3000 and OpenAPI at http://localhost:8000/docs. The database has no host port in Compose. Compose enables passwordless synthetic demo accounts, with the browser and API bound to loopback. Keep this profile local and use only synthetic or public data. The database password is an ephemeral shell variable. The API uses a process-local session signing key unless a sufficiently long signing secret is provided. A restart invalidates those sessions.
 
