@@ -1,0 +1,314 @@
+# PolicyLens API エンドポイントガイド
+
+PolicyLens の FastAPI 実装を対象に、申請の受付から医師の最終判断までを説明する。例はすべてローカルの合成データ用。実際の患者情報は使用しない。
+
+- [最初に試す操作](#最初に試す操作)
+- [エンドポイントと権限の一覧](#エンドポイントと権限の一覧)
+- [受付と重複処理](#受付と重複処理)
+- [案件の確認と資料の更新](#案件の確認と資料の更新)
+- [RAGの判定とコパイロット](#ragの判定とコパイロット)
+- [最終判断と監査](#最終判断と監査)
+- [エラー対応](#エラー対応)
+
+## 最初に試す操作
+
+| 接続先 | 標準のCompose設定 | ローカル検証用のポート設定例 |
+|---|---|---|
+| 審査画面 | [localhost:3000](http://localhost:3000) | [127.0.0.1:33127](http://127.0.0.1:33127) |
+| APIのベースURL | `http://localhost:8000` | `http://127.0.0.1:38127` |
+| Swagger UI | [API仕様](http://localhost:8000/docs) | [検証用API仕様](http://127.0.0.1:38127/docs) |
+| OpenAPI定義 | [openapi.json](http://localhost:8000/openapi.json) | [検証用openapi.json](http://127.0.0.1:38127/openapi.json) |
+
+[起動手順](../README.md#run-locally)を参照。画面は同じホストの `/api/` を通してFastAPIを呼び出す。以下の手順ではAPIに直接接続する。
+
+**RAGの結果を確認するなら、まず既存案件の閲覧から始める。** 新しいAI処理を起動せずに、根拠の引用と元ページの対応を確認できる。次の例はリポジトリ直下でPython 3と `httpx` を使って実行する。セッションCookieはメモリ内だけで保持する。
+
+```python
+import httpx
+
+base = "http://127.0.0.1:38127"  # 標準設定では http://localhost:8000
+with httpx.Client(base_url=base, timeout=15, trust_env=False) as api:
+    print(api.get("/api/health").raise_for_status().json())
+    api.post("/api/session", json={"account": "nurse"}).raise_for_status()
+    cases = api.get("/api/cases").raise_for_status().json()["cases"]
+    for case in cases:
+        if case.get("service_code") != "SYN-SVC-001":
+            continue
+        path = "/api/cases/" + case["id"]
+        review = api.get(path + "/criteria").raise_for_status().json()
+        if not review["criteria"]:
+            continue
+        print(case["id"], review["policy"])
+        for criterion in review["criteria"]:
+            print(criterion["criterion_id"], criterion["status"])
+            citation = criterion["citation"]
+            if citation:
+                print(citation["text"])
+                print(f'{path}/documents/{citation["document_id"]}#page={citation["page"]}')
+        answer = api.post(path + "/copilot", json={"question": "腰椎MRIの不足資料は？"})
+        print(answer.raise_for_status().json()["answer"])
+        break
+    else:
+        print("一覧に判定済みの腰椎MRI案件がありません。下の受付手順を確認してください。")
+```
+
+表示されるPDFのパスも認証が必要。ブラウザで開く場合は同じホストで審査ロールにログインし、案件詳細の **Policy & evidence → Evidence · p. 1** などから開く。Pythonのセッションはブラウザには共有されない。閲覧・質問は監査に記録される。
+
+### 新規の合成案件を登録する場合
+
+[デモ生成スクリプト](../scripts/prepare_demo.py) を `python scripts/prepare_demo.py --variant E` で実行すると、`.artifacts/demo/portal.json` と `fax.pdf` が生成される。次の例は受付を実際に登録するため、専用の検証環境でのみ使う。
+
+```python
+from pathlib import Path
+import json
+import httpx
+
+base = "http://127.0.0.1:38127"
+with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
+    api.post("/api/session", json={"account": "provider"}).raise_for_status()
+    payload = json.loads(Path(".artifacts/demo/portal.json").read_text())
+    response = api.post("/api/intakes/json", json=payload).raise_for_status()
+    case = response.json()
+    print(response.status_code, case["id"], case["document_version"], case["due_at"])
+```
+
+`202 Accepted` は受付成功を表す。別ワーカーが資料を読み取り、該当する方針と臨床資料の根拠を検索し、基準ごとに判定する。処理後に上の閲覧例を再実行する。特定の案件を確認するには、受付で返った `id` を直接 `/api/cases/{case_id}/criteria` に指定する。合成Eの期待値は腰椎MRIの依頼と保存療法の2基準が `met`、保存療法の要約の添付が `unclear`。医師の最終判断はまだ記録されない。
+
+## エンドポイントと権限の一覧
+
+表は現行のデモ実装で許可される操作を示す。○は許可、×は権限なし、△は自分の医療提供者IDの案件だけ。案件の確定状態や資料版によっては、○・△でも更新できない。HTTPメソッドとパスの組み合わせで数える。
+
+### 接続・認証
+
+| メソッド | パス | 成功 | 説明 |
+|---|---|---|---|
+| GET | `/api/health` | 200 | 未認証でAPIとDBの接続、デモ認証の有効状態を確認 |
+| GET | `/health` | 200 | 同じ処理を呼ぶ別名。OpenAPIには非掲載 |
+| POST | `/api/session` | 200 | デモアカウントでログイン。Cookieを設定 |
+| GET | `/api/session` | 200 | 現在のアカウント、ロール、権限を確認。認証必須 |
+| DELETE | `/api/session` | 200 | ログアウト。有効なセッションの場合は同じデモアカウントの全セッションが失効 |
+
+`GET /api/health` の例は `{"status":"ok","demo_accounts":true}`。ワーカーの稼働、OCRの成否、モデルの疎通はこの応答では分からない。
+
+`POST /api/session` の入力は `{"account":"nurse"}`。デモ認証は `POLICYLENS_DEMO_ACCOUNTS=1` のときに有効。セッションは有効期間8時間の署名付きHttpOnly Cookieで、サーバー側でも失効を検査する。Cookieの値をログや共有資料に残さない。
+
+```json
+{
+  "account": "nurse",
+  "role": "nurse",
+  "capabilities": ["upload", "review_documents", "copilot"]
+}
+```
+
+| 表中のロール | ログイン時の `account` | 備考 |
+|---|---|---|
+| 提供者 | `provider`、`other-provider` | それぞれ `provider-demo`、`provider-other` に限定 |
+| 受付 | `intake` | 受付情報を訂正できる |
+| 看護師 | `nurse` | マスク済み資料と基準を確認できる |
+| 医師 | `physician`、`second-physician` | どちらも医師ロール。別アカウントで第二審査を行える |
+
+### 業務API
+
+すべて認証必須。`{case_id}` は受付応答の `id`、`{document_id}` は資料の `id` で、どちらもUUID。本文は指定がない限りJSON。
+
+| メソッド | パス | 成功 | 提供者 | 受付 | 看護師 | 医師 | 用途 |
+|---|---|---|:---:|:---:|:---:|:---:|---|
+| POST | `/api/intakes/json` | 202 | △ | ○ | × | × | ポータル申請を受け付ける |
+| POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
+| GET | `/api/cases` | 200 | △ | ○ | ○ | ○ | 審査キューを取得する |
+| GET | `/api/cases/{case_id}` | 200 | △ | ○ | ○ | ○ | ロールに応じた案件詳細を取得する |
+| PATCH | `/api/cases/{case_id}/intake-fields` | 200 | × | ○ | × | × | 受付内容を訂正する |
+| GET | `/api/cases/{case_id}/identifiers` | 200 | × | × | × | ○ | 患者・医療提供者の識別子を表示する |
+| POST | `/api/cases/{case_id}/documents` | 202 | △ | ○ | ○ | ○ | 資料を追送する |
+| GET | `/api/cases/{case_id}/documents/{document_id}` | 200 | × | × | ○ | ○ | マスク済みPDFを表示する |
+| GET | `/api/cases/{case_id}/documents/{document_id}/original` | 200 | × | × | × | ○ | 原本をダウンロードする |
+| GET | `/api/cases/{case_id}/criteria` | 200 | × | × | ○ | ○ | 適用方針・基準判定・引用を確認する |
+| GET | `/api/cases/{case_id}/tools/{tool}` | 200 | × | × | ○ | ○ | 参照ツールを呼び出す |
+| POST | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 案件や迅速期限について質問する |
+| GET | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 自分の質問意図の履歴を確認する |
+| POST | `/api/cases/{case_id}/decisions` | 200 | × | × | × | ○ | 医師の判断を記録する |
+| GET | `/api/cases/{case_id}/audit` | 200 | × | × | ○ | ○ | 案件の監査イベントを取得する |
+
+## 受付と重複処理
+
+### ポータル申請
+
+`POST /api/intakes/json` の本文例。下記は添付なしのため受付の確認に使う。引用を検証する場合は冒頭の添付付きデモを使う。
+
+```json
+{
+  "external_id": "DEMO-REQUEST-001",
+  "submission_id": "DEMO-SUBMISSION-001",
+  "member_id": "SYN-MEMBER-001",
+  "provider_id": "provider-demo",
+  "plan_id": "DEMO-HEALTH",
+  "service_code": "SYN-SVC-001",
+  "diagnosis_codes": ["M54.50"],
+  "urgency": "expedited"
+}
+```
+
+- `external_id` は提供者側の受付番号。同じ提供者・同じ受付番号ならFAXとJSONを同一案件にまとめる。入力の `case_id` は `external_id` 省略時の別名。後続のURLには応答の内部UUIDを使う。
+- `submission_id` は送信単位の重複判定キー。省略時は内容のハッシュを使う。同じ内容の再送では初回の受付時刻を維持する。内容を変えて同じ送信キーを使うと409。
+- `urgency` は `standard`（既定、168時間）または `expedited`（72時間）。期限は初回受付から計算する。
+- `diagnosis_codes` は最大30件。`documents` は最大4件の配列で、各要素に `filename` とPDFをBase64化した `content_base64` を指定する。デコード後の上限は1ファイル40MiB。
+- `estimated_cost` は0〜10,000,000の整数。第二審査の判定に使う。その他の入力制約は[リクエスト定義](../backend/app/api_schemas.py)を参照。
+
+### FAX申請
+
+`POST /api/intakes/fax` は `multipart/form-data`。必須の `file` にPDFを1件指定する。任意項目は `external_id`、`provider_id`、`urgency`。同じ提供者で同一PDFを再送するときは、受付番号と優先度も揃える。同一PDFを別番号で送ると409になる。
+
+```python
+# 冒頭と同様に、providerでログイン済みのhttpx.Clientをapiとする。
+with open(".artifacts/demo/fax.pdf", "rb") as pdf:
+    response = api.post(
+        "/api/intakes/fax",
+        files={"file": ("fax.pdf", pdf, "application/pdf")},
+        data={"external_id": "POLICYLENS-DEMO-MRI", "urgency": "expedited"},
+    )
+    print(response.raise_for_status().json()["id"])
+```
+
+### 受付応答の例（抜粋）
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "external_id": "DEMO-REQUEST-001",
+  "status": "needs_review",
+  "urgency": "expedited",
+  "received_at": "2026-12-12T09:00:00Z",
+  "due_at": "2026-12-15T09:00:00Z",
+  "document_version": 1
+}
+```
+
+## 案件の確認と資料の更新
+
+`GET /api/cases` は `{"cases":[...]}` を返す。未確定案件を先に、期限、受付時刻、IDの順に並べ、最大100件を返す。現行APIにページ送りはない。既知の案件はIDで直接参照できる。
+
+`GET /api/cases/{case_id}` で返る情報は次のとおり。
+
+| 対象 | 主な項目 |
+|---|---|
+| 全ロール | 受付概要、`missing_fields`。提供者には自分の案件だけを返す |
+| 受付・看護師・医師 | ロール別の抽出項目 `fields`、資料一覧 `documents`。一覧には資料ID、表示名、版が入る |
+| 看護師・医師 | `policy_id`、`policy_version`、`criteria`、`ai_recommendation`、`final_decision`、`second_review_pending`、主要履歴 `history`（最大20件） |
+
+- **訂正**。受付が `PATCH /api/cases/{case_id}/intake-fields` に例として `{"urgency":"expedited"}` を送る。ほかに `member_id`、`provider_npi`、`service_code`、`service_date`、`diagnosis_codes` を訂正できる。変更後の案件詳細が返る。迅速から通常へ戻すことはできない。
+- **追送**。`POST /api/cases/{case_id}/documents` に `multipart/form-data` の `file` でPDFを1件送る。応答の `id` は資料ID。同一内容なら既存資料のIDとその資料の版を返す。
+- **再分析**。受付内容の変更や新規資料の追加で案件の `document_version` が進み、再分析が登録される。旧版の結果は現行版の判定に使われない。判断を送る前に案件詳細から最新版を取得する。
+- **資料表示**。通常の資料取得はマスクした抽出テキストから再生成した `application/pdf`。レイアウトや表示範囲が原本と異なる。医師用の末尾 `/original` は原本を `application/octet-stream` で返す。`/identifiers` は `member_id` と `provider_id` を返す。
+
+## RAGの判定とコパイロット
+
+### どこで検索が走るか
+
+```mermaid
+sequenceDiagram
+    participant U as 受付・審査画面
+    participant A as FastAPI
+    participant D as PostgreSQL
+    participant W as ワーカー
+    participant M as Ollama
+    U->>A: POST /api/intakes/json または /fax
+    A->>D: 申請・資料・分析ジョブを保存
+    A-->>U: 202 案件IDと期限
+    W->>D: ジョブと資料を取得
+    W->>W: PDF抽出・必要時OCR・マスキング
+    W->>M: 検索用の埋め込みを生成
+    W->>D: 全文検索とベクトル検索で順位付け
+    W->>M: 基準ごとの判定と根拠の選択
+    W->>D: 引用を検証し、資料版ごとに結果を保存
+    U->>A: GET /api/cases/{case_id}/criteria
+    A->>D: 現行版の結果を参照
+    A-->>U: 方針・判定・引用
+```
+
+図は資料と適用方針がある通常の処理例。公開APIに任意の方針を検索する専用ルートはない。コパイロットへの質問ごとにRAGを再実行することもない。
+
+### 基準判定を読む
+
+`GET /api/cases/{case_id}/criteria` の応答例（1基準のみ抜粋）。
+
+```json
+{
+  "policy": {"id":"SYN-001","version":"1","plan_id":"DEMO-HEALTH","title":"Lumbar MRI"},
+  "criteria": [{
+    "criterion_id": "SYN-001-C1",
+    "description": "The clinician's note expressly requests Lumbar MRI.",
+    "status": "met",
+    "required_documents": ["clinician request note"],
+    "citation": {
+      "document_id": "00000000-0000-4000-8000-000000000002",
+      "page": 1,
+      "text": "Requested service: Lumbar MRI."
+    }
+  }]
+}
+```
+
+- `met` は充足、`not_met` は不充足、`unclear` は判断保留。矛盾があるときは `unclear` にも引用が付く場合がある。引用できない場合は `citation: null`。
+- `policy` は適用した保険方針。`citation.document_id` は判定根拠となった提出資料のID。ページ番号は1始まり。
+- `{"criteria":[],"policy":null}` は現行版の判定を取得できない状態。処理待ち、分析失敗、適用方針なし等が考えられる。案件詳細と `/audit` の `analysis` イベントを確認する。
+
+### 質問・履歴・参照ツール
+
+`POST /api/cases/{case_id}/copilot` に `{"question":"腰椎MRIの不足資料は？"}` のように1〜1,000文字の質問を送る。応答の `answer` は回答文、`citations` は引用の配列。日本語のキーワードにも対応し、現行の回答文は英語。
+
+| 質問例 | 参照先と動作 |
+|---|---|
+| 腰椎MRIの不足資料は？ | 現行版で未充足・不明の基準、必要資料、利用できる引用を返す |
+| 迅速案件の期限リスクは？ | 審査キュー全体から期限超過または24時間以内に期限を迎える未確定の迅速案件を期限順に最大25件返す |
+| なぜ？ | 同じ利用者・案件・資料版で直近の基準照会または期限照会を参照する |
+
+`GET /api/cases/{case_id}/copilot` は自分の直近20件のイベントから質問意図を抽出し、`turns` に `intent`、`at`、`document_version` を返す。質問・回答の全文は含まない。
+
+`GET /api/cases/{case_id}/tools/{tool}` は `{"tool":"policy","result":{...}}` の形式。次の4値から選択する。
+
+| tool | 参照内容 |
+|---|---|
+| `policy` | 適用方針のID・版・プラン・名称 |
+| `history` | 案件状態と直近25件までの提出経路・受付時刻 |
+| `code` | サービスコードと合成カタログの照合結果 |
+| `eligibility` | 加入資格のシミュレーション。実際の保険者への照会は行わない |
+
+## 最終判断と監査
+
+**判断の送信は案件の状態を変更する。** 動作確認では合成の練習用案件を使う。AIの推奨と医師の確定結果は別の項目で管理される。
+
+`POST /api/cases/{case_id}/decisions` の入力例。版番号は必ず対象案件の最新値に置き換える。
+
+```json
+{
+  "outcome": "partial",
+  "reason": "Synthetic review completed for the documented service only.",
+  "document_version": 2
+}
+```
+
+- `outcome` は `approved`、`denied`、`partial`。AIが承認推奨で医師も承認するときに限り理由を省略できる。理由を指定する場合は8〜3,000文字。
+- 見積額と設定上のサービス費用の高い方が閾値以上なら、別の医師による同じ版・同じ判断での署名が必要。閾値は `POLICYLENS_HIGH_COST_THRESHOLD`、既定値は10,000。
+- 応答は案件詳細。最初の署名が200でも、`second_review_pending: true` なら未確定。確定後は `final_decision` を確認する。
+- `GET /api/cases/{case_id}/audit` は直近100件までの `events` を新しい順に返す。各項目の `event`、`at`、`account`、`role`、`outcome` を照合する。操作の拒否と医師による否認の判別には案件の `final_decision` も確認する。
+
+## エラー対応
+
+エラー本文の例は `{"detail":"stale_document_version"}`。入力検証の失敗は一律 `invalid_request` になるため、項目名・型・制約をSwagger UIと照合する。
+
+| HTTP | 代表的なdetail | 確認内容 |
+|---|---|---|
+| 401 | `session_required`、`account_unavailable` | ログイン状態、アカウントの失効、デモ認証の有効化を確認 |
+| 403 | `permission_required`、`intake_role_required`、`provider_scope_required` | ロールと提供者IDを確認 |
+| 403 | `cross_origin_request` | 書き込み元のOriginと `POLICYLENS_ALLOWED_ORIGINS` を確認。Swagger UIで書き込みが拒否される場合は上のPython例を使う |
+| 404 | `case_not_found`、`document_not_found` | IDの種類と所属案件を確認。他の提供者の案件も404になる |
+| 409 | `submission_key_reused`、`case_already_decided` | 同一送信キーでの内容変更や、確定済み案件への更新を確認 |
+| 409 | `masked_document_unavailable` | 現行版の分析結果と対象資料の抽出ページを確認 |
+| 409 | `stale_document_version` | 最新の資料と判定を再確認してから判断する |
+| 409 | `distinct_second_reviewer_required`、`second_review_outcome_conflict` | 別の医師による署名と先行判断との整合を確認 |
+| 422 | `invalid_request`、`invalid_or_oversized_pdf`、`decision_reason_required` | 入力形式、PDFサイズ、判断理由を確認 |
+| 503 | `database_unavailable` | DB接続とマイグレーションを確認 |
+
+## 実装とテストの参照先
+
+[ルート定義](../backend/app/main.py) ・ [認証と権限](../backend/app/api_auth.py) ・ [レスポンスの生成](../backend/app/api_presenters.py) ・ [受付と判断の業務ルール](../backend/app/workflow.py) ・ [参照ツール](../backend/app/api_tools.py) ・ [APIテスト](../backend/tests/test_api.py) ・ [実モデルを使う画面テスト](../frontend/tests/live-review.mjs)
