@@ -40,6 +40,17 @@ try {
   await queuedCase.waitFor();
   const row = page.getByRole("row").filter({ has: queuedCase });
   await row.getByText("Expedited", { exact: true }).waitFor();
+  const expedited = page.getByRole("button", { name: /^Expedited/ });
+  await expedited.click();
+  assert.equal(await expedited.getAttribute("aria-pressed"), "true");
+  await queuedCase.waitFor();
+  await expedited.click();
+  const deadline = page.getByRole("columnheader", { name: "Decision deadline" });
+  await deadline.getByRole("button").click();
+  assert.equal(await deadline.getAttribute("aria-sort"), "ascending");
+  await deadline.getByRole("button").click();
+  assert.equal(await deadline.getAttribute("aria-sort"), "descending");
+  await deadline.getByRole("button").click();
   await capture("review-queue");
 
   await queuedCase.click();
@@ -80,6 +91,14 @@ try {
   await page.getByRole("button", { name: "Policy & evidence" }).click();
   await waitForHeading("Policy criteria");
   await waitForHeading("Case copilot");
+  const divider = page.getByRole("separator", { name: "Resize case panels" });
+  await divider.waitFor();
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await divider.waitFor({ state: "hidden" });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize(desktop);
+  await divider.waitFor();
   assert.equal(await page.getByRole("heading", { name: "Reviewer decision", exact: true }).count(), 0);
   await capture("case-review");
 

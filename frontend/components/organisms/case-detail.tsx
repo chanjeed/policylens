@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { errorText, label, remaining, timestamp } from "@/lib/presentation";
@@ -10,6 +11,7 @@ import { api, casePath, documentPath } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
+import "./review-panels.css";
 
 const tabs = [
   { id: "overview", label: "Overview" },
@@ -162,6 +164,11 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   if (query.isError) return <><Link href="/" className="back-link"><Icon name="back" /> Review queue</Link><p className="error-panel" role="alert">{errorText(query.error)}</p></>;
   if (!entry) return <p className="panel blank" role="status">Loading case…</p>;
 
+  const canAsk = session.capabilities.includes("copilot");
+  const showRecommendation = canReview && Boolean(entry.ai_recommendation);
+  const showEvidence = canReview && tab === "evidence" && citation !== null;
+  const hasAside = canDecide || canAsk || showRecommendation || showEvidence;
+
   return (
     <>
       <Link href="/" className="back-link"><Icon name="back" /> Review queue</Link>
@@ -180,8 +187,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
-      <div className="detail-grid">
-        <div className="detail-main">
+      <Group className="review-panels" orientation="horizontal">
+        <Panel id="case-record" defaultSize={hasAside ? "60%" : "100%"} minSize="40%" className="detail-main">
           {tab === "overview" && (
             <>
               <Overview entry={entry} />
@@ -214,33 +221,36 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               <History history={entry.history ?? []} />
             </section>
           )}
-          {session.capabilities.includes("copilot") && <Copilot caseId={entry.id} openCitation={openCitation} />}
-        </div>
-        <div className="detail-aside">
-          {entry.ai_recommendation && canReview && (
-            <aside className="panel detail-panel recommendation">
-              <div className="section-heading"><h2>AI recommendation</h2></div>
-              <Badge value={entry.ai_recommendation} />
-              <p className="muted">A reviewer records the final decision.</p>
-            </aside>
-          )}
-          {citation && tab === "evidence" && canReview && (
-            <section className="panel detail-panel source-preview" aria-label="Evidence preview">
-              <div className="section-heading">
-                <h2>Evidence · page {citation.page}</h2>
-                <a href={documentPath(entry.id, citation.document_id, citation.page)} target="_blank" rel="noreferrer">Open masked PDF <span aria-hidden="true">↗</span></a>
-              </div>
-              <iframe
-                key={`${citation.document_id}:${citation.page}`}
-                src={documentPath(entry.id, citation.document_id, citation.page)}
-                title={`Evidence page ${citation.page}`}
-                referrerPolicy="no-referrer"
-              />
-            </section>
-          )}
-          {canDecide && <DecisionForm entry={entry} onComplete={() => void query.refetch()} />}
-        </div>
-      </div>
+        </Panel>
+        {hasAside && <Separator className="review-divider" aria-label="Resize case panels" />}
+        {hasAside && (
+          <Panel id="case-review" minSize="34%" className="detail-aside">
+            {showRecommendation && (
+              <aside className="panel detail-panel recommendation">
+                <div className="section-heading"><h2>AI recommendation</h2></div>
+                <Badge value={entry.ai_recommendation} />
+                <p className="muted">A reviewer records the final decision.</p>
+              </aside>
+            )}
+            {showEvidence && (
+              <section className="panel detail-panel source-preview" aria-label="Evidence preview">
+                <div className="section-heading">
+                  <h2>Evidence · page {citation.page}</h2>
+                  <a href={documentPath(entry.id, citation.document_id, citation.page)} target="_blank" rel="noreferrer">Open masked PDF <span aria-hidden="true">↗</span></a>
+                </div>
+                <iframe
+                  key={`${citation.document_id}:${citation.page}`}
+                  src={documentPath(entry.id, citation.document_id, citation.page)}
+                  title={`Evidence page ${citation.page}`}
+                  referrerPolicy="no-referrer"
+                />
+              </section>
+            )}
+            {canDecide && <DecisionForm entry={entry} onComplete={() => void query.refetch()} />}
+            {canAsk && <Copilot caseId={entry.id} openCitation={openCitation} />}
+          </Panel>
+        )}
+      </Group>
     </>
   );
 }

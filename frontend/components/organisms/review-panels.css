@@ -1,0 +1,68 @@
+.review-panels :is(.detail-main, .detail-aside) {
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.review-panels :is(.section-heading, .document-list > li, .criterion-heading) {
+  flex-wrap: wrap;
+}
+
+.review-panels .document-list .document-actions {
+  max-width: 100%;
+}
+
+.review-panels .review-divider {
+  display: flex;
+  width: 20px;
+  justify-content: center;
+  padding-top: 68px;
+  cursor: col-resize;
+}
+
+.review-panels .review-divider::after {
+  content: "";
+  width: 4px;
+  height: 42px;
+  border-radius: 4px;
+  background: #cbd5e1;
+}
+
+.review-panels .review-divider:is(:hover, :focus-visible, :active)::after {
+  background: var(--accent);
+}
+
+.review-panels .copilot {
+  background: linear-gradient(#f5f3ff, var(--surface) 110px);
+  border-color: #ddd6fe;
+}
+
+.review-panels .copilot h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #5b21b6;
+}
+
+.review-panels .copilot .prompt-options button {
+  white-space: normal;
+  text-align: left;
+  color: #5b21b6;
+  border-color: #ddd6fe;
+}
+
+/* Stack the same mounted panels so a viewport change keeps unsaved form values. */
+@media (max-width: 780px) {
+  .review-panels {
+    display: block !important;
+    height: auto !important;
+  }
+
+  .review-panels .review-divider {
+    display: none;
+  }
+
+  .review-panels .detail-aside {
+    padding-top: 14px;
+  }
+}
