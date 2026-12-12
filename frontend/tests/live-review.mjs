@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
+assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
+const pdf = await readFile(new URL("../../dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-E.pdf", import.meta.url));
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ baseURL: base.href });
+  const post = async (url, data) => {
+    const response = await page.request.post(url, { data });
+    assert.ok(response.ok(), url + " " + response.status());
+    return response.json();
+  };
+  await post("/api/session", { account: "provider" });
+  const externalId = "REVIEW-" + randomUUID().slice(0, 8);
+  const intake = await post("/api/intakes/json", {
+    external_id: externalId, member_id: "SYN-REVIEW-01", provider_id: "provider-demo",
+    plan_id: "DEMO-HEALTH", service_code: "SYN-SVC-001", diagnosis_codes: ["M54.50"],
+    urgency: "expedited", documents: [{filename:"clinical.pdf", content_base64:pdf.toString("base64")}],
+  });
+  assert.equal(Date.parse(intake.due_at) - Date.parse(intake.received_at), 72 * 3600000);
+  await post("/api/session", { account: "physician" });
+  const path = "/cases/" + intake.id;
+  const deadline = Date.now() + 300000;
+  let record;
+  do {
+    const response = await page.request.get("/api" + path);
+    assert.equal(response.status(), 200);
+    record = await response.json();
+    if (record.criteria?.length) break;
+    await new Promise(resolve => setTimeout(resolve, 3000));
+  } while (Date.now() < deadline);
+  assert.deepEqual(record.criteria?.map(c => c.status), ["met", "met", "unclear"]);
+  await page.goto(path);
+  await page.getByText("Decision deadline", { exact: true }).waitFor();
+  const tab = name => page.getByRole("button", { name, exact: true }).click();
+  await tab("Policy & evidence");
+  await page.locator("blockquote").filter({ hasText: "six completed weeks" }).waitFor();
+  await page.getByRole("button", { name: /Evidence · p. 1/ }).first().click();
+  await page.getByRole("heading", { name: "Evidence · page 1" }).waitFor();
+  const masked = await page.request.get(await page.getByRole("link", { name: /Open masked PDF/ }).getAttribute("href"));
+  assert.equal(masked.headers()["content-type"], "application/pdf");
+  assert.notDeepEqual(await masked.body(), pdf);
+  await tab("Documents");
+  const original = await page.request.get(await page.getByRole("link", { name: "Download original" }).getAttribute("href"));
+  assert.deepEqual(await original.body(), pdf);
+  await tab("History");
+  await page.locator(".history-list").getByText(/Analysis · Completed/i).waitFor();
+  console.log("PASS: real worker analysis, deadline, quoted evidence, masked PDF, original and history", externalId);
+} finally {
+  await browser.close();
+}
