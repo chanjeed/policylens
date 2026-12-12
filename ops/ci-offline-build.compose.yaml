@@ -1,0 +1,7 @@
+services:
+  api:
+    build:
+      network: none
+  frontend:
+    build:
+      network: none

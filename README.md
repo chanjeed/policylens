@@ -1,0 +1,37 @@
+# PolicyLens
+
+PolicyLens is a synthetic-data prototype for a health plan's prior-authorization workbench. Its two screens cover the deadline queue and the case review. FAX and portal submissions feed the same case model. The worker extracts evidence and suggests approval or clinical review. A physician records the final decision in this prototype.
+
+[Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
+
+## Run locally
+
+Use Docker with Compose, and work from the repository root. Building the images and provisioning the model weights require access to the configured package and image registries. Once those dependencies are available locally, run:
+
+~~~sh
+export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 24)"
+docker compose build api frontend
+docker compose up --pull never -d ollama
+docker compose exec -T ollama ollama show qwen2.5:7b
+docker compose exec -T ollama ollama show all-minilm
+docker compose up --no-build --pull never -d api worker frontend
+~~~
+
+The model checks expect the weights to be provisioned on the local Ollama service. The workbench is at http://localhost:3000 and OpenAPI at http://localhost:8000/docs. The database has no host port in Compose. Compose enables passwordless synthetic demo accounts, with the browser and API bound to loopback. Keep this profile local and use only synthetic or public data. The database password is an ephemeral shell variable. The API uses a process-local session signing key unless a sufficiently long signing secret is provided. A restart invalidates those sessions.
+
+## Reproduce the review flow
+
+1. In a shell where backend dependencies are installed, run `python scripts/prepare_demo.py`. This generates an image-only FAX and a matching portal JSON submission under `.artifacts/demo/`. The tracked synthetic policy corpus is sufficient for this fixture.
+2. In the workbench, choose **Intake** or **Provider**, submit `fax.pdf`, and use the reference `POLICYLENS-DEMO-MRI`. Submit `portal.json` for the same provider and confirm the same case ID. Check the received time and deadline in the queue.
+3. Switch to **Nurse** and open the case. After the worker runs, compare the checklist and citation with the relevant source page. The default demo variant lacks a supporting document. Ask the copilot what is missing and ask which expedited requests are at risk.
+4. Switch to **Physician** to reveal identifiers or record a final decision where entitled. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
+
+Provider scope is enforced by the API. The demo has a second provider and a second physician account for controlled access and second-review checks. The clinical deficiency text is a draft. Eligibility and outbound notice delivery are simulated, and the FAX interface is a PDF upload.
+
+## Implementation and verification
+
+- Application contracts are available through OpenAPI. The intake adapter accepts a portal payload with an external case reference and optional inline base64 PDF documents. Internally, cases have persistent submissions and documents, UTC deadlines, immutable document-version analyses, reviewer sign-offs and an audit trail. Outcome is separate from the AI recommendation. Clinical artifacts remain in the protected application database in the prototype.
+- `python scripts/verify_fixtures.py` independently checks the bundled synthetic policy and evaluation documents. The full cohort and public source downloads stay in the local workspace. Their regeneration and join checks are documented in the dataset index.
+- Run `docker compose exec -T api python -m pytest -q` for the backend tests. Run `pnpm typecheck` and `pnpm build` in `frontend/` for the workbench checks.
+- With both local models installed, run `docker compose exec -T api python -m evals.run_quality --search-mode fts --enforce` for the quality gate. Use `--search-mode both` to compare lexical strategies under the same embedding and retrieval protocol.
+- The prototype uses a fixed Python workflow. Final authorization, identity management, trust boundaries, high availability, and deployment targets are described in the architecture and release evidence documents. The synthetic evaluation labels do not represent clinical sign-off.

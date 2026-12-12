@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run against prebuilt images, preinstalled scanners and a populated model volume.
+set -Eeuo pipefail
+
+gate="${1:?Specify functional, security, or clinical}"
+case "$gate" in
+  functional|security|clinical) ;;
+  *) printf '%s\n' "Unknown release gate" >&2; exit 2 ;;
+esac
+
+evidence=".artifacts/evidence/$gate"
+mkdir -p "$evidence"
+finish() {
+  local result=$?
+  printf '%s\n' "$result" > "$evidence/exit-code.txt"
+}
+trap finish EXIT
+
+case "$gate" in
+  functional)
+    python3 scripts/verify_fixtures.py | tee "$evidence/fixtures.txt"
+    docker compose up --no-build --pull never -d api frontend
+    python3 ops/smoke.py --frontend --intake | tee "$evidence/smoke.txt"
+    docker compose exec -T api python -m pytest -q \
+      tests/test_core.py tests/test_api.py | tee "$evidence/tests.txt"
+    ;;
+  security)
+    for scanner in bandit trivy gitleaks; do
+      command -v "$scanner" > /dev/null || {
+        printf 'Required scanner missing: %s\n' "$scanner" >&2
+        exit 1
+      }
+    done
+    bandit -q -r backend/app -ll -ii -f json -o "$evidence/sast.json"
+    for image in api frontend; do
+      trivy image --image-src docker \
+        --skip-db-update --skip-java-db-update --offline-scan --disable-telemetry \
+        --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+        --format json --output "$evidence/$image-advisories.json" \
+        "policylens-$image:${POLICYLENS_IMAGE_TAG:-local}"
+    done
+    test -f frontend/pnpm-lock.yaml
+    trivy fs frontend \
+      --skip-db-update --skip-java-db-update --offline-scan --disable-telemetry \
+      --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+      --format json --output "$evidence/frontend-advisories.json"
+    gitleaks git . --redact=100 --no-banner \
+      --report-format json --report-path "$evidence/secrets.json"
+    docker compose run --rm --no-deps --pull never --entrypoint python api -m pytest -q \
+      tests/test_privacy.py tests/test_api.py | tee "$evidence/access-and-privacy.txt"
+    ;;
+  clinical)
+    docker compose up --no-build --pull never -d ollama api
+    python3 ops/smoke.py | tee "$evidence/health.txt"
+    docker compose exec -T ollama ollama show "${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}" > /dev/null
+    docker compose exec -T ollama ollama show "${POLICYLENS_EMBED_MODEL:-all-minilm}" > /dev/null
+    docker compose exec -T api python -m pytest -q \
+      tests/test_quality_report.py tests/test_core.py | tee "$evidence/decision-safety.txt"
+    docker compose exec -T api python -m evals.run_extraction \
+      --enforce | tee "$evidence/extraction.json"
+    evaluation_status=0
+    docker compose exec -T api python -m evals.run_quality --search-mode fts \
+      --output /tmp/policylens-quality.json --enforce || evaluation_status=$?
+    docker compose cp api:/tmp/policylens-quality.json "$evidence/quality.json"
+    test "$evaluation_status" -eq 0
+    ;;
+esac
+
+python3 ops/verify_gate_control.py "$gate" | tee "$evidence/control.txt"

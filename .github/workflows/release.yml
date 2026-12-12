@@ -1,0 +1,114 @@
+name: PolicyLens release verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      failed_gate:
+        description: Gate to exercise with a failing synthetic control
+        type: choice
+        default: none
+        options: [none, functional, security, clinical]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: policylens-release
+  cancel-in-progress: false
+
+env:
+  POLICYLENS_IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  build:
+    runs-on: ${{ vars.POLICYLENS_ISOLATED_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application images
+        shell: bash
+        run: |
+          mkdir -p .artifacts/release
+          export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
+          docker compose -f compose.yaml -f ops/ci-offline-build.compose.yaml build api frontend
+          docker image inspect --format '{{.Id}}' \
+            "policylens-api:$POLICYLENS_IMAGE_TAG" \
+            "policylens-frontend:$POLICYLENS_IMAGE_TAG" > .artifacts/release/image-ids.txt
+          docker save "policylens-api:$POLICYLENS_IMAGE_TAG" \
+            "policylens-frontend:$POLICYLENS_IMAGE_TAG" | gzip > .artifacts/release/images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-images
+          path: .artifacts/release/
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  gate:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [functional, security, clinical]
+    runs-on: ${{ vars.POLICYLENS_ISOLATED_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 240
+    env:
+      FAILED_GATE: ${{ inputs.failed_gate || 'none' }}
+      COMPOSE_PROJECT_NAME: policylens-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: application-images
+          path: .artifacts/release
+      - name: Check and run release gate
+        shell: bash
+        run: |
+          gzip -dc .artifacts/release/images.tar.gz | docker load
+          docker image inspect --format '{{.Id}}' \
+            "policylens-api:$POLICYLENS_IMAGE_TAG" \
+            "policylens-frontend:$POLICYLENS_IMAGE_TAG" | diff - .artifacts/release/image-ids.txt
+          export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
+          trap 'docker compose down --volumes' EXIT
+          bash ops/check_release.sh '${{ matrix.name }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-${{ matrix.name }}-evidence
+          path: .artifacts/evidence/${{ matrix.name }}/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  promote:
+    needs: [build, gate]
+    runs-on: ${{ vars.POLICYLENS_ISOLATED_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: policylens-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: application-images
+          path: .artifacts/release
+      - name: Start isolated staging with verified images
+        shell: bash
+        run: |
+          gzip -dc .artifacts/release/images.tar.gz | docker load
+          export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --no-build --pull never -d api worker frontend
+          mkdir -p .artifacts/evidence/staging
+          for service in api frontend; do
+            docker inspect --format '{{.Image}}' "$(docker compose ps -q "$service")"
+          done > .artifacts/evidence/staging/running-image-ids.txt
+          diff .artifacts/release/image-ids.txt .artifacts/evidence/staging/running-image-ids.txt
+          python3 ops/smoke.py --frontend --intake | tee .artifacts/evidence/staging/smoke.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-evidence
+          path: .artifacts/evidence/staging/
+          include-hidden-files: true
+          if-no-files-found: error
