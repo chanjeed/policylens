@@ -1,0 +1,91 @@
+x-backend: &backend
+  image: policylens-api:${POLICYLENS_IMAGE_TAG:-local}
+  environment:
+    POLICYLENS_DATABASE_URL: postgresql+psycopg://policylens:${POLICYLENS_DB_PASSWORD:?Set a locally generated database password}@db:5432/policylens
+    POLICYLENS_OLLAMA_URL: http://ollama:11434
+    POLICYLENS_CHAT_MODEL: ${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}
+    POLICYLENS_EMBED_MODEL: ${POLICYLENS_EMBED_MODEL:-all-minilm}
+    POLICYLENS_DATASET_ROOT: /workspace/dataset
+    POLICYLENS_DEMO_ACCOUNTS: "1"
+    POLICYLENS_ALLOWED_ORIGINS: http://localhost:${POLICYLENS_UI_PORT:-3000},http://127.0.0.1:${POLICYLENS_UI_PORT:-3000}
+  init: true
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: policylens
+      POSTGRES_DB: policylens
+      POSTGRES_PASSWORD: ${POLICYLENS_DB_PASSWORD:?Set a locally generated database password}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "policylens", "-d", "policylens"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  api:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${POLICYLENS_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+    networks: [internal, ui]
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [internal]
+
+  frontend:
+    image: policylens-frontend:${POLICYLENS_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      POLICYLENS_API_URL: http://api:8000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:${POLICYLENS_UI_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [ui]
+
+  ollama:
+    image: ollama/ollama:0.11.10
+    volumes:
+      - modeldata:/root/.ollama
+    networks: [internal, model_setup]
+
+volumes:
+  pgdata:
+  modeldata:
+
+networks:
+  internal:
+    internal: true
+  ui:
+  model_setup:

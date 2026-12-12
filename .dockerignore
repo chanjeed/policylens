@@ -1,0 +1,14 @@
+.git
+.agents
+.artifacts
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/.next
+.env*
+Weekly Report
+*.pdf
+dataset/*
+!dataset/synthetic_policies
+!dataset/synthetic_policies/**

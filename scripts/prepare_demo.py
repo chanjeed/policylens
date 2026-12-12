@@ -34,13 +34,18 @@ def prepare(output: Path, variant: str) -> None:
     root = ROOT / "dataset/synthetic_policies"
     cases = json.loads((root / "evaluation/labelled_cases.json").read_text())
     case = next(item for item in cases if item["case_id"] == f"CASE-SYN-001-{variant}")
+    policies = json.loads((root / "policy_manifest.json").read_text())
+    policy = next(item for item in policies if (item["policy_id"], item["version"]) == (
+        case["policy_id"], case["policy_version"]
+    ))
+    service_date = policy["effective_date"]
     source = root / case["attachment"]
     cover = "\n".join([
         "PolicyLens synthetic FAX",
         f"Request reference: {REQUEST_ID}",
         f"Synthetic patient ID: {MEMBER_ID}",
         f"Provider ID: {PROVIDER_ID}",
-        "Service date: 2025-02-01",
+        f"Service date: {service_date}",
         "Urgency: expedited",
         f"Requested service: {case['service_code']}",
         "Diagnosis codes: M54.50",
@@ -57,7 +62,7 @@ def prepare(output: Path, variant: str) -> None:
         "policy_id": case["policy_id"],
         "plan_id": case["plan_id"],
         "diagnosis_codes": ["M54.50"],
-        "service_date": "2025-02-01",
+        "service_date": service_date,
         "urgency": "expedited",
         "documents": [{
             "filename": source.name,
