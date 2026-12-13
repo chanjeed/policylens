@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
+import IntakeLabel from "./intake-label";
 
 type IntakeResponse = { id: string };
 type Channel = "form" | "fax" | "json" | "fhir";
@@ -60,7 +61,7 @@ async function importSubmission(data: FormData, fhir = false) {
 function Urgency({ id }: { id: string }) {
   return (
     <>
-      <label htmlFor={id}>Urgency</label>
+      <IntakeLabel htmlFor={id} label="Urgency" />
       <select id={id} name="urgency">
         <option value="standard">Standard</option>
         <option value="expedited">Expedited</option>
@@ -75,23 +76,23 @@ function AuthorizationFields() {
       <p className="muted">Submit for your signed-in provider. All fields are required unless marked optional.</p>
       <div className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-2">
         <div className="stack min-w-0">
-          <label htmlFor="member-id">Member ID</label>
+          <IntakeLabel htmlFor="member-id" label="Member ID" />
           <input id="member-id" name="member_id" maxLength={128} required />
         </div>
         <div className="stack min-w-0">
-          <label htmlFor="plan-id">Plan ID</label>
+          <IntakeLabel htmlFor="plan-id" label="Plan ID" />
           <input id="plan-id" name="plan_id" maxLength={64} required />
         </div>
         <div className="stack min-w-0">
-          <label htmlFor="service-code">Service code</label>
+          <IntakeLabel htmlFor="service-code" label="Service code" />
           <input id="service-code" name="service_code" maxLength={64} required />
         </div>
         <div className="stack min-w-0">
-          <label htmlFor="service-date">Service date <span className="muted">(optional)</span></label>
+          <IntakeLabel htmlFor="service-date" label="Service date" optional />
           <input id="service-date" name="service_date" type="date" />
         </div>
         <div className="stack min-w-0 sm:col-span-2">
-          <label htmlFor="diagnosis-codes">Diagnosis codes</label>
+          <IntakeLabel htmlFor="diagnosis-codes" label="Diagnosis codes" />
           <input id="diagnosis-codes" name="diagnosis_codes" required aria-describedby="diagnosis-help" placeholder="M54.50, M54.16" />
           <small id="diagnosis-help" className="muted">Separate multiple codes with commas.</small>
         </div>
@@ -99,7 +100,7 @@ function AuthorizationFields() {
           <Urgency id="portal-urgency" />
         </div>
         <div className="stack min-w-0">
-          <label htmlFor="external-id">External request ID <span className="muted">(optional)</span></label>
+          <IntakeLabel htmlFor="external-id" label="External request ID" optional />
           <input id="external-id" name="external_id" maxLength={128} />
         </div>
       </div>
@@ -194,13 +195,13 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         onChange={() => setNotice("")} autoComplete="off">
         {channel === "fax" ? (
           <>
-            <label htmlFor="fax-file">Scanned PDF</label>
+            <IntakeLabel htmlFor="fax-file" label="Scanned PDF" />
             <input id="fax-file" name="file" type="file" accept="application/pdf,.pdf" required />
-            <label htmlFor="external-id">External request ID <span className="muted">(optional)</span></label>
+            <IntakeLabel htmlFor="external-id" label="External request ID" optional />
             <input id="external-id" name="external_id" type="text" maxLength={128} autoComplete="off" />
             {intakeCoordinator && (
               <>
-                <label htmlFor="provider-id">Provider ID <span className="muted">(optional)</span></label>
+                <IntakeLabel htmlFor="provider-id" label="Provider ID" optional />
                 <input id="provider-id" name="provider_id" type="text" maxLength={128} autoComplete="off" />
               </>
             )}
@@ -209,9 +210,9 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         ) : channel === "fhir" ? (
           <>
             <p className="muted">Test an EHR submission with one FHIR R4 collection Bundle. Include one preauthorization Claim and embed any PDFs in the Bundle.</p>
-            <label htmlFor="fhir-file">FHIR Bundle file</label>
+            <IntakeLabel htmlFor="fhir-file" label="FHIR Bundle file" />
             <input id="fhir-file" name="file" type="file" accept="application/fhir+json,application/json,.json" />
-            <label htmlFor="fhir-json">Or paste a FHIR Bundle</label>
+            <IntakeLabel htmlFor="fhir-json" label="Or paste a FHIR Bundle" />
             <textarea id="fhir-json" name="json" rows={5} spellCheck={false} />
             <small className="muted">A selected file takes priority. Use synthetic data only.</small>
           </>
@@ -220,13 +221,13 @@ export default function Intake({ complete, close, intakeCoordinator }: {
             {channel === "form" ? <AuthorizationFields /> : (
               <>
                 <p className="muted">For demos and integration testing. A selected file takes priority over pasted JSON.</p>
-                <label htmlFor="portal-file">Portal JSON file</label>
+                <IntakeLabel htmlFor="portal-file" label="Portal JSON file" />
                 <input id="portal-file" name="file" type="file" accept="application/json,.json" />
-                <label htmlFor="portal-json">Or paste a JSON submission</label>
+                <IntakeLabel htmlFor="portal-json" label="Or paste a JSON submission" />
                 <textarea id="portal-json" name="json" rows={5} spellCheck={false} />
               </>
             )}
-            <label htmlFor="portal-attachments">Supporting PDFs <span className="muted">(optional)</span></label>
+            <IntakeLabel htmlFor="portal-attachments" label="Supporting PDFs" optional />
             <input id="portal-attachments" name="attachments" type="file" multiple accept="application/pdf,.pdf" aria-describedby="attachment-help" />
             <small id="attachment-help" className="muted">Up to four PDFs, 40 MiB each.</small>
           </>
