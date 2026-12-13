@@ -1,0 +1,61 @@
+{
+  "scope": "m20b2, synthetic, one consumer, two raster pages, one warm-up excluded, nearest-rank P95",
+  "pipeline": [
+    {
+      "requests": 20,
+      "concurrency": 1,
+      "p95_seconds": {
+        "pdf_read_and_ocr": 3.536,
+        "receipt_to_extraction": 4.459,
+        "receipt": 0.018,
+        "queue": 0.929,
+        "receipt_to_first_model": 4.472,
+        "receipt_to_analysis": 47.568,
+        "copilot": 0.009,
+        "embedding": 1.607,
+        "generation": 41.851
+      },
+      "generation_tokens": 3640,
+      "input_tokens_reported": 75989
+    },
+    {
+      "requests": 20,
+      "concurrency": 2,
+      "p95_seconds": {
+        "pdf_read_and_ocr": 3.705,
+        "receipt_to_extraction": 50.852,
+        "receipt": 0.026,
+        "queue": 47.393,
+        "receipt_to_first_model": 50.855,
+        "receipt_to_analysis": 95.272,
+        "copilot": 0.01,
+        "embedding": 1.641,
+        "generation": 42.662
+      },
+      "generation_tokens": 3640,
+      "input_tokens_reported": 75918
+    }
+  ],
+  "receipt_only": [
+    {
+      "scope": "synthetic portal receipts without attachments",
+      "requested": 12,
+      "concurrency": 2,
+      "received": 12,
+      "errors": [],
+      "elapsed_seconds": 0.073,
+      "successful_receipts_per_second": 163.489,
+      "receipt_p95_seconds": 0.015
+    },
+    {
+      "scope": "synthetic portal receipts without attachments",
+      "requested": 24,
+      "concurrency": 8,
+      "received": 24,
+      "errors": [],
+      "elapsed_seconds": 0.159,
+      "successful_receipts_per_second": 151.408,
+      "receipt_p95_seconds": 0.06
+    }
+  ]
+}
