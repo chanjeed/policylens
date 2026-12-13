@@ -11,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .ocr import SourcePage, UnreadableDocument, read_pdf
-from .policy_search import Passage, Policy, load_policies, policy_candidates, rank_passages, tokens
+from .policy_search import (
+    Passage, Policy, demo_titles, effective_policies, load_policies, rank_passages, tokens,
+)
 from .privacy import as_date, dataset_root, known_identifiers, sanitize_text
 
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -136,10 +138,13 @@ def _safe_field(extracted: dict, name: str, value, confidence: float, source: st
         extracted[name] = {"value": value, "confidence": round(confidence, 3), "source": source}
 
 
-def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, case: dict | None = None) -> None:
-    policies = load_policies()
-    titles = {policy.title.casefold(): policy.service_codes[0] for policy in policies}
-    codes = {code for policy in load_policies() for code in policy.service_codes}
+def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, case: dict | None = None,
+                    policies: tuple[Policy, ...] | None = None) -> None:
+    policies = load_policies() if policies is None else policies
+    title_counts = Counter(policy.title.casefold() for policy in policies)
+    titles = {policy.title.casefold(): policy.service_codes[0] for policy in policies
+              if len(policy.service_codes) == 1 and title_counts[policy.title.casefold()] == 1}
+    codes = {code for policy in policies for code in policy.service_codes}
     for _, page in source:
         fields = (
             ("member_id", MEMBER), ("provider_id", PROVIDER), ("service_date", DATE_OF_SERVICE),
@@ -171,7 +176,7 @@ def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, ca
         if match is not None and not META_TEXT.search(match.group(1)):
             value = sanitize_text(
                 match.group(1)[:1_000], identifiers, reference,
-                recognized_titles=[policy.title for policy in policies],
+                recognized_titles=demo_titles(),
             )
             _safe_field(extracted, "supporting_findings", value, page.confidence, f"{page.source} page {page.number}")
 
@@ -199,6 +204,13 @@ def _read_documents(documents: list[dict], reader: Callable[..., list[SourcePage
         if len(extracted) > room:
             findings.append("page_limit_requires_manual_review")
             break
+    if any(META_TEXT.search(page.text) for _, page in pages):
+        findings.append("document_instruction_blocked")
+        filtered = []
+        for document_id, page in pages:
+            text = "\n".join(line for line in page.text.splitlines() if not META_TEXT.search(line))
+            filtered.append((document_id, SourcePage(page.number, text, page.confidence, page.source)))
+        pages = filtered
     return pages, findings
 
 
@@ -348,66 +360,43 @@ def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]])
     return criteria
 
 
-def analyze_case(
-    *,
-    case: dict,
-    documents: list[dict],
-    audit: Audit | None = None,
-    search_mode: str = "fts",
-    model: OllamaClient | None = None,
-    reader: Callable[..., list[SourcePage]] = read_pdf,
+def _select_policy(case: dict, extracted: dict, effective: tuple[Policy, ...]) -> Policy | None:
+    code = case.get("service_code") or _scalar(extracted, "service_code")
+    if not code:
+        return None
+    candidates = [policy for policy in effective if policy.matches_service(code, case.get("service_type"))]
+    if requested := case.get("policy_id"):
+        candidates = [policy for policy in candidates if policy.id == requested]
+    if selected_version := case.get("policy_version"):
+        candidates = [policy for policy in candidates if policy.version == selected_version]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _initial_review(
+    case: dict, extracted: dict, pages: list[dict], review_flags: list[str], policy: Policy | None,
 ) -> dict:
-    """Extract locally, rank sanitized evidence, then validate every model citation."""
-    source, review_flags = _read_documents(documents, reader)
-    if any(META_TEXT.search(page.text) for _, page in source):
-        review_flags.append("document_instruction_blocked")
-        source = [
-            (doc, SourcePage(page.number, "\n".join(
-                line for line in page.text.splitlines() if not META_TEXT.search(line)
-            ), page.confidence, page.source)) for doc, page in source
-        ]
-    extracted = dict(case.get("extracted") or {})
-    _extract_fields(source, extracted, case=case)
+    flags = set(review_flags)
     missing = set(case.get("missing_fields") or ())
     for field, data in extracted.items():
         if isinstance(data, dict):
             if data.get("value") is not None and float(data.get("confidence") or 0) >= 0.82:
                 missing.discard(field)
             elif data.get("value") is not None:
-                review_flags.append("low_confidence_" + field)
+                flags.add("low_confidence_" + field)
         elif data not in (None, "", []):
             missing.discard(field)
-
-    policies = load_policies()
-    titles = tuple(policy.title for policy in policies)
-    identifiers = known_identifiers(case, extracted, str(case.get("id") or ""),
-                                    tuple(str(document["id"]) for document in documents))
-    reference = case.get("received_at")
-    pages = _scrub_pages(source, identifiers, reference, titles)
     if not pages:
         missing.add("attachments")
     else:
         missing.discard("attachments")
 
-    explicit_code = case.get("service_code") or _scalar(extracted, "service_code")
-    candidates = policy_candidates(
-        plan_id=case.get("plan_id") or "DEMO-HEALTH",
-        service_code=explicit_code,
-        service_type=case.get("service_type"),
-        received_at=reference,
-    )
-    if requested := case.get("policy_id"):
-        candidates = [policy for policy in candidates if policy.id == requested]
-    if selected_version := case.get("policy_version"):
-        candidates = [policy for policy in candidates if policy.version == selected_version]
-    policy = candidates[0] if len(candidates) == 1 else None
     result = {
         "recommendation": "manual_review",
         "criteria": [],
         "policy": None,
         "extracted": extracted,
         "missing_fields": sorted(missing),
-        "review_flags": sorted(set(review_flags)),
+        "review_flags": sorted(flags),
         "pages": [
             {"document_id": page["document_id"], "page": page["page"], "text": page["text"][:3_000]}
             for page in pages[:64]
@@ -421,6 +410,79 @@ def analyze_case(
         "id": policy.id, "version": policy.version, "plan_id": policy.plan_id,
         "path": policy.path, "title": policy.title,
     }
+    return result
+
+
+def _model_input(
+    policy: Policy, pages: list[dict], evidence: list[list[Passage]], ranked_rules: list[list[Passage]],
+) -> tuple[dict, dict]:
+    """Pair each rule with its evidence and retain the source IDs for citation checks."""
+    page_text = {(page["document_id"], page["page"]): page["text"] for page in pages}
+    criteria = []
+    sources = {}
+    for criterion, passages, rules in zip(policy.criteria, evidence, ranked_rules, strict=True):
+        allowed_pages = {criterion.page, *criterion.supporting_pages}
+        excerpts = [rule.text for rule in rules if rule.page in allowed_pages][:2]
+        refs = _sources(passages, page_text)
+        for path_id, rule in _paths(criterion):
+            sources[path_id] = refs
+            criteria.append({
+                "criterion_id": path_id,
+                "rule": rule,
+                "required_documents": list(criterion.required_documents),
+                # Combined pathway prose would reintroduce the other branch here.
+                "policy_excerpts": [rule] if criterion.any_of else excerpts,
+                "evidence": {key: text for key, (_, text) in refs.items()},
+            })
+    return {"service": policy.title, "criteria": criteria}, sources
+
+
+def _finalize_review(result: dict, policy: Policy, findings: Findings, evidence: list[list[Passage]]) -> dict:
+    result["criteria"] = _validate(policy, findings, evidence)
+    if (
+        result["criteria"] and not result["review_flags"] and not result["missing_fields"]
+        and all(item["result"] == "met" for item in result["criteria"])
+    ):
+        if _needs_corroboration(policy, result["criteria"]):
+            result["review_flags"].append("clinical_corroboration_required")
+        else:
+            result["recommendation"] = "approve"
+    missing = set(result["missing_fields"])
+    for item in result["criteria"]:
+        if item["result"] != "met" and item["criterion_text"].casefold().startswith("the submitted packet"):
+            missing.update(item["required_documents"])
+    result["missing_fields"] = sorted(missing)
+    return result
+
+
+def analyze_case(
+    *,
+    case: dict,
+    documents: list[dict],
+    audit: Audit | None = None,
+    search_mode: str = "fts",
+    model: OllamaClient | None = None,
+    reader: Callable[..., list[SourcePage]] = read_pdf,
+    policies: tuple[Policy, ...] | None = None,
+) -> dict:
+    """Extract locally, rank sanitized evidence, then validate every model citation."""
+    source, review_flags = _read_documents(documents, reader)
+    extracted = dict(case.get("extracted") or {})
+    plan_id = case.get("plan_id") or "DEMO-HEALTH"
+    catalog = load_policies() if policies is None else policies
+    effective = tuple(effective_policies(catalog, plan_id, case.get("received_at")))
+    _extract_fields(source, extracted, case=case, policies=effective)
+
+    titles = demo_titles()
+    identifiers = known_identifiers(case, extracted, str(case.get("id") or ""),
+                                    tuple(str(document["id"]) for document in documents))
+    reference = case.get("received_at")
+    pages = _scrub_pages(source, identifiers, reference, titles)
+
+    policy = _select_policy(case, extracted, effective)
+    result = _initial_review(case, extracted, pages, review_flags, policy)
+    if policy is None:
+        return result
 
     passages = _passages(pages)
     if len(passages) > MAX_PASSAGES:
@@ -446,37 +508,15 @@ def analyze_case(
         ]
         for criterion, ranked in zip(policy.criteria, evidence, strict=True)
     }
+
     if any(evidence):
         rules = list(_policy_passages(dataset_root(), policy))
         ranked_rules = rank_passages(queries, rules, embed, mode=search_mode, limit=len(rules))
-        policy_excerpts = [
-            [passage.text for passage in ranked if passage.page in {criterion.page, *criterion.supporting_pages}][:2]
-            for criterion, ranked in zip(policy.criteria, ranked_rules, strict=True)
-        ]
-        page_text = {(p["document_id"], p["page"]): p["text"] for p in pages}
-        sources = {}
-        for c, ranked in zip(policy.criteria, evidence, strict=True):
-            refs = _sources(ranked, page_text)
-            for path_id, _ in _paths(c):
-                sources[path_id] = refs
+        payload, sources = _model_input(policy, pages, evidence, ranked_rules)
         selected = model.generate(
             Selections,
             instructions=INSTRUCTIONS + (PATH_INSTRUCTIONS if any(c.any_of for c in policy.criteria) else ""),
-            payload={
-                "service": policy.title,
-                "criteria": [
-                    {
-                        "criterion_id": path_id,
-                        "rule": rule,
-                        "required_documents": list(criterion.required_documents),
-                        # Combined pathway prose would reintroduce the other branch here.
-                        "policy_excerpts": [rule] if criterion.any_of else excerpts,
-                        "evidence": {key: value[1] for key, value in sources[path_id].items()},
-                    }
-                    for criterion, excerpts in zip(policy.criteria, policy_excerpts, strict=True)
-                    for path_id, rule in _paths(criterion)
-                ],
-            },
+            payload=payload,
             identifiers=identifiers,
             reference_date=reference,
             recognized_titles=titles,
@@ -486,17 +526,4 @@ def analyze_case(
     else:
         findings = Findings(findings=[])
     result["model_calls"] = model.total_calls
-    result["criteria"] = _validate(policy, findings, evidence)
-    if (
-        result["criteria"] and not result["review_flags"] and not result["missing_fields"]
-        and all(item["result"] == "met" for item in result["criteria"])
-    ):
-        if _needs_corroboration(policy, result["criteria"]):
-            result["review_flags"].append("clinical_corroboration_required")
-        else:
-            result["recommendation"] = "approve"
-    for item in result["criteria"]:
-        if item["result"] != "met" and item["criterion_text"].casefold().startswith("the submitted packet"):
-            missing.update(item["required_documents"])
-    result["missing_fields"] = sorted(missing)
-    return result
+    return _finalize_review(result, policy, findings, evidence)

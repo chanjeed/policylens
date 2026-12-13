@@ -42,6 +42,11 @@ class Policy:
     limitations: str
     criteria: tuple[Criterion, ...]
 
+    def matches_service(self, code: str, service_type: str | None) -> bool:
+        return code.upper() in self.service_codes and (
+            not service_type or service_type.casefold() == self.service_type.casefold()
+        )
+
 
 @dataclass(frozen=True)
 class Passage:
@@ -81,17 +86,32 @@ def load_policies(root: Path | None = None) -> tuple[Policy, ...]:
     )
 
 
+def demo_titles() -> tuple[str, ...]:
+    """Only the bundled service names are trusted exceptions to person-name masking."""
+    return tuple(policy.title for policy in load_policies())
+
+
+def effective_policies(policies: tuple[Policy, ...], plan_id: str, received_at: str | None) -> list[Policy]:
+    """Resolve editions before matching codes so a removed code cannot revive an old rule."""
+    day = as_date(received_at)
+    current: dict[str, Policy] = {}
+    for policy in policies:
+        if policy.plan_id.casefold() != plan_id.casefold() or (day and day < policy.effective_date):
+            continue
+        key = policy.id.casefold()
+        if key not in current or current[key].effective_date < policy.effective_date:
+            current[key] = policy
+    return list(current.values())
+
+
 def policy_candidates(*, plan_id: str, service_code: str | None, service_type: str | None = None,
-                      received_at: str | None = None) -> list[Policy]:
+                      received_at: str | None = None, policies: tuple[Policy, ...] | None = None) -> list[Policy]:
     if not service_code or not plan_id:
         return []
-    day = as_date(received_at)
+    catalog = load_policies() if policies is None else policies
     return [
-        policy for policy in load_policies()
-        if policy.plan_id.casefold() == plan_id.casefold()
-        and service_code.upper() in policy.service_codes
-        and (not service_type or service_type.casefold() == policy.service_type.casefold())
-        and (day is None or day >= policy.effective_date)
+        policy for policy in effective_policies(catalog, plan_id, received_at)
+        if policy.matches_service(service_code, service_type)
     ]
 
 

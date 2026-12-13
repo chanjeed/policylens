@@ -1,5 +1,7 @@
 """Deterministic regressions for citation handling and application of coverage criteria."""
 
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 from app.analysis import Finding, Findings, Selections, _check_evidence, _resolve, _sources, _validate, analyze_case
@@ -85,6 +87,10 @@ class StubClinicalModel:
 
     def generate(self, schema, **options):
         self.total_calls += 1
+        criteria = options["payload"]["criteria"]
+        excerpts_by_id = {item["criterion_id"]: item["policy_excerpts"] for item in criteria}
+        for index, rule in enumerate(POLICY.criteria[1].any_of, 1):
+            assert excerpts_by_id[f"SYN-001-C2-{index}"] == [rule]
         excerpts = [
             "Requested service: Lumbar MRI.",
             "The note documents six completed weeks of conservative care for this episode.",
@@ -92,7 +98,7 @@ class StubClinicalModel:
             "Included supporting document: conservative care summary.",
         ]
         assessments = []
-        for criterion, excerpt in zip(options["payload"]["criteria"], excerpts, strict=True):
+        for criterion, excerpt in zip(criteria, excerpts, strict=True):
             assert criterion["policy_excerpts"]
             if excerpt is None:
                 assessments.append(dict(criterion_id=criterion["criterion_id"], result="unclear", source="NONE"))
@@ -114,6 +120,28 @@ def test_worker_analyzes_pdf_and_uses_versioned_policy(monkeypatch):
     assert result["model_calls"] == 3
     assert result["retrieval"]["SYN-001-C2"] == [{"document_id": "doc-a", "page": 1}]
     assert all(item["citation"]["page"] == 1 for item in result["criteria"])
+
+
+def test_no_attachments_leaves_criteria_unclear_without_model_calls():
+    model = StubClinicalModel()
+    result = analyze_case(case={"service_code": "SYN-SVC-001"}, documents=[], model=model)
+    assert result["recommendation"] == "manual_review"
+    assert result["missing_fields"] == ["attachments"]
+    assert [item["result"] for item in result["criteria"]] == ["unclear"] * len(POLICY.criteria)
+    assert result["model_calls"] == model.total_calls == 0
+
+
+def test_new_edition_does_not_reactivate_a_removed_code():
+    old = replace(POLICY, effective_date=date(2025, 1, 1), service_codes=("OLD",))
+    new = replace(POLICY, version="2", effective_date=date(2025, 3, 1), service_codes=("NEW",))
+
+    def selected(code, received):
+        case = {"service_code": code, "received_at": received, "plan_id": old.plan_id}
+        return analyze_case(case=case, documents=[], policies=(old, new))["policy"]
+
+    assert selected("OLD", "2025-02-28")["version"] == old.version
+    assert selected("OLD", "2025-03-01") is None
+    assert selected("new", "2025-03-01")["version"] == new.version
 
 
 def test_no_policy_means_manual_review():
