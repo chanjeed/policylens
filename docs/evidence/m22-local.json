@@ -1,0 +1,53 @@
+{
+  "scope": "Local combination of six gate runs, no hosted CI or staging deployment",
+  "application_source": "6638537",
+  "gate_script_revision": "12b0cd8",
+  "compose_sha256": "58bca132c7150177744b9b7656c9d409d38dafa63c11715f21d7f977311e1e3b",
+  "trivy_db_updated_utc": "2026-12-13T13:00:50Z",
+  "running_image_ids": {
+    "api": "sha256:597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+    "frontend": "sha256:1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+    "worker": "sha256:597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc"
+  },
+  "functional_tests": 14,
+  "access_privacy_tests": 12,
+  "matrix": {
+    "functional": {
+      "exit_codes": {
+        "functional": 1,
+        "security": 0,
+        "clinical": 0
+      },
+      "local_smoke_allowed": false
+    },
+    "security": {
+      "exit_codes": {
+        "functional": 0,
+        "security": 1,
+        "clinical": 0
+      },
+      "local_smoke_allowed": false
+    },
+    "clinical": {
+      "exit_codes": {
+        "functional": 0,
+        "security": 0,
+        "clinical": 1
+      },
+      "local_smoke_allowed": false
+    },
+    "none": {
+      "exit_codes": {
+        "functional": 0,
+        "security": 0,
+        "clinical": 0
+      },
+      "local_smoke_allowed": true
+    }
+  },
+  "smoke": [
+    "API and database health: PASS",
+    "Review workbench and API proxy: PASS",
+    "Synthetic intake, replay, case access and deadline: PASS"
+  ]
+}
