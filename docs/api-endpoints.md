@@ -113,6 +113,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 
 | メソッド | パス | 成功 | 提供者 | 受付 | 看護師 | 医師 | 用途 |
 |---|---|---|:---:|:---:|:---:|:---:|---|
+| POST | `/api/document-requirements` | 200 | ○ | ○ | × | × | 申請前にプランとサービスに対応する書類の種類を照会する |
 | POST | `/api/intakes/json` | 202 | △ | ○ | × | × | ポータル申請を受け付ける |
 | POST | `/api/fhir/Claim/$submit` | 200 | △ | ○ | × | × | FHIR申請を受け付け、受付用ClaimResponseを返す |
 | POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
@@ -131,6 +132,20 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/audit` | 200 | × | × | ○ | ○ | 案件の監査イベントを取得する |
 
 ## 受付と重複処理
+
+### 申請前の必要書類照会
+
+Providerの **Request form** は `POST /api/document-requirements` に `{"plan_id":"DEMO-HEALTH","service_code":"SYN-SVC-001"}` を送る。両項目は必須で各64文字以内。会員IDや添付を含む余分な項目は422。受付権限が必要で、照会は監査される。照会はAIを呼ばず、案件の作成・期限の起算・正式な資料依頼を行わない。
+
+審査に使うカタログから、照会時点のUTC日付で有効な最新版を選んでからサービスコードを照合する。Policy Library導入時は公開版だけを参照し、公開版が空でも同梱版に切り替えない。固定カタログのデモでは同梱ポリシーを使う。正式な審査は初回受付日時を基準にするため、再送や版の更新で案内と異なることがある。
+
+| 応答の `status` | 表示と確認 |
+|---|---|
+| `matched` | 1件に特定。ポリシーID・版・タイトルと基準を横断して重複を除いた書類名を返す。 |
+| `incomplete` | 1件に特定したが必要資料が未設定の基準がある。判明分だけを表示し、追加確認を促す。 |
+| `unmatched` / `ambiguous` | 候補がない、または複数。書類なしとは判断せず一覧を未確定とする。 |
+
+資料ごとのPDF選択は送信前にブラウザ内で照合する。未選択や一覧未確定、照会失敗の場合も **Submit anyway** で受付できる。選択内容は審査根拠に使わず、同じPDFを複数の資料に指定しても1ファイルとして提出する。受付後にワーカーが提出されたPDFを解析して根拠を確認する。
 
 ### FHIR申請
 

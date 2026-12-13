@@ -1,0 +1,20 @@
+meta {
+  name: Unknown plan
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/document-requirements
+  body: json
+  auth: none
+}
+
+body:json {
+  {"plan_id":"NOT-IN-CATALOG","service_code":"SYN-SVC-001"}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq unmatched
+}

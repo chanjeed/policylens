@@ -16,7 +16,7 @@ from sqlalchemy import case as sql_case, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import fhir, workflow
+from . import document_requirements, fhir, workflow
 from .api_auth import (
     COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
 )
@@ -162,6 +162,17 @@ def logout(request: Request, response: Response, db: Database) -> dict:
         _record(db, principal, "logout", "allowed")
     response.delete_cookie(COOKIE_NAME)
     return {"signed_out": True}
+
+
+@app.post("/api/document-requirements")
+def required_documents(
+    body: document_requirements.ServiceLookup, db: Database, principal: Authenticated,
+) -> document_requirements.Checklist:
+    """Preview the document list without opening a case or sending data to a model."""
+    _capability(db, principal, "intake", "document_requirements")
+    result = document_requirements.preview(db, body)
+    _record(db, principal, "document_requirements", "allowed", details={"status": result.status})
+    return result
 
 
 @app.post("/api/intakes/json", status_code=202)

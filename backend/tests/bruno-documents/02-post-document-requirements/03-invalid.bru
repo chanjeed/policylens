@@ -1,0 +1,19 @@
+meta {
+  name: Reject empty code
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/document-requirements
+  body: json
+  auth: none
+}
+
+body:json {
+  {"plan_id":"DEMO-HEALTH","service_code":""}
+}
+
+assert {
+  res.status: eq 422
+}

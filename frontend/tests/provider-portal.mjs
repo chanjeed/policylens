@@ -68,6 +68,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 960 });
   const received = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
   await submit();
+  await button("Submit anyway").click();
   const response = await received;
   assert.equal(response.status(), 202);
   const original = await response.json();
@@ -120,6 +121,7 @@ try {
   await field("Diagnosis codes").fill("M54.50");
   const minimal = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
   await submit();
+  await button("Submit anyway").click();
   const standard = await (await minimal).json();
   assert.equal(standard.urgency, "standard");
   assert.equal(Date.parse(standard.due_at) - Date.parse(standard.received_at), 168 * 3600000);

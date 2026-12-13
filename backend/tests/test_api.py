@@ -284,3 +284,50 @@ def test_fhir_linked_pdf_and_standard_deadline(user, sessions):
         assert (case.deadline_at - case.received_at).total_seconds() == 168 * 3600
         doc = db.scalars(select(Document)).one()
         assert doc.kind == "fhir" and doc.data == data
+
+
+def test_document_requirements_are_scoped_and_create_no_case(user, sessions, monkeypatch):
+    from dataclasses import replace
+    from datetime import date
+
+    from app import document_requirements
+    from app.policy_search import load_policies
+
+    path = "/api/document-requirements"
+    query = {"plan_id": " demo-health ", "service_code": "syn-svc-001"}
+    policy = replace(load_policies()[0], effective_date=date(2020, 1, 1))
+    note = replace(policy.criteria[0], required_documents=(" CLINICIAN  request note ",))
+    current = replace(policy, criteria=(*policy.criteria, note))
+    editions = [current, replace(policy, version="2", effective_date=date.max, criteria=())]
+    monkeypatch.setattr(document_requirements, "catalog", lambda db: tuple(editions))
+    provider = user("provider")
+    result = provider.post(path, json=query)
+    assert result.status_code == 200
+    assert result.json() == {
+        "status": "matched", "policy_id": "SYN-001", "version": "1", "title": policy.title,
+        "documents": ["clinician request note", "conservative care summary"],
+    }
+    assert provider.post(path, json={**query, "member_id": "private"}).status_code == 422
+    assert provider.post(path, json={**query, "plan_id": " "}).status_code == 422
+    assert user("nurse").post(path, json=query).status_code == 403
+    assert user("intake").post(path, json=query).json() == result.json()
+    with sessions() as db:
+        assert db.scalar(select(Case)) is None
+        assert db.scalar(select(Job)) is None
+        assert db.scalar(select(Submission)) is None
+        logs = db.scalars(select(Audit).where(Audit.action == "document_requirements")).all()
+        assert [row.outcome for row in logs].count("allowed") == 2
+        assert any(row.outcome == "denied" for row in logs)
+        assert all("demo-health" not in str(row.details) for row in logs)
+
+    editions.append(replace(current, id="ANOTHER"))
+    ambiguous = provider.post(path, json=query).json()
+    assert ambiguous["status"] == "ambiguous" and not ambiguous["documents"]
+    blank = replace(note, required_documents=())
+    editions[:] = [replace(current, criteria=(blank, current.criteria[0]))]
+    partial = provider.post(path, json=query).json()
+    assert partial["status"] == "incomplete" and partial["documents"] == ["clinician request note"]
+    editions[:] = [replace(current, criteria=(blank,))]
+    assert provider.post(path, json=query).json()["status"] == "incomplete"
+    editions.clear()
+    assert provider.post(path, json=query).json()["status"] == "unmatched"

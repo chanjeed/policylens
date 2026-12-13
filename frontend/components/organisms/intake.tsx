@@ -5,6 +5,7 @@ import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
 import IntakeLabel from "./intake-label";
+import { DocumentChecklist, useDocumentChecklist } from "./document-checklist";
 
 type IntakeResponse = { id: string };
 type Channel = "form" | "fax" | "json" | "fhir";
@@ -73,7 +74,7 @@ function Urgency({ id }: { id: string }) {
 function AuthorizationFields() {
   return (
     <>
-      <p className="muted">Submit for your signed-in provider. All fields are required unless marked optional.</p>
+      <p className="muted">Submit for your signed-in provider. You can send supporting records later if needed.</p>
       <div className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-2">
         <div className="stack min-w-0">
           <IntakeLabel htmlFor="member-id" label="Member ID" />
@@ -125,13 +126,24 @@ export default function Intake({ complete, close, intakeCoordinator }: {
   close: () => void;
   intakeCoordinator: boolean;
 }) {
-  const [channel, setChannel] = useState<Channel>(intakeCoordinator ? "fax" : "form");
+  const [channel, selectChannel] = useState<Channel>(intakeCoordinator ? "fax" : "form");
+  const checklist = useDocumentChecklist();
+  const confirmation = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const form = useRef<HTMLFormElement>(null);
 
+  function setChannel(next: Channel) {
+    if (next === channel) return;
+    checklist.changeService(null);
+    selectChannel(next);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const confirmed = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "confirm-incomplete";
+    confirmation.current?.close();
     setPending(true);
     setNotice("");
     try {
@@ -160,6 +172,10 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           if (await attachment.slice(0, 5).text() !== "%PDF-") {
             throw new Error("Choose a PDF for each supporting document.");
           }
+        }
+        if (channel === "form" && checklist.needsConfirmation && !confirmed) {
+          confirmation.current?.showModal();
+          return;
         }
         const files = await Promise.all(attachments.map(readPdf));
         result = await post<IntakeResponse>("/api/intakes/json", { ...payload, documents: [...documents, ...files] });
@@ -192,7 +208,13 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         </button>
       </div>
       <form className="stack grid-cols-1" ref={form} onSubmit={submit} key={channel}
-        onChange={() => setNotice("")} autoComplete="off">
+        onChange={event => {
+          setNotice("");
+          const input = event.target;
+          if (channel !== "form" || !(input instanceof HTMLInputElement)) return;
+          if (input.name === "plan_id" || input.name === "service_code") checklist.changeService(event.currentTarget);
+          if (input.name === "attachments") checklist.changeFiles(input);
+        }} autoComplete="off">
         {channel === "fax" ? (
           <>
             <IntakeLabel htmlFor="fax-file" label="Scanned PDF" />
@@ -227,15 +249,36 @@ export default function Intake({ complete, close, intakeCoordinator }: {
                 <textarea id="portal-json" name="json" rows={5} spellCheck={false} />
               </>
             )}
-            <IntakeLabel htmlFor="portal-attachments" label="Supporting PDFs" optional />
+            <IntakeLabel htmlFor="portal-attachments" label="Supporting PDFs" optional={channel === "json"} />
             <input id="portal-attachments" name="attachments" type="file" multiple accept="application/pdf,.pdf" aria-describedby="attachment-help" />
             <small id="attachment-help" className="muted">Up to four PDFs, 40 MiB each.</small>
+            {channel === "form" && <DocumentChecklist checklist={checklist} />}
           </>
         )}
         {notice && <p className="error-panel" role="alert">{notice}</p>}
         <button type="submit" className="button primary" disabled={pending}>
           {pending ? "Submitting…" : "Submit request"} <Icon name="arrow" />
         </button>
+        {channel === "form" && (
+          <dialog ref={confirmation} aria-labelledby="incomplete-heading"
+            className="m-auto w-[min(28rem,92vw)] rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+            <h2 id="incomplete-heading">Submit before confirming all records?</h2>
+            {checklist.message && <p className="mt-3">{checklist.message}</p>}
+            {checklist.missing.length > 0 && (
+              <>
+                <p className="mt-3">No PDF selected for these records</p>
+                <ul className="list-disc pl-5 [overflow-wrap:anywhere]">
+                  {checklist.missing.map(name => <li key={name}>{name}</li>)}
+                </ul>
+              </>
+            )}
+            <p className="mt-3">The review team may request more information. You can add documents to the same case after submission.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className="button" onClick={() => confirmation.current?.close()}>Review documents</button>
+              <button type="submit" className="button primary" name="confirm-incomplete" disabled={pending}>Submit anyway</button>
+            </div>
+          </dialog>
+        )}
       </form>
     </section>
   );

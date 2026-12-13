@@ -1,0 +1,22 @@
+meta {
+  name: Match a clinical checklist
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/document-requirements
+  body: json
+  auth: none
+}
+
+body:json {
+  {"plan_id":"DEMO-HEALTH","service_code":"SYN-SVC-001"}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq matched
+  res.body.documents[0]: eq clinician request note
+  res.body.documents[1]: eq conservative care summary
+}
