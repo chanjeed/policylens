@@ -6,6 +6,8 @@ PolicyLens is a synthetic-data prototype for a health plan's prior-authorization
 
 ## Run locally
 
+Use Python 3, Bash, OpenSSL and Docker Compose v2. The local check used Docker Desktop with 12 GB allocated and one active 7B model. If Ollama reports insufficient free memory, unload idle models in other test projects before retrying. The check reused cached model weights with a fresh database.
+
 Use Docker with Compose, and work from the repository root. Building the images and provisioning the model weights require access to the configured package and image registries. Once those dependencies are available locally, run:
 
 ~~~sh
@@ -25,7 +27,15 @@ The model checks expect the weights to be provisioned on the local Ollama servic
 
 ## Reproduce the review flow
 
-1. In a shell where backend dependencies are installed, run `python scripts/prepare_demo.py`. This generates an image-only FAX and a matching portal JSON submission under `.artifacts/demo/`. The tracked synthetic policy corpus is sufficient for this fixture.
+1. Prepare the image-only FAX and matching portal JSON from the tracked fixtures. Run once with a fresh output directory.
+
+   ~~~sh
+   docker compose exec -T api python /workspace/scripts/verify_fixtures.py
+   docker compose exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
+   mkdir -p .artifacts
+   docker compose cp api:/tmp/m26-demo .artifacts/demo
+   ~~~
+
 2. In the workbench, choose **Intake** or **Provider**, submit `fax.pdf`, and use the reference `POLICYLENS-DEMO-MRI`. Submit `portal.json` for the same provider and confirm the same case ID. Check the received time and deadline in the queue.
 3. Switch to **Nurse** and open the case. After the worker runs, compare the checklist and citation with the relevant source page. The default demo variant lacks a supporting document. Ask the copilot what is missing and ask which expedited requests are at risk.
 4. Switch to **Physician** to reveal identifiers or record a final decision where entitled. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
