@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import content_match
 from .api_auth import Principal, demo_fax_preview_enabled
 from .models import Analysis, Audit, Case, Decision, Document, InformationRequest
 from .policy_library import published_policies
@@ -260,6 +261,10 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     summary["information_requests"], pending = _exchanges(db, case, principal)
     if principal.role == "intake":
         summary["clinical_draft_pending"] = pending
+        summary["duplicate_candidates"] = [
+            other.id for other, _ in content_match.existing(db, case)
+            if (utc(other.received_at), other.id) < (utc(case.received_at), case.id)
+        ]
     summary["information_request_suggestions"] = request_suggestions(db, case, result, principal)
     if principal.role == "provider":
         # Candidate gaps and unsent drafts are internal until staff issue a request.

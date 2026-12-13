@@ -5,6 +5,8 @@ export class ApiError extends Error {
 }
 
 const errors: Record<string, string> = {
+  duplicate_candidate_changed: "The possible match changed. Review the latest case before deciding.",
+  case_merged: "This request has been merged. Open the combined case to continue.",
   invalid_fhir_bundle: "Check the Bundle identifiers, coverage, dates and coded fields.",
   invalid_fhir_claim: "Include one active Claim with use set to preauthorization.",
   invalid_fhir_reference: "Check the Bundle references, patient, provider and coverage links.",

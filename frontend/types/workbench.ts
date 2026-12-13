@@ -77,6 +77,7 @@ export interface InformationRequest {
 export interface ReviewCase {
   id: string;
   external_id?: string | null;
+  duplicate_candidates?: string[];
   status: string;
   urgency?: string | null;
   due_at?: string | null;

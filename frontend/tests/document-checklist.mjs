@@ -36,9 +36,8 @@ try {
   };
   async function start() {
     await button("New Authorization Request").click();
-    await field("Member ID").fill("SYN-MEMBER-004");
+    await field("Member ID").fill("SYN-CHECK-" + randomUUID().slice(0, 8));
     await field("Diagnosis codes").fill("M54.50");
-    await page.locator("#external-id").fill("CHECK-" + randomUUID().slice(0, 8));
     await field("Plan ID").fill("DEMO-HEALTH");
     await service.fill("SYN-SVC-001");
   }

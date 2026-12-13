@@ -25,10 +25,12 @@ def sessions():
 
 
 def test_cross_channel_retries_keep_original_case_and_deadline(sessions):
+    fields = {"member_id": "synthetic-member", "service_code": "SIM-001", "provider_npi": "1234567890",
+              "diagnosis_codes": ["M54.50"], "service_date": "2026-12-14"}
     with sessions.begin() as db:
         original = intake_json(db, provider_id="plan-a", actor_id="intake-account", payload={
             "case_id": "provider-request-123", "submission_id": "portal-submission-123",
-            "member_id": "synthetic-member", "service_code": "SIM-001", "urgency": "expedited",
+            **fields, "urgency": "expedited",
         })
         original_deadline = utc(original.deadline_at)
         case_id = original.id
@@ -39,11 +41,19 @@ def test_cross_channel_retries_keep_original_case_and_deadline(sessions):
             "data": PDF, "external_id": "provider-request-123",
         }
         fax = intake_fax(db, **fax_args)
-        assert fax.id == case_id
-        assert utc(fax.deadline_at) == original_deadline
-        assert fax.document_version == 2
+        assert fax.id != case_id
+    def analyze(**_):
+        return {"recommendation": "manual_review", "extracted": {
+            k: {"value": v, "confidence": 1.0} for k, v in fields.items()
+        }}
+    assert process_once(sessions, analyzer=analyze)
+    assert process_once(sessions, analyzer=analyze)
+    with sessions.begin() as db:
+        original = db.get(Case, case_id)
+        assert utc(original.deadline_at) == original_deadline
+        assert original.document_version == 2
         assert intake_fax(db, **fax_args).id == case_id
-        assert db.scalar(select(func.count()).select_from(Case)) == 1
+        assert db.scalar(select(func.count()).select_from(Case).where(Case.merged_into.is_(None))) == 1
         assert db.scalar(select(func.count()).select_from(Submission)) == 2
         assert db.scalar(select(func.count()).select_from(Document)) == 1
 

@@ -42,12 +42,16 @@ try {
   assert.equal(await page.locator("#provider-id, #portal-json, #portal-file").count(), 0);
   await submit();
   assert(await field("Member ID").evaluate(input => input.validity.valueMissing));
-  await field("Member ID").fill(" SYN-PORTAL-001 ");
+  await field("Member ID").fill(" SYN-PORTAL-001-" + ref + " ");
   await field("Plan ID").fill("TEST-PORTAL");
   await field("Service code").fill("SYN-SVC-001");
   await page.getByLabel("Service date").fill("2027-01-06");
   await page.locator("#portal-urgency").selectOption("expedited");
-  await page.getByLabel("External request ID").fill(ref);
+  assert.equal(await page.locator("#external-id").count(), 0);
+  const npi = page.getByLabel("Provider NPI");
+  await npi.fill("12345");
+  assert(await npi.evaluate(input => input.validity.patternMismatch));
+  await npi.fill("1234567893");
   await field("Diagnosis codes").fill("M54.50, ,M54.16");
   await submit();
   await page.getByRole("alert").filter({ hasText: "diagnosis codes" }).waitFor();
@@ -79,7 +83,7 @@ try {
   assert.equal(submissions.length, 1);
   const { documents, ...fields } = submissions[0];
   assert.deepEqual(fields, {
-    external_id: ref, member_id: "SYN-PORTAL-001", plan_id: "TEST-PORTAL", service_code: "SYN-SVC-001",
+    provider_npi: "1234567893", member_id: "SYN-PORTAL-001-" + ref, plan_id: "TEST-PORTAL", service_code: "SYN-SVC-001",
     service_date: "2027-01-06", diagnosis_codes: ["M54.50", "M54.16"], urgency: "expedited",
   });
   assert.equal(documents.length, 1);
@@ -89,7 +93,7 @@ try {
   await receipt.waitFor();
   assert.equal(await receipt.getAttribute("href"), "/cases/" + original.id);
   await receipt.click();
-  await page.getByRole("heading", { name: ref, exact: true }).waitFor();
+  await page.getByRole("heading", { name: original.id, exact: true }).waitFor();
   console.log("PASS form, validation, mobile layout, PDF transfer, receipt and deadline");
 
   await page.goto("/");

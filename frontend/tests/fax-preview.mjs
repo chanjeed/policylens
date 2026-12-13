@@ -57,7 +57,7 @@ try {
   await account.selectOption("intake");
   await click("Open workbench");
   await click("New intake");
-  await page.locator("#external-id").fill(ref);
+  assert.equal(await page.locator("#external-id").count(), 0);
   await page.locator("#provider-id").fill("provider-demo");
   await page.locator("#fax-file").setInputFiles({ name: "practice.pdf", mimeType: "application/pdf", buffer });
   await click("Submit request");

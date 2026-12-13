@@ -13,12 +13,12 @@ import time
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
-from . import analysis
+from . import analysis, content_match
 from .db import SessionLocal
 from .models import Analysis, Case, Document, Job, PolicyVersion, new_id, now
 from .policy_index import process_index_once, search_index
 from .policy_library import published_policies
-from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, utc
+from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, reconcile_fax, utc
 
 
 logger = logging.getLogger(__name__)
@@ -98,7 +98,7 @@ def _release(job: Job, status: str) -> None:
 
 def _stale(case: Case, job: Job) -> bool:
     return (
-        case.document_version != job.document_version or case.status in FINAL_STATUSES
+        case.merged_into is not None or case.document_version != job.document_version or case.status in FINAL_STATUSES
         or case.status in {"awaiting_second_review", "pended_info"}
     )
 
@@ -156,6 +156,9 @@ def _hydrate_extracted_fields(case: Case, extracted: dict) -> None:
 
 
 def finish_job(db: Session, job_id: str, token: str, result: dict) -> None:
+    provider = db.scalar(select(Case.provider_id).join(Job, Job.case_id == Case.id).where(Job.id == job_id))
+    if provider:
+        content_match.serialize(db, provider)
     case, job = _claimed_rows(db, job_id, token)
     if case is None or job is None:
         return
@@ -183,6 +186,8 @@ def finish_job(db: Session, job_id: str, token: str, result: dict) -> None:
         db, actor_id="analysis-worker", actor_role="system", action="analysis", case_id=case.id,
         outcome="completed", details={"document_version": job.document_version},
     )
+    if isinstance(extracted, dict) and "document_instruction_blocked" not in result.get("review_flags", []):
+        reconcile_fax(db, case)
 
 
 def fail_job(db: Session, job_id: str, token: str) -> None:

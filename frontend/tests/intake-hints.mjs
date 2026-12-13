@@ -57,7 +57,7 @@ try {
   for (const [label, example] of Object.entries({
     "Member ID": "SYN-MEMBER-004", "Plan ID": "DEMO-HEALTH", "Service code": "SYN-SVC-001",
     "Service date": "2027", "Diagnosis codes": "M54.50", Urgency: "72 hours",
-    "External request ID": "MRI-1044", "Supporting PDFs": "clinical-note.pdf",
+    "Provider NPI": "1234567893", "Supporting PDFs": "clinical-note.pdf",
   })) {
     await help(label).hover();
     await check(label, example);
@@ -77,7 +77,7 @@ try {
 
   const intake = await open("intake", true);
   for (const [tab, fields] of [
-    ["FAX PDF", { "Scanned PDF": "fax-request.pdf", "External request ID": "MRI-1044", "Provider ID": "provider-demo", Urgency: "7 days" }],
+    ["FAX PDF", { "Scanned PDF": "fax-request.pdf", "Provider ID": "provider-demo", Urgency: "7 days" }],
     ["Portal JSON", { "Portal JSON file": "portal.json", "Or paste a JSON submission": "service_code", "Supporting PDFs": "40 MiB" }],
     ["Import FHIR Bundle (test)", { "FHIR Bundle file": "fhir-request.json", "Or paste a FHIR Bundle": "backend/tests/fhir-request.json" }],
   ]) {

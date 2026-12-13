@@ -26,7 +26,7 @@ With Chromium installed for Playwright and a fresh local synthetic deployment ru
 
 ## Provider portal
 
-Sign in as **Provider** and select **New Authorization Request**. The **Request form** submits the member ID, plan ID, service code, diagnosis codes and urgency under the signed-in provider. Separate multiple diagnosis codes with commas. Add a service date and external request ID when available. Reuse an external ID only to match the same request from the same provider. You can attach up to four supporting PDFs of at most 40 MiB each.
+Sign in as **Provider** and select **New Authorization Request**. The **Request form** submits the member ID, plan ID, service code, diagnosis codes and urgency under the signed-in provider. Separate multiple diagnosis codes with commas. Add a service date and 10-digit provider NPI when available to help match requests across channels. You can attach up to four supporting PDFs of at most 40 MiB each.
 
 Enter **Plan ID** and **Service code** to preview **Required documents**. Try `DEMO-HEALTH` and `SYN-SVC-001` with the demo catalog. Choose supporting PDFs and match each requested record to a file. You can select the same PDF more than once. Changing either code or replacing files clears the matches.
 
@@ -38,7 +38,7 @@ Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/provider-portal.mjs` fro
 
 Manual checks:
 
-1. Choose the intake demo account, open **New intake**, and submit a synthetic FAX PDF or portal JSON object. For portal fixtures, add referenced case PDFs using **Supporting PDFs**. To check cross-channel deduplication, use the same external request and provider IDs in both submissions.
+1. Choose the intake demo account, open **New intake**, and submit a synthetic FAX PDF or portal JSON object. For portal fixtures, add referenced case PDFs using **Supporting PDFs**. To check cross-channel matching, use the same provider account, member, service code, service date, provider NPI and diagnosis codes in both submissions. Once OCR finishes, open **View case** to check the combined record. For ambiguous matches, open the newer case as intake and use **Compare case** under **Possible duplicate** before choosing **Merge cases** or **Keep separate**. Run `node tests/duplicate-review.mjs` against a local UI to check these controls with synthetic API responses.
 2. Open the returned case. Under **Extracted submission fields**, select **Edit** beside each field to correct, enter verified values and select **Save changes** or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
 
    Service code, urgency and diagnosis codes show the current values. Enter multiple diagnosis codes separated by commas. **On file** means a value is stored but masked. Leave the input blank to keep it, or enter a verified replacement. **Discard changes** restores the current values. A single save sends only the changed fields and queues one new analysis.

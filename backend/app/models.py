@@ -74,11 +74,14 @@ class Case(Base):
     __table_args__ = (
         UniqueConstraint("provider_id", "external_id", name="unique_case_reference"),
         Index("ix_cases_status_deadline", "status", "deadline_at"),
+        Index("ix_cases_match", "provider_id", "member_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     provider_id: Mapped[str] = mapped_column(String(128), nullable=False)
     external_id: Mapped[str | None] = mapped_column(String(128))
+    merged_into: Mapped[str | None] = mapped_column(String(36))
+    separate_from: Mapped[list[str] | None] = mapped_column(JSON)
     member_id: Mapped[str | None] = mapped_column(String(128))
     service_code: Mapped[str | None] = mapped_column(String(64))
     plan_id: Mapped[str | None] = mapped_column(String(96))
@@ -147,6 +150,7 @@ class Submission(Base):
     channel: Mapped[str] = mapped_column(String(24))
     request_key: Mapped[str] = mapped_column(String(128))
     request_digest: Mapped[str] = mapped_column(String(64))
+    external_id: Mapped[str | None] = mapped_column(String(128))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

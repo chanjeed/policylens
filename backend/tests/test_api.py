@@ -61,7 +61,7 @@ def test_duplicate_json_intake_keeps_first_receipt_and_expedited_deadline(user):
     assert (deadline - receipt).total_seconds() == 72 * 60 * 60
 
 
-def test_fax_and_portal_share_case_but_keep_both_submissions(user, sessions):
+def test_external_reference_alone_does_not_link_unread_fax(user, sessions):
     client = user("intake")
     external_id = str(uuid4())
     fax = client.post(
@@ -72,14 +72,11 @@ def test_fax_and_portal_share_case_but_keep_both_submissions(user, sessions):
     assert fax.status_code == 202, fax.text
     first = fax.json()
     second = intake(client, external_id=external_id, urgency="expedited")
-    assert first["id"] == second["id"]
-    assert first["received_at"] == second["received_at"]
-    assert first["due_at"] == second["due_at"]
+    assert first["id"] != second["id"]
     with sessions() as session:
-        channels = session.scalars(
-            select(Submission.channel).where(Submission.case_id == first["id"])
-        ).all()
-        assert set(channels) == {"fax", "portal"}
+        assert set(session.scalars(select(Submission.channel).where(
+            Submission.external_id == external_id,
+        ))) == {"fax", "portal"}
 
 
 def test_information_request_only_includes_unsubmitted_documents(user, sessions):
@@ -229,7 +226,10 @@ def test_fhir_receipt_replay_and_portal_match(user, sessions):
         assert case.extracted["service_date"]["value"] == "2027-01-06"
         assert db.scalars(select(Job).where(Job.case_id == case_id)).one()
         assert db.scalars(select(Submission).where(Submission.case_id == case_id)).one().channel == "fhir"
-    portal = intake(client, external_id="FHIR-MRI-1044", urgency="expedited")
+    portal = client.post("/api/intakes/json", json={
+        "member_id": "SYN-MEMBER-004", "service_code": "SYN-SVC-001", "plan_id": "DEMO-HEALTH",
+        "service_date": "2027-01-06", "diagnosis_codes": ["M54.50"], "urgency": "expedited",
+    }).json()
     assert portal["id"] == case_id and portal["document_version"] == 1
     bundle["entry"][0]["resource"]["item"][0]["productOrService"]["coding"][0]["code"] = "OTHER"
     assert client.post(FHIR_PATH, json=bundle).status_code == 409

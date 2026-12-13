@@ -29,9 +29,9 @@ const hints = {
     help: "Use the priority on the clinician’s request. The demo counts the decision deadline from first receipt.",
     example: "Standard (7 days) or Expedited (72 hours)",
   },
-  "External request ID": {
-    help: "Use the provider’s reference from the original request. Reuse it for the same case across FAX, portal and FHIR.",
-    example: "MRI-1044",
+  "Provider NPI": {
+    help: "Enter the provider’s 10-digit National Provider Identifier to help match submissions across channels.",
+    example: "1234567893",
   },
   "Supporting PDFs": {
     help: "Attach evidence from the patient’s chart, such as clinical notes or test results. Include up to four PDFs, 40 MiB each.",

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, deadline, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
-import { api } from "@/services/api";
+import { api, casePath as caseApiPath } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
 import { useWorkbenchSession } from "./workbench";
@@ -150,6 +150,12 @@ export default function Queue() {
   }, []);
 
   const cases = query.data?.cases ?? [];
+  // Resolve a receipt that disappeared from the queue after asynchronous OCR.
+  const receipt = useQuery({
+    queryKey: ["case", session.account, receivedCaseId],
+    queryFn: ({ signal }) => api<ReviewCase>(caseApiPath(receivedCaseId!), { signal }),
+    enabled: !!receivedCaseId && !inbox && !query.isFetching && !cases.some(item => item.id === receivedCaseId),
+  });
   const caseStatuses = Array.from(new Set(cases.map((entry) => entry.status))).sort();
   const open = cases.filter(isOpen);
   const expedited = open.filter(isExpedited);
@@ -202,7 +208,7 @@ export default function Queue() {
       }} />}
       {receivedCaseId && (
         <p className="notice" role="status">
-          Request received. <Link href={casePath(receivedCaseId)}>View case</Link>
+          Request received. <Link href={casePath(receipt.data?.id ?? receivedCaseId)}>View case</Link>
         </p>
       )}
       {query.isError ? (

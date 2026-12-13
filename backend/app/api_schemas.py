@@ -9,6 +9,12 @@ Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 ShortCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
 
+class DuplicateDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidate_id: Reference
+    decision: Literal["merge", "separate"]
+
+
 class SessionRequest(BaseModel):
     account: Reference
 
@@ -35,6 +41,7 @@ class PortalRequest(BaseModel):
     provider_id: Reference | None = None
     provider_npi: Reference | None = None
     encounter_id: Reference | None = None
+    requested_units: int | None = Field(default=None, strict=True, ge=1, le=2**31 - 1)
     service_code: ShortCode | None = None
     service_date: ShortCode | None = None
     diagnosis_codes: list[ShortCode] = Field(default_factory=list, max_length=30)

@@ -22,7 +22,7 @@ function authorizationRequest(data: FormData) {
   }
   // The API takes the provider identity from the signed-in account.
   return {
-    external_id: field("external_id") || undefined,
+    provider_npi: field("provider_npi") || undefined,
     member_id: field("member_id"),
     plan_id: field("plan_id"),
     service_code: field("service_code"),
@@ -101,8 +101,8 @@ function AuthorizationFields() {
           <Urgency id="portal-urgency" />
         </div>
         <div className="stack min-w-0">
-          <IntakeLabel htmlFor="external-id" label="External request ID" optional />
-          <input id="external-id" name="external_id" maxLength={128} />
+          <IntakeLabel htmlFor="provider-npi" label="Provider NPI" optional />
+          <input id="provider-npi" name="provider_npi" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} title="Enter a 10-digit NPI." />
         </div>
       </div>
     </>
@@ -150,9 +150,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
       const data = new FormData(event.currentTarget);
       let result: IntakeResponse;
       if (channel === "fax") {
-        for (const field of ["external_id", "provider_id"]) {
-          if (!String(data.get(field) ?? "").trim()) data.delete(field);
-        }
+        if (!String(data.get("provider_id") ?? "").trim()) data.delete("provider_id");
         result = await post<IntakeResponse>("/api/intakes/fax", data);
       } else if (channel === "fhir") {
         const bundle = await importSubmission(data, true);
@@ -219,8 +217,6 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           <>
             <IntakeLabel htmlFor="fax-file" label="Scanned PDF" />
             <input id="fax-file" name="file" type="file" accept="application/pdf,.pdf" required />
-            <IntakeLabel htmlFor="external-id" label="External request ID" optional />
-            <input id="external-id" name="external_id" type="text" maxLength={128} autoComplete="off" />
             {intakeCoordinator && (
               <>
                 <IntakeLabel htmlFor="provider-id" label="Provider ID" optional />

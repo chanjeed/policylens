@@ -19,7 +19,7 @@ from .privacy import as_date, dataset_root, known_identifiers, sanitize_text
 
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 FIELD_PREFIX = r"(?im)^[ \t]*"
-MEMBER = re.compile(FIELD_PREFIX + r"(?:synthetic )?(?:patient|member) id\s*[:#]?\s*(" + UUID + r")\b")
+MEMBER = re.compile(FIELD_PREFIX + r"(?:synthetic )?(?:patient|member) id\s*[:#]?\s*(" + UUID + r"|SYN-MEMBER-[A-Z0-9-]+)\b")
 PROVIDER = re.compile(FIELD_PREFIX + r"(?:provider (?:id|npi)|ordering npi)\s*[:#]?\s*(" + UUID + r"|\d{10})\b")
 DATE_OF_SERVICE = re.compile(
     FIELD_PREFIX + r"(?:encounter date|service date|date of service)\s*:?\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2})\b"

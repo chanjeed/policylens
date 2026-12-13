@@ -6,10 +6,11 @@ import json
 import os
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import content_match
 from .documents import MAX_PORTAL_DOCUMENTS, document_identity, portal_document, safe_filename
 from .models import Analysis, Audit, Case, Decision, Document, InformationRequest, Job, Submission, now
 
@@ -48,6 +49,8 @@ def _locked_case(db: Session, case_id: str) -> Case:
     )
     if not case:
         raise WorkflowError(404, "case_not_found")
+    if case.merged_into:
+        raise WorkflowError(409, "case_merged")
     return case
 
 
@@ -113,6 +116,9 @@ def intake_json(
     external_id = _text(payload.get("external_id", payload.get("case_id")), 128)
     submission_id = _text(payload.get("submission_id"), 128)
     details = _intake_details(payload)
+    for key in ("requested_units", "encounter_id"):
+        if payload.get(key) is not None:
+            details[key] = payload[key]
     documents = _portal_documents(payload)
     message = {"external_id": external_id, **details, "files": [document_identity(data) for _, data in documents]}
     digest = sha256(json.dumps(message, sort_keys=True).encode()).hexdigest()
@@ -130,7 +136,7 @@ def intake_fax(
     external_id = _text(external_id, 128)
     digest = _validate_document(data)
     details = _intake_details({"urgency": urgency})
-    request_digest = sha256(f"{digest}|{external_id or ''}|{urgency}".encode()).hexdigest()
+    request_digest = sha256(f"{digest}||{urgency}".encode()).hexdigest()
     return _intake(
         db, provider_id=provider_id, actor_id=actor_id, actor_role=actor_role, channel="fax",
         external_id=external_id, request_key=digest, digest=request_digest,
@@ -143,7 +149,7 @@ def _intake(
     external_id: str | None, request_key: str, digest: str,
     details: dict, documents: list[tuple[str, bytes]],
 ) -> Case:
-    # Unique constraints arbitrate concurrent case/submission creation.
+    content_match.serialize(db, provider_id)
     for attempt in range(2):
         try:
             with db.begin_nested():
@@ -168,22 +174,31 @@ def _record_intake(
         Submission.request_key == request_key,
     ))
     if prior:
-        if prior.request_digest != digest:
-            raise WorkflowError(409, "submission_key_reused")
         case = _locked_case(db, prior.case_id)
+        if prior.request_digest != digest:
+            # Earlier FAX receipts included the display reference in their digest.
+            legacy = sha256(f"{request_key}|{case.external_id or ''}|{details['urgency']}".encode()).hexdigest()
+            if channel != "fax" or prior.request_digest != legacy:
+                raise WorkflowError(409, "submission_key_reused")
         audit(db, actor_id=actor_id, actor_role=actor_role, action="submit", case_id=case.id, outcome="retry")
         return case
 
     case = None
-    if external_id:
-        case = db.scalar(select(Case).where(
-            Case.provider_id == provider_id, Case.external_id == external_id,
-        ).with_for_update())
+    if channel != "fax":
+        matches = content_match.candidates(
+            db, provider_id, details, {_validate_document(data) for _, data in documents}, lock=True,
+        )
+        if len(matches) == 1 and matches[0][1]:
+            case = matches[0][0]
     is_new = case is None
     if case is None:
         received = now()
+        # The legacy display reference is unique. Retain reused references on each submission.
+        reused = external_id and db.scalar(select(Case.id).where(
+            Case.provider_id == provider_id, Case.external_id == external_id,
+        ))
         case = Case(
-            provider_id=provider_id, external_id=external_id, received_at=received,
+            provider_id=provider_id, external_id=None if reused else external_id, received_at=received,
             deadline_at=received + timedelta(hours=URGENCY_HOURS[details["urgency"]]),
             urgency=details["urgency"], extracted={}, missing_fields=[],
             document_version=1, intake_editor_ids=[actor_id],
@@ -217,7 +232,7 @@ def _record_intake(
 
     submission = Submission(
         case_id=case.id, provider_id=provider_id, channel=channel,
-        request_key=request_key, request_digest=digest,
+        request_key=request_key, request_digest=digest, external_id=external_id,
     )
     db.add(submission)
     db.flush()
@@ -233,6 +248,8 @@ def _merge_metadata(case: Case, details: dict, channel: str) -> bool:
     for field in ("member_id", "service_code", "plan_id"):
         current = getattr(case, field)
         proposed = details[field]
+        if field == "service_code" and current and proposed and current.upper() == proposed.upper():
+            continue
         if current and proposed and current != proposed:
             raise WorkflowError(409, "request_identity_conflict")
 
@@ -251,8 +268,9 @@ def _merge_metadata(case: Case, details: dict, channel: str) -> bool:
         case.deadline_at = utc(case.received_at) + timedelta(hours=URGENCY_HOURS["expedited"])
         changed = True
     extracted = dict(case.extracted)
-    for field in ("member_id", "provider_npi", "service_code", "service_date", "diagnosis_codes"):
-        if details[field] and not extracted.get(field):
+    for field in ("member_id", "provider_npi", "service_code", "service_date", "diagnosis_codes",
+                  "requested_units", "encounter_id"):
+        if details.get(field) and not extracted.get(field):
             extracted[field] = {"value": details[field], "confidence": 1.0, "source": channel}
             changed = True
     previous_urgency = extracted.get("urgency")
@@ -263,6 +281,66 @@ def _merge_metadata(case: Case, details: dict, channel: str) -> bool:
         changed = True
     case.extracted = extracted
     return changed
+
+
+def _merge_cases(db: Session, source: Case, target: Case, actor: str, role: str) -> Case:
+    # Keep the oldest receipt. Preserve the old ID for links and historical analysis.
+    target, source = sorted((target, source), key=lambda c: (utc(c.received_at), c.id))
+    target.document_version += 1
+    target.intake_editor_ids = sorted(set(target.intake_editor_ids + source.intake_editor_ids)
+                                      | ({actor} if role == "intake" else set()))
+    target.separate_from = sorted(set((source.separate_from or []) + (target.separate_from or [])))
+    for key in ("plan_id", "policy_id"):
+        if not getattr(target, key):
+            setattr(target, key, getattr(source, key))
+    target.extracted = {**source.extracted, **target.extracted}
+    if source.estimated_cost is not None:
+        target.estimated_cost = max(target.estimated_cost or 0, source.estimated_cost)
+    if source.urgency == "expedited":
+        target.urgency = "expedited"
+        target.extracted = {**target.extracted, "urgency": source.extracted.get("urgency") or {
+            "value": "expedited", "confidence": 1.0, "source": "merged_receipt",
+        }}
+    target.deadline_at = min(utc(target.deadline_at), utc(source.deadline_at),
+                             utc(target.received_at) + timedelta(hours=URGENCY_HOURS[target.urgency]))
+    known = set(db.scalars(select(Document.sha256).where(Document.case_id == target.id)))
+    for doc in db.scalars(select(Document).where(Document.case_id == source.id)):
+        if doc.sha256 not in known:
+            doc.case_id, doc.version = target.id, target.document_version
+    db.execute(update(Submission).where(Submission.case_id == source.id).values(case_id=target.id))
+    source.status, source.merged_into = "merged", target.id
+    db.flush()
+    _refresh_missing_fields(db, target)
+    _queue_analysis(db, target)
+    for item, peer in ((source, target), (target, source)):
+        audit(db, actor_id=actor, actor_role=role, action="duplicate", outcome="merged",
+              case_id=item.id, details={"other_case_id": peer.id, "canonical_id": target.id})
+    return target
+
+
+def reconcile_fax(db: Session, case: Case) -> None:
+    if not db.scalar(select(Submission.id).where(
+        Submission.case_id == case.id, Submission.channel == "fax",
+    ).limit(1)):
+        return
+    matches = content_match.existing(db, case, lock=True)
+    if len(matches) == 1 and matches[0][1]:
+        _merge_cases(db, case, matches[0][0], "analysis-worker", "system")
+
+
+def resolve_duplicate(db: Session, case: Case, candidate_id: str, decision: str, actor: str) -> Case:
+    content_match.serialize(db, case.provider_id)
+    case = _locked_case(db, case.id)
+    for other, _ in content_match.existing(db, case, lock=True):
+        if other.id != candidate_id or (utc(other.received_at), other.id) >= (utc(case.received_at), case.id):
+            continue
+        if decision == "merge":
+            return _merge_cases(db, case, other, actor, "intake")
+        case.separate_from = [*(case.separate_from or []), other.id]
+        audit(db, actor_id=actor, actor_role="intake", action="duplicate", outcome="separate",
+              case_id=case.id, details={"other_case_id": other.id})
+        return case
+    raise WorkflowError(409, "duplicate_candidate_changed")
 
 
 def _validate_document(data: bytes) -> str:

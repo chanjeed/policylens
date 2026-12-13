@@ -28,7 +28,8 @@ from .model_client import AnalysisUnavailable
 from .fax_fields import render_fax_field
 from .ocr import UnreadableDocument
 from .api_schemas import (
-    CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest, Reference, SessionRequest,
+    CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest,
+    DuplicateDecision, Reference, SessionRequest,
 )
 from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
 from .policy_api import router as policy_router
@@ -84,6 +85,8 @@ def _case(db: Session, principal: Principal, case_id: str, action: str) -> Case:
         _deny(db, principal, action, "permission_required")
     reference = _identifier(case_id)
     item = db.get(Case, reference) if reference else None
+    while item and item.merged_into:
+        item = db.get(Case, item.merged_into)
     if item is None or (principal.role == "provider" and item.provider_id != principal.provider_id):
         _deny(db, principal, action, "case_not_found", status=404, case_id=reference)
     return item
@@ -158,7 +161,7 @@ def required_documents(
 
 @app.post("/api/intakes/json", status_code=202)
 def submit_json(body: PortalRequest, db: Database, principal: Authenticated) -> dict:
-    provider_id = _submitter(db, principal, body.provider_id or body.provider_npi)
+    provider_id = _submitter(db, principal, body.provider_id or principal.provider_id or body.provider_npi)
     try:
         item = workflow.intake_json(db, provider_id=provider_id, actor_id=principal.account,
                                     actor_role=principal.role, payload=body.payload())
@@ -216,7 +219,7 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False) -> dict:
         current_request &= InformationRequest.sent_at.is_not(None) | InformationRequest.clinical.is_(False)
     query = select(Case, InformationRequest.due_at, InformationRequest.sent_at).outerjoin(
         InformationRequest, current_request,
-    )
+    ).where(Case.merged_into.is_(None))
     if principal.provider_id:
         query = query.where(Case.provider_id == principal.provider_id)
     if inbox:
@@ -292,6 +295,21 @@ def information_response(
         )
     except workflow.WorkflowError as error:
         _deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return case_detail(db, item, principal)
+
+
+@app.post("/api/cases/{case_id}/duplicate")
+def resolve_duplicate(case_id: str, body: DuplicateDecision, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "duplicate")
+    if principal.role != "intake":
+        _deny(db, principal, "duplicate", "intake_role_required", case_id=item.id)
+    if item.id != _identifier(case_id):
+        _deny(db, principal, "duplicate", "case_merged", status=409, case_id=item.id)
+    try:
+        item = workflow.resolve_duplicate(db, item, body.candidate_id, body.decision, principal.account)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "duplicate", error.code, status=error.status_code, case_id=case_id)
     db.commit()
     return case_detail(db, item, principal)
 

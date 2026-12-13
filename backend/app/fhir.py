@@ -140,6 +140,9 @@ class Resources:
         require(priority["system"] == "http://terminology.hl7.org/CodeSystem/processpriority"
                 and priority["code"] in PRIORITIES, "invalid_fhir_priority")
         item = one(sequences(claim, "item"), "fhir_single_service_required")
+        units = obj(item["quantity"]).get("value") if "quantity" in item else None
+        if units is not None:
+            require(type(units) is int and 0 < units < 2**31, INVALID)
         try:
             datetime.fromisoformat(text(claim.get("created")))
             if "servicedDate" in item:
@@ -194,6 +197,7 @@ class Resources:
             "policy_id": text(obj(one(policies).get("valueIdentifier")).get("value")) if policies else None,
             "service_code": coding(item.get("productOrService"))["code"],
             "service_date": item.get("servicedDate"),
+            "requested_units": units,
             "diagnosis_codes": diagnoses,
             "urgency": PRIORITIES[priority["code"]],
             "documents": self.documents(patient, item),

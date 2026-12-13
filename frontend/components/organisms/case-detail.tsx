@@ -1,13 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
-import { api, casePath, documentPath } from "@/services/api";
+import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
@@ -197,8 +199,51 @@ function History({ history }: { history: CaseEvent[] }) {
   );
 }
 
+function DuplicateReview({ entry }: { entry: ReviewCase }) {
+  const session = useWorkbenchSession();
+  const client = useQueryClient();
+  const router = useRouter();
+  const review = useMutation({
+    mutationFn: (body: { candidate_id: string; decision: "merge" | "separate" }) =>
+      post<ReviewCase>(`${casePath(entry.id)}/duplicate`, body),
+    onSuccess: (result, body) => {
+      client.setQueryData(["case", session.account, result.id], result);
+      void client.invalidateQueries({ queryKey: ["cases", session.account] });
+      if (result.id !== entry.id) router.replace(`/cases/${encodeURIComponent(result.id)}`);
+      toast.success(body.decision === "merge" ? "Cases merged" : "Cases kept separate");
+    },
+    onError: error => {
+      if (error instanceof ApiError && error.status === 409) {
+        void client.invalidateQueries({ queryKey: ["case", session.account, entry.id] });
+      }
+    },
+  });
+  return (
+    <section className="panel detail-panel mb-4" aria-labelledby="duplicate-title">
+      <h2 id="duplicate-title">Possible duplicate</h2>
+      <p>The provider account, member, service code and service date match. Check the original submissions before merging.</p>
+      {entry.duplicate_candidates?.map(id => (
+        <div key={id} className="button-row items-center">
+          <a className="citation-link break-all" href={`/cases/${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">
+            Compare case {id} ↗
+          </a>
+          <button className="button" disabled={review.isPending} onClick={() => {
+            if (window.confirm(`Merge this request with case ${id}? Both records will share one case and deadline.`)) {
+              review.mutate({ candidate_id: id, decision: "merge" });
+            }
+          }}>Merge cases</button>
+          <button className="button" disabled={review.isPending} onClick={() =>
+            review.mutate({ candidate_id: id, decision: "separate" })}>Keep separate</button>
+        </div>
+      ))}
+      {review.isError && <p role="alert" className="error-panel">{errorText(review.error)}</p>}
+    </section>
+  );
+}
+
 export default function CaseDetail({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
   const [citation, setCitation] = useState<Citation | null>(null);
   const query = useQuery({
@@ -207,6 +252,10 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     refetchInterval: 10_000,
   });
   const entry = query.data;
+  useEffect(() => {
+    // An OCR match may have consolidated a fax after the original receipt.
+    if (entry && entry.id !== caseId) router.replace(`/cases/${encodeURIComponent(entry.id)}`);
+  }, [entry, caseId, router]);
 
   function openCitation(value: Citation) {
     setCitation(value);
@@ -247,6 +296,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <span><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
         </div>
       </section>
+      {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
         {tabs.filter(({ id }) => canReview || id !== "evidence").map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>

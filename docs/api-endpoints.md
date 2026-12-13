@@ -157,6 +157,14 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 
 ## 受付と重複処理
 
+### 申請内容の照合と受付担当者による確認
+
+Portal と FHIR は受信時、FAX は非同期解析完了時に照合する。同一提供者の加入者ID、サービスコード、診療日が一致する未決案件を対象とし、情報照会や判断の履歴がある案件は除外する。NPI、プラン、ポリシー、受診IDが双方にあり異なる場合は候補にしない。
+
+- 候補が一件で、10桁のNPIと空でない診断コード集合が一致すれば自動統合する。構造化申請同士で双方にNPIがない場合は同一提供者アカウントを使う。同じPDFを含み診断コード集合も一致する場合も照合できる。数量（JSON の `requested_units`、FHIR の `item.quantity.value` は正整数）や見積額が異なる場合、候補が複数の場合は自動統合しない。
+- 受付担当者は新しい案件の詳細の `duplicate_candidates` から旧案件を比較し、`POST /api/cases/{case_id}/duplicate` に `{"candidate_id":"旧案件のUUID","decision":"merge"}` または `"separate"` を指定する。権限外は403、再照合で対象外なら409。別件の判断と統合履歴は保存する。
+- 統合後は最初の受付を残し、緊急化した場合はその時点から起算した72時間以内に期限を短縮する。提出履歴と重複しない資料を引き継ぎ、旧URLで統合先の詳細を取得できる。OCRが読めない場合や主要項目不足時は自動統合しない。
+
 ### 申請前の必要書類照会
 
 Providerの **Request form** は `POST /api/document-requirements` に `{"plan_id":"DEMO-HEALTH","service_code":"SYN-SVC-001"}` を送る。両項目は必須で各64文字以内。会員IDや添付を含む余分な項目は422。受付権限が必要で、照会は監査される。照会はAIを呼ばず、案件の作成・期限の起算・正式な資料依頼を行わない。
@@ -194,7 +202,7 @@ with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as api:
 | 入力 | 受付規則 |
 |---|---|
 | Bundle | `collection`、最大100エントリ。参照は同梱の一意なfullUrlまたはResourceType/idで解決。Bundle.identifier の system と value が送信キー。 |
-| Claim | activeかつpreauthorizationを1件。identifier.valueは提供者内で一意の受付番号。同じ提供者・受付番号なら他チャネルと同じ案件。priorityはprocesspriorityのnormalまたはstat。期限はサーバーの初回受領から計算。 |
+| Claim | activeかつpreauthorizationを1件。identifier.valueは提供者の受付番号。チャネル横断の照合には申請内容を使う。priorityはprocesspriorityのnormalまたはstat。期限はサーバーの初回受領から計算。 |
 | Patient / Organization | 患者と申請元は各1個のidentifierを指定。申請元は例のprovider名前空間、米国NPIまたはデータセットの合成NPIを使用。Providerは本人のアカウントIDとの一致が必須。NPIの例は受付で試す。 |
 | Coverage | 有効な主保険1件。beneficiaryとpayorはClaimの患者と保険者に一致。classのplanをプランIDとして使用。 |
 | item / diagnosis | サービス1件、必要に応じてservicedDateを指定。診断はコードまたは同じ患者のConditionを参照。各コードはcodingを1個指定する。 |
@@ -221,7 +229,7 @@ with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as api:
 }
 ```
 
-- `external_id` は提供者側の受付番号。同じ提供者・同じ受付番号ならFAXとJSONを同一案件にまとめる。入力の `case_id` は `external_id` 省略時の別名。後続のURLには応答の内部UUIDを使う。
+- `external_id` は任意の提供者側受付番号。提出履歴に保持し、番号だけでは統合しない。入力の `case_id` は `external_id` 省略時の別名。後続のURLには応答の内部UUIDを使う。
 - `submission_id` は送信単位の重複判定キー。省略時は内容のハッシュを使う。同じ内容の再送では初回の受付時刻を維持する。内容を変えて同じ送信キーを使うと409。
 - `urgency` は `standard`（既定、168時間）または `expedited`（72時間）。期限は初回受付から計算する。
 - `diagnosis_codes` は最大30件。`documents` は最大4件の配列で、各要素に `filename` とPDFをBase64化した `content_base64` を指定する。デコード後の上限は1ファイル40MiB。
@@ -229,7 +237,7 @@ with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as api:
 
 ### FAX申請
 
-`POST /api/intakes/fax` は `multipart/form-data`。必須の `file` にPDFを1件指定する。任意項目は `external_id`、`provider_id`、`urgency`。同じ提供者で同一PDFを再送するときは、受付番号と優先度も揃える。同一PDFを別番号で送ると409になる。
+`POST /api/intakes/fax` は `multipart/form-data`。必須の `file` にPDFを1件指定する。任意項目は `external_id`、`provider_id`、`urgency`。同一提供者・同一PDFの再送は受付番号が変わっても元の案件を返す。優先度が異なる再送は409。
 
 ```python
 # 冒頭と同様に、providerでログイン済みのhttpx.Clientをapiとする。
