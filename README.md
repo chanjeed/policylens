@@ -46,7 +46,7 @@ Only for a disposable evaluation database, run `docker compose run --rm --no-dep
    docker compose cp api:/tmp/m26-demo .artifacts/demo
    ~~~
 
-2. In the workbench, choose **Intake** or **Provider**, submit `fax.pdf`, and use the reference `POLICYLENS-DEMO-MRI`. Submit `portal.json` for the same provider and confirm the same case ID. Check the received time and deadline in the queue.
+2. As **Provider**, submit `fax.pdf` with expedited urgency. Use **Import JSON (test)** to submit `portal.json` from the same account. Replaying that JSON keeps its case ID, receipt time and deadline. The FAX and JSON may initially receive different IDs. After OCR, open the newer case as **Intake** and look for **Possible duplicate**. Compare both submissions. For this matching synthetic pair, choose **Merge cases** and confirm. Check that both case links resolve to the same case with the original receipt time and 72-hour deadline. A shared reference alone is insufficient to merge cases.
 3. Switch to **Nurse** and open the case. After the worker runs, compare the checklist and citation with the relevant source page. The default demo variant lacks a supporting document. Ask the copilot what is missing and ask which expedited requests are at risk.
 4. Switch to **Physician** to reveal identifiers or record a final decision where entitled. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
 
