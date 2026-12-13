@@ -21,10 +21,22 @@ Only use explicitly stated identifiers and service codes. Leave unknown fields e
 For each coverage criterion copy a complete, exact passage from one page into text.
 Use the supplied PDF page number, never a printed page label. List only explicitly
 required documents, using the exact document names from the same page. Use an
-empty list if no document is specified. Omit redacted material, revision history and examples."""
+empty list if no document is specified. Omit redacted material, revision history and examples.
+For explicit OR pathways, put all independently sufficient clauses in any_of in
+source order, verbatim without the separating 'or'. Keep the full text too.
+Never split shared requirements, nested logic, or lists of symptoms.
+For supporting_pages cite other supplied pages defining this criterion or its
+exceptions, with an exact relevant sentence in quote. Use [] when uncertain."""
 
 Code = Annotated[str, StringConstraints(max_length=64, pattern=r"^[a-zA-Z0-9_.-]*$")]
 Document = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class SupportingPassage(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    page: int = Field(strict=True, ge=1)
+    quote: str = Field(min_length=1, max_length=1000)
 
 
 class ProposedCriterion(BaseModel):
@@ -33,6 +45,8 @@ class ProposedCriterion(BaseModel):
     page: int = Field(ge=1)
     text: str = Field(min_length=1, max_length=1000)
     required_documents: list[Document] = Field(max_length=12)
+    any_of: list[str] = Field(default_factory=list, max_length=5)
+    supporting_pages: list[SupportingPassage] = Field(default_factory=list, max_length=12)
 
 
 class Suggestions(BaseModel):
@@ -70,7 +84,7 @@ def _effective_date(pages: list[str]) -> str:
 
 def _input_pages(pages: list[str]) -> dict[int, str]:
     # Keep one inference within the local context window, prioritizing cover and criteria pages.
-    relevant = re.compile(r"coverage indications|criteria|documentation requirements|\bmust\b", re.I)
+    relevant = re.compile(r"coverage indications|criteria|documentation requirements|\bmust\b|definitions?|exceptions?", re.I)
     numbers = sorted(range(len(pages)), key=lambda i: i != 0 and not relevant.search(pages[i]))
     remaining = 14_000
     selected = {}
@@ -85,6 +99,28 @@ def _input_pages(pages: list[str]) -> dict[int, str]:
             selected[index + 1] = text
             remaining -= len(text)
     return selected
+
+
+def _alternatives(text: str, candidates: list[str]) -> list[str]:
+    # Each branch replaces the full rule during matching. Reject partial splits.
+    if len(candidates) < 2 or re.search(r"\band\b|[()/]|\b(?:unless|except|only if)\b", text, re.I):
+        return []
+    paths = [" ".join(value.split()).rstrip(".,;") for value in candidates]
+    if any(len(path.split()) < 2 for path in paths) or len(set(paths)) != len(paths):
+        return []
+    pattern = r"[,;]? (?i:or) ".join(map(re.escape, paths))
+    return paths if re.fullmatch(pattern + r"[.;]?", text) else []
+
+
+def _support(item: ProposedCriterion, selected: dict[int, str]) -> list[int]:
+    pages = set()
+    for passage in item.supporting_pages:
+        quote = " ".join(passage.quote.split())
+        if (passage.page != item.page and len(quote.split()) >= 3
+                and "[redacted]" not in quote and "[date]" not in quote
+                and quote in " ".join(selected.get(passage.page, "").split())):
+            pages.add(passage.page)
+    return sorted(pages)
 
 
 def extract_policy(pages: list[str], *, model: OllamaClient | None = None) -> dict:
@@ -113,8 +149,12 @@ def extract_policy(pages: list[str], *, model: OllamaClient | None = None) -> di
                         documents.setdefault(label.casefold(), label)
         criteria.append({
             "id": f"C{number}", "page": item.page, "text": text,
-            "required_documents": list(documents.values()), "supporting_pages": [], "any_of": [],
+            "required_documents": list(documents.values()), "supporting_pages": _support(item, selected),
+            "any_of": _alternatives(text, item.any_of),
         })
+    if sum(max(1, len(rule["any_of"])) for rule in criteria) > 24:
+        for rule in criteria:
+            rule["any_of"] = []  # Keep complete criteria within the publication path limit.
     return {
         **suggestions.model_dump(exclude={"criteria"}),
         "effective_date": _effective_date(pages),

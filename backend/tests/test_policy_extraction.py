@@ -23,6 +23,34 @@ def fake_model(monkeypatch, criterion, requests):
     return model
 
 
+def test_verified_alternatives_and_other_page_quotes(monkeypatch):
+    paths = ["The note documents six weeks of care", "the note documents a new or progressive deficit"]
+    text = ", or ".join(paths) + "."
+    definition = "Care includes physical therapy."
+    support = {"page": 2, "quote": definition}
+    model = fake_model(monkeypatch, {
+        "page": 1, "text": text, "any_of": paths,
+        "supporting_pages": [
+            support, support, {"page": 1, "quote": text},
+            {"page": 3, "quote": definition}, {"page": 4, "quote": definition},
+        ],
+    }, [])
+    rule = extract_policy([text, definition.replace("physical ", "physical\n"), RULE], model=model)["criteria"][0]
+    assert rule["any_of"] == paths
+    assert rule["supporting_pages"] == [2]
+    assert rule["text"] == text
+
+
+@pytest.mark.parametrize("joiner", [" and ", " or ", " or alternatively "])
+def test_incomplete_or_non_disjunctive_paths_leave_rule_intact(monkeypatch, joiner):
+    paths = ["a referral is required", "a report is required"]
+    text = joiner.join(paths) + (" for outpatient care" if joiner == " or " else "")
+    model = fake_model(monkeypatch, {"page": 1, "text": text, "any_of": paths}, [])
+    rule = extract_policy([text], model=model)["criteria"][0]
+    assert rule["any_of"] == []
+    assert rule["text"] == text
+
+
 def test_bundled_service_name_and_wrapped_quotes_survive_masking(monkeypatch):
     pages = ["The clinician requests Cataract Extraction.\nAn examination is required.\nAlex Smith"]
     text = "The clinician requests Cataract Extraction. An examination is required."
