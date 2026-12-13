@@ -5,7 +5,6 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { ShieldCheck, UserRound } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
@@ -70,7 +69,7 @@ export default function Workbench({ children }: { children: ReactNode }) {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <Toaster position="bottom-right" />
       <header className="masthead">
         <div className="masthead-content">
@@ -114,9 +113,7 @@ export default function Workbench({ children }: { children: ReactNode }) {
           </section>
         ) : session ? (
           <SessionContext.Provider value={session}>
-            <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }}>
-              {children}
-            </motion.div>
+            <div className="workbench-content">{children}</div>
           </SessionContext.Provider>
         ) : (
           <section className="welcome">
@@ -143,6 +140,6 @@ export default function Workbench({ children }: { children: ReactNode }) {
           </section>
         )}
       </main>
-    </MotionConfig>
+    </>
   );
 }
