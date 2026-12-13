@@ -44,9 +44,9 @@ flowchart LR
 | --- | --- | --- |
 | 審査画面 | Next.js＋TypeScriptを採用。案件一覧、案件詳細、詳細内のチャット。 | Entra ID連携、担当割り当て、医療提供者の案件状況画面。 |
 | API・データ | FastAPI、Pydantic、SQLAlchemy、Alembic、PostgreSQL。OpenAPIを画面との契約に使う。 | Azure Container Appsで水平展開。Azure Database for PostgreSQLの高可用性と復旧を検証。 |
-| 受付・文書 | FAX画像PDFとポータルJSON。Tesseractを交換可能なOCRアダプターに置く。非公開のローカル文書ストレージとPostgreSQLの永続ジョブ。 | FAXサーバー・FHIRのアダプター、Azure Blob Storageの非公開接続、連携先の再送・冪等契約。ジョブの分割やキュー製品の導入は待ち時間・DB負荷の計測で判断。 |
+| 受付・文書 | FAX画像PDFとポータルJSON。Tesseractを交換可能なOCRアダプターに置く。PostgreSQL内の原本バイト列と永続ジョブ。 | FAXサーバー・FHIRのアダプター、Azure Blob Storageの非公開接続、連携先の再送・冪等契約。ジョブの分割やキュー製品の導入は待ち時間・DB負荷の計測で判断。 |
 | 方針検索・AI | PostgreSQL全文検索＋pgvectorとBM25＋ベクトル検索を比較する。Pydanticで構造化出力を検証する。利用データは合成・公開データ。 | 比較結果に基づき検索方式を決定する。監査を伴う方針公開・切り戻しを設計する。モデル環境は精度・負荷・運用コストを検証して決定。 |
-| 連携・監視 | 適格性確認はスタブ。コード・方針・案件履歴は権限付きツール。認証と通知の配送はシミュレーション可。OpenTelemetryで計測し、Prometheus／Grafanaで確認。 | 加入資格照会、通知配信、アラート・当番・復旧手順、プライベートネットワーク、鍵管理、保管・削除方針。 |
+| 連携・監視 | 適格性確認はスタブ。コード・方針・案件履歴は権限付きツール。認証と通知の配送はシミュレーション可。工程別の計測は検証スクリプトで実施。常設監視は未実装。 | 加入資格照会、通知配信、アラート・当番・復旧手順、プライベートネットワーク、鍵管理、保管・削除方針。 |
 
 プロトタイプの最小経路はFAX＋ポータル、医療方針10件以上、2問のコパイロット、役割を検証する最終判断まで。FHIRは本番の入口として設計し、課題の評価用FAX・ポータル重複は同一外部申請IDを持つ合成ペアを用意する。既存の横断重複フィクスチャはポータルとFHIR間にある。 [課題の実装範囲](../AI-Powered_Prior_Authorization_Copilot.pdf#page=5) · [データセット](../dataset/README.md) · [申請フィクスチャ](../dataset/pa_requests/README.md)
 

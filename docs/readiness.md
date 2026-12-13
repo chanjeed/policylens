@@ -4,16 +4,28 @@ This release candidate is evaluated using public and synthetic fixtures. The [mi
 
 ## Capability scope
 
+**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16), the dependency gate failed (M20), and the team deferred hosted CI and staging (M19–22). No exception has been granted. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).
+
 | Capability | Prototype implementation | Production additions |
 | --- | --- | --- |
-| Intake and deduplication | FAX upload, portal JSON, original storage, submission identity and UTC deadlines | Authenticate channel gateways, map FHIR PA requests to the intake contract, validate payer profiles and perform delivery reconciliation |
-| Review queue and decisions | Role-scoped workbench, immutable document versions, controlled physician decisions and second review | Entra ID and assignment entitlements, approval policy owner, licensed reviewer validation, correspondence and review operations |
-| Model processing | Tesseract and local Ollama, scoped analysis, constrained recommendations and checked citations | Validated model and embedding versions, production PHI controls, secure hosting review and clinical validation |
-| Search | PostgreSQL FTS plus pgvector and a comparable BM25 path | Compare using the same evaluation corpus and concurrent traffic, publish versioned indexes, add migration and rollback procedures |
-| Integrations | FAX server, provider credential verification, eligibility and letter delivery are simulated | Connect to authoritative systems and exercise failure handling, delivery confirmation and contract tests |
-| Provider access | Scoped case status API | Delegated provider access, notifications and a dedicated portal |
-| Advanced workflows | Designed only | Reviewer-approved letter drafts and appeals, eligible provider analytics and gold-carding, override feedback, fairness evaluation across cohorts and dashboards |
-| Multi-agent experiments | Designed only | Compare additional orchestration against the single workflow using acceptance, latency, safety and cost data |
+| Intake and deduplication (Built) | FAX upload, portal JSON, original storage, submission identity and UTC deadlines | Authenticate channel gateways, map FHIR PA requests to the intake contract, validate payer profiles and perform delivery reconciliation |
+| Review queue and decisions (Built) | Role-scoped workbench, immutable document versions, controlled physician decisions and second review | Entra ID and assignment entitlements, approval policy owner, licensed reviewer validation, correspondence and review operations |
+| Model processing (Built) | Tesseract and local Ollama, scoped analysis, constrained recommendations and checked citations | Validated model and embedding versions, production PHI controls, secure hosting review and clinical validation |
+| Search (Built) | PostgreSQL FTS plus pgvector and a comparable BM25 path | Repeat the synthetic comparison on independent cases under peak load, publish versioned indexes, add migration and rollback procedures |
+| Integrations (Stubbed) | FAX server, provider credential verification, eligibility and letter delivery are simulated | Connect to authoritative systems and exercise failure handling, delivery confirmation and contract tests |
+| Provider access (Partial) | Scoped case status API | Delegated provider access, notifications and a dedicated portal |
+| Advanced workflows (Design only) | Designed only | Reviewer-approved letter drafts and appeals, eligible provider analytics and gold-carding, override feedback, fairness evaluation across cohorts and dashboards |
+| Multi-agent experiments (Design only) | Designed only | Compare additional orchestration against the single workflow using acceptance, latency, safety and cost data |
+| Masking and audit (Partial) | Synthetic identifier and role checks, case events | Validate free text and scanned documents independently, protect keys and make audit storage tamper-evident |
+| Copilot (Built) | Case evidence and expedited deadline queries | Review answer quality and authorization for each additional intent |
+| Authentication (Stubbed) | Local demo accounts | Federated authentication, revocation and periodic entitlement review |
+| Delivery and recovery (Partial) | Local gates and worker recovery | Isolated CI, staged promotion, rollback drill and production alerts |
+
+## Data boundaries and exceptions
+
+In Compose, the browser and Next.js proxy handle submissions and authorized downloads in clear form. FastAPI stores originals, identifiers and review data in PostgreSQL. OCR and the worker see clear text before masking. Restrict the model boundary to sanitized text and public policies. The demo host and its volumes are trusted together. Loopback HTTP and local volumes do not demonstrate transport or storage encryption.
+
+Production design — authenticate at ingress, reauthorize each case in the API, isolate private document storage, PostgreSQL and OCR from the model network, and allow only sanitized requests to an approved private endpoint. Require TLS, managed encryption keys, controlled backups, access audit and retention limits. Keep raw documents out of telemetry. Require privacy and clinical review before handling PHI, including a BAA where applicable.
 
 ## Production targets and verification
 
@@ -27,13 +39,28 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 | 72 hours expedited and seven calendar days standard | UTC and the initial receipt drive the prototype deadline. Confirm line-of-business and deadline adjustment rules with the payer before live use. |
 | Clinical quality and PHI risk | Evaluators and synthetic test data are available. Production release requires clinician validation, robust document de-identification and monitored least-privilege enforcement. |
 
+## Local release notes and remaining verification
+
+| Check | Result and closure plan |
+| --- | --- |
+| Functional and access | M11–15 and M26 cover intake, evidence, two questions, physician controls and six negative scenarios. Repeat with real identity revocation and assigned cases before rollout. |
+| Security | M20 exited 1. Trivy 0.77.0 (DB 2026-12-12 13:08 UTC) reported HIGH/CRITICAL occurrences in API image 95 (39 IDs), UI image 68 (53 IDs), UI lockfile 8 (8 IDs). Results overlap. 86 API findings listed no fixed version. Bandit and Gitleaks passed their local checks. Rebuild after dependency and base-image review, refresh the DB and repeat all gates. |
+| Accuracy | [OCR](evidence/m17-ocr.json) passed 18 synthetic checks. [FTS](evidence/m17-fts.json) matched 499/600 criteria and [BM25](evidence/m18-bm25.json) 501/600. Both used the same tuned synthetic set. No unsupported approval observed. FTS deferred 28/41 expected approvals. Clinician agreement is untested. Validate on independent labels before choosing production search. |
+| Latency and recovery | [Four packets](evidence/m25-load.json) took at most 38.418 s to analysis and 0.008 s for scoped copilot responses. Time to first model includes queueing and is only a proxy for extraction. [Two queued cases](evidence/m24-recovery.json) recovered in deadline order. Peak P95, sustained availability and release rollback are untested. Test representative packet sizes and timed rollback with a complete affected-case reconciliation. |
+| Reliability and compliance | Replay and priority tests cover selected cases. Crash-time document durability, cross-channel identity reconciliation at scale, actual decision timeliness, specific denial notices and HIPAA compliance remain unverified. Reconcile source receipts against stored documents after fault injection and review notices and overdue cases with compliance. |
+| Observability | Local timing, token counts and case events provide partial evidence. End-to-end trace completeness, alert delivery and per-case cost are untested. Correlate opaque case IDs across stages, reconcile tokens and compute time to deployment costs and test alerts during a sustained outage. |
+
 ## Residual risks
 
 | Risk | Likelihood / impact | Current mitigation | Next owner and action |
 | --- | --- | --- | --- |
+| Known dependency findings remain in images | High / high | Block promotion, local synthetic use only | Security and platform owners review affected packages and verify rebuilt images |
+| Document loss or duplicate decisions after a crash | Unknown / severe | Submission keys and persistent jobs | Database owner runs restore and reconciliation tests |
+| Demand exceeds capacity and breaches deadlines | Medium / high | Deadline queue and manual review | Operations validates staffing and worker capacity under Monday peaks |
+| Missing encryption or insufficient audit coverage | High / severe with real data | Loopback and synthetic fixtures only | Privacy and infrastructure owners validate encryption, trace retention and access reviews |
 | Unexpected identifiers survive extraction or text sanitization | Medium / severe | Synthetic scope, restrictive local model URL, transport and logging checks, PDF download entitlement | Privacy engineering validates masking across document sources and channels before real PHI use |
 | Model or OCR error causes missed evidence | Medium / high | Show low confidence and failed analysis, check citations, require physician decision | Clinical operations reviews validation labels and calibrates confidence and escalation |
 | No applicable policy, conflicting policy versions or stale evidence | Medium / high | Scoped policy metadata, active document version, reject stale signatures | Policy owner establishes effective-date rules and validates version migration |
-| Delayed processing during model or OCR outage | Medium / high | Persistent jobs, lease retry, targeted requeue and a deadline-ordered queue | Operations completes the drill, measures recovery, then verifies alert and escalation thresholds |
+| Delayed processing during model or OCR outage | Medium / high | Persistent jobs, lease retry, targeted requeue and a deadline-ordered queue | Operations repeats M24 with sustained load and verifies escalation and rollback thresholds |
 | Release gates lack a provisioned isolated runtime | High / high for the submission | Offline gate scripts fail closed and evidence records distinguish code checks from CI runs | Release owner provisions OCI bases, locked dependencies, scanners, models and the runner |
 | Assessment seed pack is unavailable | Unknown / high for the submission | Evidence protocol and explicit pending milestone | Assessment coordinator provides the pack, then reviewer verifies the defensive fix independently |
