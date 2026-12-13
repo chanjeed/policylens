@@ -151,7 +151,7 @@ def _vector(values: list[float]) -> str:
 
 
 def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
-                     vectors: list[list[float]]) -> tuple[list[float], list[float]]:
+                     vectors: list[list[float]], mode: str) -> tuple[list[float], list[float]]:
     from sqlalchemy import text
     from sqlalchemy.exc import SQLAlchemyError
 
@@ -159,13 +159,17 @@ def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
         from .db import engine
 
         values = []
-        parameters = {"query": " OR ".join(dict.fromkeys(tokens(query))), "qvec": _vector(query_vector)}
+        parameters = {"qvec": _vector(query_vector)}
+        lexical_sql = "NULL"
+        if mode == "fts":
+            parameters["query"] = " OR ".join(dict.fromkeys(tokens(query)))
+            lexical_sql = "ts_rank(to_tsvector('english', body), websearch_to_tsquery('english', :query))"
         for index, (body, vector) in enumerate(zip(texts, vectors, strict=True)):
             values.append(f"({index}, CAST(:body{index} AS TEXT), CAST(:vec{index} AS vector))")
-            parameters[f"body{index}"] = body
+            parameters[f"body{index}"] = body if mode == "fts" else None
             parameters[f"vec{index}"] = _vector(vector)
         statement = text(
-            "SELECT idx, ts_rank(to_tsvector('english', body), websearch_to_tsquery('english', :query)), "
+            f"SELECT idx, {lexical_sql}, "
             "1.0 - (embedding <=> CAST(:qvec AS vector)) "
             "FROM (VALUES " + ", ".join(values) + ") AS passages(idx, body, embedding) ORDER BY idx"
         )
@@ -175,7 +179,8 @@ def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
             rows = connection.execute(statement, parameters).all()
     except (ImportError, SQLAlchemyError):
         raise AnalysisUnavailable("PostgreSQL passage ranking is unavailable.") from None
-    return [float(row[1] or 0.0) for row in rows], [
+    lexical = bm25(query, texts) if mode == "bm25" else [float(row[1] or 0.0) for row in rows]
+    return lexical, [
         float(row[2]) if row[2] is not None and math.isfinite(row[2]) else 0.0 for row in rows
     ]
 
@@ -185,12 +190,10 @@ def _scores(queries: list[str], texts: list[str], vectors: list[list[float]], mo
     database_url = os.environ.get("POLICYLENS_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
     for query, query_vector in zip(queries, vectors[:len(queries)], strict=True):
         if database_url.startswith(("postgresql:", "postgresql+")):
-            lexical, semantic = _postgres_scores(query, query_vector, texts, corpus)
+            lexical, semantic = _postgres_scores(query, query_vector, texts, corpus, mode)
         else:
-            lexical = _term_overlap(query, texts)
+            lexical = bm25(query, texts) if mode == "bm25" else _term_overlap(query, texts)
             semantic = [_cosine(query_vector, vector) for vector in corpus]
-        if mode == "bm25":
-            lexical = bm25(query, texts)
         yield lexical, semantic
 
 
