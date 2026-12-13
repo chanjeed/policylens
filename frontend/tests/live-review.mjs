@@ -61,6 +61,39 @@ try {
   const history = await page.request.get("/api" + path + "/copilot");
   assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence"]);
   console.log("PASS: lumbar MRI missing document, expedited risk and recorded intents");
+
+  // The synthetic case must still be undecided after analysis and copilot use.
+  const read = async (suffix = "") => {
+    const response = await page.request.get("/api" + path + suffix);
+    assert.equal(response.status(), 200);
+    return response.json();
+  };
+  const pending = await read();
+  assert.equal(pending.ai_recommendation, "pend_for_review");
+  assert.equal(pending.final_decision, null);
+  assert.equal(pending.document_version, record.document_version);
+  assert.equal(pending.history.some(item => item.event === "decision"), false);
+
+  await page.getByLabel("Outcome", { exact: true }).selectOption("denied");
+  await page.getByLabel("Reason", { exact: true }).fill(
+    "Synthetic review of SYN-001. The required conservative care summary is missing."
+  );
+  const [signed] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api" + path + "/decisions"),
+    tab("Record decision"),
+  ]);
+  assert.equal(signed.status(), 200);
+  await page.locator(".history-list").getByText(/Decision · Denied/i).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Record decision" }).count(), 0);
+  const closed = await read();
+  assert.equal(closed.final_decision, "denied");
+  assert.equal(closed.ai_recommendation, pending.ai_recommendation);
+  assert.equal(closed.due_at, intake.due_at);
+  assert.equal(closed.document_version, pending.document_version);
+  const decisions = (await read("/audit")).events.filter(event => event.event === "decision");
+  assert.deepEqual(decisions.map(event => [event.role, event.outcome]), [["physician", "denied"]]);
+  console.log("PASS: pending recommendation, physician decision, unchanged deadline and one audit event");
 } finally {
   await browser.close();
 }
