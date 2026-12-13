@@ -21,7 +21,7 @@ const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
 const isExpedited = ({ urgency }: ReviewCase) => urgency === "expedited" || urgency === "urgent";
 const hour = 3_600_000;
 const caseId = (entry: ReviewCase) => entry.external_id || entry.id;
-const casePath = (entry: ReviewCase) => `/cases/${encodeURIComponent(entry.id)}`;
+const casePath = (id: string) => `/cases/${encodeURIComponent(id)}`;
 
 async function copyId(id: string) {
   try {
@@ -41,7 +41,7 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
         const id = caseId(row.original);
         return (
           <div className="queue-id">
-            <Link className="case-link" href={casePath(row.original)} title={id} aria-label={id}>
+            <Link className="case-link" href={casePath(row.original.id)} title={id} aria-label={id}>
               {id.length > 18 ? `${id.slice(0, 9)}…${id.slice(-5)}` : id}
             </Link>
             <button type="button" aria-label={`Copy case ID ${id}`} title="Copy full case ID" onClick={() => void copyId(id)}>
@@ -105,7 +105,7 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
           {table.getRowModel().rows.map((row) => (
             <tr key={row.id} onClick={(event) => {
               if ((event.target as Element).closest("a, button") || window.getSelection()?.toString()) return;
-              router.push(casePath(row.original));
+              router.push(casePath(row.original.id));
             }}>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} data-field={cell.column.id}>
@@ -127,7 +127,7 @@ export default function Queue() {
   const [status, setStatus] = useState("all");
   const [metric, setMetric] = useState("");
   const [intakeOpen, setIntakeOpen] = useState(false);
-  const [intakeNotice, setIntakeNotice] = useState<{ id?: string } | null>(null);
+  const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = useQuery({
     queryKey: ["cases", session.account],
@@ -180,10 +180,14 @@ export default function Queue() {
       </section>
       {intakeOpen && <Intake intakeCoordinator={session.role === "intake"} close={() => setIntakeOpen(false)} complete={(id) => {
         setIntakeOpen(false);
-        setIntakeNotice({ id });
+        setReceivedCaseId(id);
         void query.refetch();
       }} />}
-      {intakeNotice && <p className="notice" role="status">Request received.{intakeNotice.id && <> <Link href={`/cases/${encodeURIComponent(intakeNotice.id)}`}>View case</Link></>}</p>}
+      {receivedCaseId && (
+        <p className="notice" role="status">
+          Request received. <Link href={casePath(receivedCaseId)}>View case</Link>
+        </p>
+      )}
       {query.isError ? (
         <p className="error-panel" role="alert">{errorText(query.error)}</p>
       ) : query.isPending ? (

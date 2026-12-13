@@ -38,6 +38,9 @@ try {
   await page.getByRole("button", { name: "Submit request" }).click();
   const queuedCase = page.getByRole("link", { name: externalId, exact: true });
   await queuedCase.waitFor();
+  const receipt = page.getByRole("link", { name: "View case", exact: true });
+  await receipt.waitFor();
+  assert.equal(await receipt.getAttribute("href"), await queuedCase.getAttribute("href"));
   const row = page.getByRole("row").filter({ has: queuedCase });
   await row.getByText("Expedited", { exact: true }).waitFor();
   const expedited = page.getByRole("button", { name: /^Expedited/ });

@@ -4,9 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { post } from "@/services/api";
-import type { ReviewCase } from "@/types/workbench";
 
-type IntakeResponse = ReviewCase | { case: ReviewCase; duplicate?: boolean } | { case_id?: string; duplicate?: boolean };
+type IntakeResponse = { id: string };
 
 function readPdf(file: File) {
   return new Promise<{ filename: string; content_base64: string }>((resolve, reject) => {
@@ -21,7 +20,7 @@ function readPdf(file: File) {
 }
 
 export default function Intake({ complete, close, intakeCoordinator }: {
-  complete: (id?: string) => void;
+  complete: (id: string) => void;
   close: () => void;
   intakeCoordinator: boolean;
 }) {
@@ -63,9 +62,8 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         }
         result = await post<IntakeResponse>("/api/intakes/json", payload);
       }
-      const id = "case" in result ? result.case.id : "id" in result ? result.id : result.case_id;
       form.current?.reset();
-      complete(id);
+      complete(result.id);
     } catch (error) {
       setNotice(errorText(error));
     } finally {
