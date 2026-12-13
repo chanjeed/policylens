@@ -40,7 +40,7 @@ export function DocumentUpload({ caseId, onComplete }: { caseId: string; onCompl
   );
 }
 
-const editableFields = {
+export const editableFields = {
   service_code: "Service code",
   urgency: "Urgency",
   diagnosis_codes: "Diagnosis codes",
@@ -89,7 +89,10 @@ export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onC
         changes[key] = trimmed;
       }
     }
-    return { key, hidden, value };
+    const raw = entry.fields?.[key];
+    const confidence = raw && typeof raw === "object" && "confidence" in raw && typeof raw.confidence === "number"
+      ? raw.confidence : null;
+    return { key, hidden, value, confidence };
   });
   const canSave = !pending && !stale && !invalid && Object.keys(changes).length > 0;
 
@@ -99,6 +102,16 @@ export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onC
       version: previous?.version ?? entry.document_version,
       edits: { ...previous?.edits, [key]: value },
     }));
+  }
+
+  function cancel(key: EditableField) {
+    setNotice("");
+    setDraft(previous => {
+      if (!previous) return null;
+      const edits = { ...previous.edits };
+      delete edits[key];
+      return Object.keys(edits).length ? { ...previous, edits } : null;
+    });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -123,48 +136,56 @@ export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onC
   }
 
   return (
-    <details open className="panel detail-panel correction @container">
-      <summary>Correct an intake field</summary>
-      <form className="stack" onSubmit={save} autoComplete="off" aria-label="Intake corrections">
-        <p className="muted text-sm">Only changed fields will be saved. Leave fields marked “On file” blank to keep their current values.</p>
-        <fieldset disabled={pending} className="grid min-w-0 gap-x-4 gap-y-2 @min-[28rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
-          {fields.map(({ key, hidden, value }) => {
-            const id = `correction-${key}`;
-            return (
-              <div key={key} className="stack min-w-0 grid-cols-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <label htmlFor={id}>{editableFields[key]}</label>
-                  {hidden && <small id={id + "-status"} className="muted">On file</small>}
-                </div>
-                {key === "urgency" ? (
-                  <select id={id} name={key} value={value} onChange={event => edit(key, event.target.value)}>
-                    <option value="standard" disabled={entry.urgency === "expedited"}>Standard</option>
-                    <option value="expedited">Expedited</option>
-                  </select>
-                ) : (
-                  <input id={id} name={key} className="min-w-0 w-full" value={value}
-                    type={key === "service_date" ? "date" : "text"}
-                    aria-describedby={hidden ? id + "-status" : undefined}
-                    placeholder={hidden ? "Enter a new value" : key === "diagnosis_codes" ? "Separate codes with commas" : ""}
-                    maxLength={{ service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
-                    onChange={event => edit(key, event.target.value)} />
-                )}
+    <form className="stack" onSubmit={save} autoComplete="off" aria-label="Intake corrections">
+      <p className="muted text-sm">Choose Edit beside each field you need to correct. Only changed values are saved.</p>
+      <fieldset disabled={pending} className="grid min-w-0 gap-3 @min-[30rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
+        {fields.map(({ key, hidden, value, confidence }) => {
+          const id = `correction-${key}`;
+          const editing = draft?.edits[key] !== undefined;
+          const title = editableFields[key];
+          return (
+            <div key={key} className="min-w-0 rounded-lg border border-slate-200 p-3 focus-within:border-indigo-500">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                {editing ? <label htmlFor={id}>{title}</label> : <span className="muted text-sm">{title}</span>}
+                <button type="button" className="citation-link" aria-label={`${editing ? "Cancel" : "Edit"} ${title}`}
+                  onClick={() => editing ? cancel(key) : edit(key, value)}>
+                  {editing ? "Cancel" : "Edit"}
+                </button>
               </div>
-            );
-          })}
-        </fieldset>
-        {stale && <p className="error-panel" role="alert">This case changed. Discard your edits and check the latest values before saving.</p>}
-        {invalid && <p className="error-panel" role="alert">{invalid}</p>}
-        {notice && <p className={failed ? "error-panel" : "notice"} role={failed ? "alert" : "status"}>{notice}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button className="button primary" type="submit" disabled={!canSave}>{pending ? "Saving…" : "Save changes"}</button>
-          {draft && <button className="button" type="button" disabled={pending} onClick={() => {
-            setDraft(null);
-            setNotice("");
-          }}>Discard changes</button>}
-        </div>
-      </form>
-    </details>
+              {hidden && <span id={id + "-status"} className="block text-sm font-medium">On file</span>}
+              {!editing ? (
+                !hidden && <p className="font-medium [overflow-wrap:anywhere]">{value || "Not supplied"}</p>
+              ) : key === "urgency" ? (
+                <select autoFocus id={id} name={key} value={value} onChange={event => edit(key, event.target.value)}>
+                  <option value="standard" disabled={entry.urgency === "expedited"}>Standard</option>
+                  <option value="expedited">Expedited</option>
+                </select>
+              ) : (
+                <input autoFocus id={id} name={key} className="min-w-0 w-full" value={value}
+                  type={key === "service_date" ? "date" : "text"}
+                  aria-describedby={hidden ? id + "-status" : undefined}
+                  placeholder={hidden ? "Enter a new value" : key === "diagnosis_codes" ? "Separate codes with commas" : ""}
+                  maxLength={{ service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
+                  onChange={event => edit(key, event.target.value)} />
+              )}
+              {!editing && confidence !== null && <small className={confidence < .8 ? "deadline-risk" : "muted"}>
+                {Math.round(confidence * 100)}% confidence{confidence < .8 ? " · review" : ""}
+              </small>}
+            </div>
+          );
+        })}
+      </fieldset>
+      {stale && <p className="error-panel" role="alert">This case changed. Discard your edits and check the latest values before saving.</p>}
+      {invalid && <p className="error-panel" role="alert">{invalid}</p>}
+      {notice && <p className={failed ? "error-panel" : "notice"} role={failed ? "alert" : "status"}>{notice}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className="button primary" type="submit" disabled={!canSave}>{pending ? "Saving…" : "Save changes"}</button>
+        {draft && <button className="button" type="button" disabled={pending} onClick={() => {
+          setDraft(null);
+          setNotice("");
+        }}>Discard changes</button>}
+      </div>
+    </form>
   );
 }
 

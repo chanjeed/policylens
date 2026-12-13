@@ -140,10 +140,13 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
 | GET | `/api/cases` | 200 | △ | ○ | ○ | ○ | 審査キューを取得する |
 | GET | `/api/cases/{case_id}` | 200 | △ | ○ | ○ | ○ | ロールに応じた案件詳細を取得する |
+| POST | `/api/cases/{case_id}/information-requests` | 200 | × | ○ | ○ | ○ | 受付は下書き保存、看護師・医師は確認後の発行のみ |
+| POST | `/api/cases/{case_id}/information-requests/{request_id}/responses` | 202 | △ | × | × | × | 発行済みの依頼に回答し再分析を登録する |
 | PATCH | `/api/cases/{case_id}/intake-fields` | 200 | × | ○ | × | × | 受付内容を訂正する |
 | GET | `/api/cases/{case_id}/identifiers` | 200 | × | × | × | ○ | 患者・医療提供者の識別子を表示する |
 | POST | `/api/cases/{case_id}/documents` | 202 | △ | ○ | ○ | ○ | 資料を追送する |
 | GET | `/api/cases/{case_id}/documents/{document_id}` | 200 | × | × | ○ | ○ | マスク済みPDFを表示する |
+| GET | `/api/cases/{case_id}/documents/{document_id}/fax-preview/{page}` | 200 | × | △ | × | × | 合成デモ専用の未マスクFAXページ画像 |
 | GET | `/api/cases/{case_id}/documents/{document_id}/original` | 200 | × | × | × | ○ | 原本をダウンロードする |
 | GET | `/api/cases/{case_id}/criteria` | 200 | × | × | ○ | ○ | 適用方針・基準判定・引用を確認する |
 | GET | `/api/cases/{case_id}/tools/{tool}` | 200 | × | × | ○ | ○ | 参照ツールを呼び出す |
@@ -261,14 +264,33 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 
 | 対象 | 主な項目 |
 |---|---|
-| 全ロール | 受付概要、`missing_fields`。提供者には自分の案件だけを返す |
-| 受付・看護師・医師 | ロール別の抽出項目 `fields`、資料一覧 `documents`。一覧には資料ID、表示名、版が入る |
+| 案件にアクセスできる全ロール | 受付概要、依頼履歴 `information_requests`。提供者には自分の案件の発行済み依頼だけを返し、`missing_fields` と `information_request_fields` は空にする |
+| 受付・看護師・医師 | 内部確認用の `intake_review_fields`、ロール別の抽出項目 `fields`、資料一覧 `documents`。一覧には資料ID、表示名、版が入る |
 | 看護師・医師 | `policy_id`、`policy_version`、`criteria`、`ai_recommendation`、`final_decision`、`second_review_pending`、主要履歴 `history`（最大20件） |
 
+- **確認と依頼**。添付不足で資料が1件もないときだけ `attachments` を依頼候補にする。提出済み資料の読取不良、未確認の受付項目、適用ポリシーは内部で確認する。確定・取下げ後は両方の候補を空にする。下書きの表示による通知送信はない。
 - **訂正**。受付が `PATCH /api/cases/{case_id}/intake-fields` に例として `{"urgency":"expedited"}` を送る。ほかに `member_id`、`provider_npi`、`service_code`、`service_date`、`diagnosis_codes` を訂正できる。変更後の案件詳細が返る。迅速から通常へ戻すことはできない。
 - **追送**。`POST /api/cases/{case_id}/documents` に `multipart/form-data` の `file` でPDFを1件送る。応答の `id` は資料ID。同一内容なら既存資料のIDとその資料の版を返す。
 - **再分析**。受付内容の変更や新規資料の追加で案件の `document_version` が進み、再分析が登録される。旧版の結果は現行版の判定に使われない。判断を送る前に案件詳細から最新版を取得する。
+- **受付用FAXプレビュー**。既定は無効。合成データ専用のローカル環境で `POLICYLENS_DEMO_ACCOUNTS=1` と `POLICYLENS_DEMO_FAX_PREVIEW=1` を設定した場合だけ、未確定案件の受付担当者に対象FAXの `documents[].fax_preview=true` を返す。指定ページ（1始まり）をマスクなしのPNGで返し、総ページ数を `X-Page-Count` に設定する。添付・別案件の文書は404、権限不足は403、読み取れないページは422、変換処理の停止は503。閲覧と拒否は `intake_fax_preview` として監査する。実データ環境では有効にしない。
 - **資料表示**。通常の資料取得はマスクした抽出テキストから再生成した `application/pdf`。レイアウトや表示範囲が原本と異なる。医師用の末尾 `/original` は原本を `application/octet-stream` で返す。`/identifiers` は `member_id` と `provider_id` を返す。
+
+受付・看護師・医師の案件詳細では、適用ポリシーの要確認時に `policy_diagnostic` を返す。照合に使ったプラン・サービスコード・UTC受付日と原因（code、message）、対応（next_step）を表示する。公開済みの現行カタログで再照合しても保存済みの審査結果は変えない。
+
+## 追加情報依頼と回答
+
+候補の `source` は administrative（事務）、policy（公開要件）、analysis（AI解析で引用を確認できない要件）を表す。文面はテンプレートで、内部確認は含めない。デモでPlan IDがない場合、解析済みのデモプランと公開版が一致するときのみ、プラン確認の警告付きで臨床候補を表示する。
+
+案件詳細の `information_request_suggestions` は事務候補（administrative）、臨床候補（clinical）、内部確認（internal）を区別する。内部確認は本文に含めない。受付には事務候補だけを返し、臨床下書きは `clinical_draft_pending` で存在だけを示す。
+
+移行は `0007_clinical_drafts`。外部送信は行わず、割当Providerに対応するデモアカウントがある案件だけを扱う。`GET /api/cases?inbox=true` は通常の100件制限を適用せず、回答期限の早い順に、看護師・医師には現行版の未発行下書き、提供者には自分宛の未回答依頼を返す。
+
+1. 受付が `POST /api/cases/{case_id}/information-requests` に `{"action":"save","document_version":1,"revision":0,"message":"Please attach the signed note.","due_at":"2030-01-02T10:00:00Z","requires_pdf":true}` を送る。版と日時は対象案件に合わせる。日時はタイムゾーン必須で、現在より後かつ決裁期限以内。メッセージは1～2,000文字。更新時は保存済みの `revision` を指定する。
+2. 看護師または医師が新規（`revision=0`）または保存済みの内容を確認し、必要な修正を加えて同じURLへ `action=send`、`confirmed=true`（未確認は422）と最新の版・リビジョンを送る。発行後は `pended_info`。未回答の間は通常追送・訂正・決裁を拒否する。回答期限超過時も自動否認せず、遅れた回答を受け付ける。
+3. 割当Providerが `POST /api/cases/{case_id}/information-requests/{request_id}/responses` に `multipart/form-data` で `message`（2,000文字以内）と `file`（新しいPDFを最大1件）を送る。PDF必須の場合は文章だけの回答を拒否する。任意の場合はどちらか一方でよい。
+4. 回答受理時に案件ID・受付時刻・決裁期限を維持し、文書版を1増やして再分析を登録する。回答文は人が確認し、PDFは既存の根拠分析へ回す。受付には回答本文を返さない。看護師・医師は回答と最新版の資料・基準判定を確認する。
+
+発行権限のない操作は403、他の提供者の案件は404。古い版、同じ依頼への再回答、同一PDFの再提出、連携先がない案件は409。期限や必須項目の不備は422。監査には操作、結果、IDと版を残し、本文は含めない。[Brunoの実行手順](../backend/tests/bruno-requests/README.md)を参照。
 
 ## RAGの判定とコパイロット
 
@@ -295,7 +317,7 @@ sequenceDiagram
     A-->>U: 方針・判定・引用
 ```
 
-図は資料と適用方針がある通常の処理例。公開APIに任意の方針を検索する専用ルートはない。コパイロットへの質問ごとにRAGを再実行することもない。
+図は資料と適用方針がある通常の処理例。管理者の検索テストは指定した方針の版に限定される。コパイロットへの質問は保存済みの解析結果を使う。
 
 ### 基準判定を読む
 

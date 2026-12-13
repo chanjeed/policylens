@@ -34,6 +34,7 @@ export interface Criterion {
 
 export interface CaseDocument {
   id: string;
+  fax_preview?: boolean;
   name?: string;
   filename?: string;
   page_count?: number | null;
@@ -45,6 +46,32 @@ export interface CaseEvent {
   reason?: string | null;
   actor?: string | null;
   outcome?: string | null;
+}
+
+export interface RequestSuggestion {
+  source?: "administrative" | "policy" | "analysis";
+  kind: "administrative" | "clinical" | "internal";
+  label: string;
+  message: string;
+  requires_pdf: boolean;
+  policy_id: string | null;
+  policy_page: number | null;
+  criterion_id: string | null;
+}
+
+export interface InformationRequest {
+  id: string;
+  revision: number;
+  document_version: number;
+  message: string;
+  requires_pdf: boolean;
+  due_at: string;
+  sent_at: string | null;
+  sent_by?: string;
+  answered_at: string | null;
+  response?: string | null;
+  pdf_received: boolean;
+  document_id?: string | null;
 }
 
 export interface ReviewCase {
@@ -64,6 +91,20 @@ export interface ReviewCase {
   final_decision?: string | null;
   second_review_pending?: boolean;
   missing_fields?: string[];
+  intake_review_fields?: string[];
+  policy_diagnostic?: {
+    code: string;
+    message: string;
+    next_step: string;
+    plan_id: string | null;
+    service_code: string | null;
+    received_date: string | null;
+  };
+  information_request_fields?: string[];
+  information_request_suggestions?: RequestSuggestion[];
+  clinical_draft_pending?: boolean;
+  information_requests?: InformationRequest[];
+  response_due_at?: string;
   fields?: Record<string, unknown>;
   documents?: CaseDocument[];
   criteria?: Criterion[];

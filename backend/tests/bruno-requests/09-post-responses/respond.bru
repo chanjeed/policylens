@@ -1,0 +1,20 @@
+meta {
+  name: Submit written response
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/information-requests/{{requestId}}/responses
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  message: Outpatient service confirmed.
+}
+
+assert {
+  res.status: eq 202
+  res.body.document_version: eq 2
+}

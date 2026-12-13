@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { closedStatuses, deadline, errorText, label, remaining, timestamp } from "@/lib/presentation";
+import { closedStatuses, deadline, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
@@ -50,7 +50,7 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
         );
       },
     },
-    { id: "service", header: "Service", accessorFn: (entry) => entry.service_name || entry.service_code || "Pending extraction" },
+    { id: "service", header: "Service", accessorFn: serviceLabel },
     {
       accessorKey: "urgency", header: "Urgency",
       cell: ({ row }) => <Badge value={row.original.urgency} fallback="Pending" />,
@@ -74,7 +74,15 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
       accessorKey: "status", header: "Status",
       cell: ({ row }) => <Badge value={row.original.status} />,
     },
-    { id: "action", header: "Next action", accessorFn: (entry) => entry.reason || "—", enableSorting: false },
+    {
+      id: "action", header: "Next action", enableSorting: false,
+      cell: ({ row: { original: item } }) => <>
+        {item.reason || "—"}
+        {item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
+          Response due · {timestamp(item.response_due_at)}
+        </small>}
+      </>,
+    },
   ];
   const table = useReactTable({
     columns, data: cases, getRowId: (entry) => entry.id, enableMultiSort: false,
@@ -125,12 +133,14 @@ export default function Queue() {
   const [urgency, setUrgency] = useState("all");
   const [status, setStatus] = useState("all");
   const [metric, setMetric] = useState("");
+  const [inbox, setInbox] = useState(false);
+  const inboxName = session.role === "provider" ? "Provider inbox" : "Request drafts";
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = useQuery({
-    queryKey: ["cases", session.account],
-    queryFn: ({ signal }) => api<{ cases: ReviewCase[] }>("/api/cases", { signal }),
+    queryKey: ["cases", session.account, inbox],
+    queryFn: ({ signal }) => api<{ cases: ReviewCase[] }>(inbox ? "/api/cases?inbox=true" : "/api/cases", { signal }),
     refetchInterval: 15_000,
   });
 
@@ -157,20 +167,28 @@ export default function Queue() {
       .some((value) => value?.toLowerCase().includes(lookup)) &&
     (urgency === "all" || (urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
     (status === "all" || entry.status === status)
-  )).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || deadline(a.due_at) - deadline(b.due_at));
+  )).sort((a, b) => inbox ? 0 : Number(isOpen(b)) - Number(isOpen(a)) || deadline(a.due_at) - deadline(b.due_at));
 
   return (
     <>
       <section className="page-heading">
         <div>
-          <h1>Review queue</h1>
-          <p>Prior authorization requests</p>
+          <h1>{inbox ? inboxName : "Review queue"}</h1>
+          <p>{!inbox ? "Prior authorization requests" : session.role === "provider"
+            ? "Open a case to respond. The earliest response deadline comes first."
+            : "Review saved drafts here. To start a new request, open the case overview."}</p>
         </div>
         <div className="button-row">
+          <button type="button" className="button" onClick={() => {
+            setInbox(!inbox); setSearch(""); setUrgency("all"); setStatus("all"); setMetric("");
+            setIntakeOpen(false); setReceivedCaseId(null);
+          }}>
+            <Inbox size={16} aria-hidden />{inbox ? "Review queue" : inboxName}
+          </button>
           <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
             <Icon name="refresh" /> Refresh
           </button>
-          {session.capabilities.includes("intake") && (
+          {!inbox && session.capabilities.includes("intake") && (
             <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => setIntakeOpen((open) => !open)}>
               <Icon name="plus" /> {session.role === "provider" ? "New Authorization Request" : "New intake"}
             </button>

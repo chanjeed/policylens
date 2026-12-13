@@ -80,6 +80,7 @@
 .case-table td strong { font-weight: 600; }
 .case-table td small { font-size: 11.5px; margin-top: 1px; white-space: nowrap; }
 .case-table td[data-field="action"] { color: #475569; min-width: 170px; overflow-wrap: anywhere; }
+.case-table td[data-field="action"] small { display: block; white-space: normal; }
 .case-table td[data-field="service"] { min-width: 120px; overflow-wrap: anywhere; }
 
 @media (max-width: 980px) {

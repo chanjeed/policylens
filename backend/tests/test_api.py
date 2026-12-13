@@ -82,6 +82,51 @@ def test_fax_and_portal_share_case_but_keep_both_submissions(user, sessions):
         assert set(channels) == {"fax", "portal"}
 
 
+def test_information_request_only_includes_unsubmitted_documents(user, sessions):
+    staff = user("intake")
+    provider = user("provider")
+    case_id = intake(staff)["id"]
+    path = f"/api/cases/{case_id}"
+    with sessions.begin() as db:
+        db.get(Case, case_id).missing_fields = [
+            "diagnosis_codes", "applicable_policy", "attachments", "unverified clinical label",
+        ]
+    detail = staff.get(path).json()
+    assert detail["intake_review_fields"] == ["diagnosis_codes", "applicable_policy"]
+    assert detail["information_request_fields"] == ["attachments"]
+    external = provider.get(path).json()
+    assert external["missing_fields"] == external["information_request_fields"] == []
+    assert external["information_requests"] == []
+    assert "intake_review_fields" not in external
+    assert "applicable_policy" not in str(external)
+    with sessions.begin() as db:
+        db.get(Case, case_id).status = "withdrawn"
+    closed = staff.get(path).json()
+    assert closed["intake_review_fields"] == closed["information_request_fields"] == []
+    assert provider.get(path).json()["missing_fields"] == []
+
+
+def test_unreadable_fax_is_an_internal_check_only(user, sessions):
+    staff = user("intake")
+    fax = staff.post(
+        "/api/intakes/fax", data={"external_id": str(uuid4()), "provider_id": "provider-demo"},
+        files={"file": ("synthetic-fax.pdf", sample_pdf(), "application/pdf")},
+    )
+    case_id = fax.json()["id"]
+    path = f"/api/cases/{case_id}"
+    gaps = ["member_id", "service_code", "attachments", "applicable_policy"]
+    with sessions.begin() as db:
+        case = db.get(Case, case_id)
+        case.status = "needs_review"
+        case.missing_fields = gaps
+    detail = staff.get(path).json()
+    assert detail["missing_fields"] == detail["intake_review_fields"] == gaps
+    assert detail["information_request_fields"] == []
+    external = user("provider").get(path).json()
+    assert external["information_request_fields"] == external["missing_fields"] == []
+    assert "intake_review_fields" not in external
+
+
 def test_provider_case_visibility_respects_assignment(user, sessions):
     assigned = user("provider")
     other = user("other-provider")

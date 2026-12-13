@@ -1,0 +1,19 @@
+meta {
+  name: Check provider inbox
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/cases?inbox=true
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (!res.getBody().cases.some(c => c.id === bru.getVar("caseId"))) throw Error("Request missing");
+}
+
+assert {
+  res.status: eq 200
+}

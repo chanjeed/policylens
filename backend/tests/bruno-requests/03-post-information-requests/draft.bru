@@ -1,0 +1,23 @@
+meta {
+  name: Save a draft
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/information-requests
+  body: json
+  auth: none
+}
+
+body:json {
+  {"action":"save","message":"Please clarify the service.","document_version":1,"revision":0,"requires_pdf":false,"due_at":"{{due}}"}
+}
+
+script:post-response {
+  bru.setVar("requestId", res.getBody().information_requests[0].id);
+}
+
+assert {
+  res.status: eq 200
+}

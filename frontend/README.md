@@ -1,5 +1,19 @@
 # PolicyLens workbench
 
+## Request more information
+
+Apply Alembic revision `0007_clinical_drafts` before starting the API and worker. In Overview, an intake coordinator can select **Create draft** for missing attachments or a verified administrative gap. Nurses and physicians can also create requests directly from Overview using policy suggestions. Editing clears sign-off. For saved requests a clinician opens **Request drafts** from the queue, reviews the wording, response deadline and PDF requirement, signs and sends. Only the assigned provider sees the request in **Provider inbox**. Use **Submit response** on Overview to answer. A signed request pauses case edits and decisions until the provider responds. The decision deadline still applies.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:33281 node tests/information-requests.mjs` from the frontend directory against a disposable local demo. It creates and decides a synthetic case. The training plan has no applicable policy, so analysis returns the case for human review without requiring model inference. Set `POLICYLENS_BROWSER_EVIDENCE` to an output directory to capture the six training panels.
+
+## Preview a FAX during intake
+
+For synthetic local data only, set `POLICYLENS_DEMO_FAX_PREVIEW=1` before starting the updated Compose stack. It defaults to off. With demo accounts enabled, an **Intake coordinator** can see every unmasked page of an open case’s FAX, including any clinical pages in the same packet. Never enable this for real data. Other attachments and the physician-only download are unchanged.
+
+Open **Overview** or choose **Documents → Preview FAX**. Use Previous and Next to switch pages. The percentage control returns the image to fit the panel. Compare the service with the extracted fields and select **Edit** beside the field in **Extracted submission fields**. When a case still has no service after processing, the queue and the case show **Service identification required**.
+
+From the frontend directory, with the API and worker running on an isolated demo database, run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/fax-preview.mjs` using the actual UI port. This creates and corrects a two-page training request.
+
 Next.js App Router and TypeScript. Reviewers use the queue and case workspace. System Admin opens the policy library at `/policies`. The workbench uses server-side demo accounts from FastAPI and does not use browser persistent storage for case data.
 
 Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/policy-library.mjs` with a seeded local test database and a worker. It tests policy search, PDF viewing, upload and switching back to the queue. It leaves one synthetic draft.
@@ -25,7 +39,7 @@ Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/provider-portal.mjs` fro
 Manual checks:
 
 1. Choose the intake demo account, open **New intake**, and submit a synthetic FAX PDF or portal JSON object. For portal fixtures, add referenced case PDFs using **Supporting PDFs**. To check cross-channel deduplication, use the same external request and provider IDs in both submissions.
-2. Open the returned case. Under **Correct an intake field**, change the verified values and select **Save changes** or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
+2. Open the returned case. Under **Extracted submission fields**, select **Edit** beside each field to correct, enter verified values and select **Save changes** or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
 
    Service code, urgency and diagnosis codes show the current values. Enter multiple diagnosis codes separated by commas. **On file** means a value is stored but masked. Leave the input blank to keep it, or enter a verified replacement. **Discard changes** restores the current values. A single save sends only the changed fields and queues one new analysis.
 3. Try both copilot prompts, then switch to the physician to record a decision. For high-cost cases, switch to the second physician account to complete review.

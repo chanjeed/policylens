@@ -1,0 +1,24 @@
+meta {
+  name: Create synthetic case
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/intakes/json
+  body: json
+  auth: none
+}
+
+body:json {
+  {"external_id":"INFO-{{$randomUUID}}","provider_id":"provider-demo","service_code":"TRAIN-SVC","plan_id":"RFI-TRAINING"}
+}
+
+script:post-response {
+  bru.setVar("caseId", res.getBody().id);
+  bru.setVar("due", new Date(Date.now()+3600000).toISOString());
+}
+
+assert {
+  res.status: eq 202
+}

@@ -1,3 +1,23 @@
+.review-panels .request-panel {
+  border-left: 3px solid var(--accent);
+}
+
+.request-panel .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.request-panel input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.request-panel input[type="checkbox"] {
+  flex-shrink: 0;
+  min-height: 16px;
+  width: 16px;
+  accent-color: var(--accent);
+}
+
 .review-panels :is(.detail-main, .detail-aside) {
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
@@ -49,6 +69,51 @@
   text-align: left;
   color: #5b21b6;
   border-color: #ddd6fe;
+}
+
+.review-panels .fax-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.fax-preview {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+}
+
+.fax-preview .muted { font-size: .8rem; }
+.fax-preview select { width: 100%; }
+.fax-toolbar, .fax-toolbar .button-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fax-toolbar {
+  justify-content: space-between;
+  margin: 12px 0;
+  font-size: .85rem;
+}
+
+.fax-toolbar .button { min-width: 36px; padding: 6px 9px; }
+.fax-toolbar .button:disabled { cursor: default; }
+.fax-sheet {
+  overflow: auto;
+  background: #e8edf5;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: 68vh;
+}
+.fax-sheet img { display: block; height: auto; max-width: none; margin: auto; }
+
+@media (max-width: 880px) {
+  .review-panels .fax-layout { grid-template-columns: minmax(0, 1fr); }
+  .fax-preview { position: static; }
+  .fax-sheet { max-height: 48vh; }
 }
 
 /* Stack the same mounted panels so a viewport change keeps unsaved form values. */

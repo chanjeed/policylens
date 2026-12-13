@@ -6,11 +6,13 @@ import { useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { closedStatuses, errorText, label, remaining, timestamp } from "@/lib/presentation";
+import { closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api, casePath, documentPath } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
-import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection } from "./case-actions";
+import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
+import FaxPreview from "./fax-preview";
+import RequestPanel, { RequestHistory } from "./information-request";
 import "./review-panels.css";
 
 const tabs = [
@@ -45,8 +47,40 @@ function displayFields(fields: ReviewCase["fields"]): Field[] {
   });
 }
 
-function Overview({ entry }: { entry: ReviewCase }) {
-  const fields = displayFields(entry.fields);
+function PolicyCheck({ diagnostic }: { diagnostic: NonNullable<ReviewCase["policy_diagnostic"]> }) {
+  const { code, plan_id, service_code, received_date } = diagnostic;
+  const planAbsent = code === "no_published_plan";
+  const noEdition = code === "no_effective_edition";
+  const matchesService = ["policy_id_mismatch", "policy_version_mismatch", "multiple_matches", "matched"].includes(code);
+  return (
+    <div className="stack mt-3" data-policy-check={code}>
+      <h3 className="font-semibold">Applicable policy · {code === "matched" ? "Match found" : "Internal check"}</h3>
+      <p>{diagnostic.message}</p>
+      <dl className="field-grid">
+        <div><dt>Plan ID · {!plan_id ? "Missing" : planAbsent ? "No published policy" : "Lookup value"}</dt>
+          <dd>{plan_id || "Not supplied"}</dd></div>
+        <div><dt>Service code · {!service_code ? "Missing" : code === "no_service_match" ? "No match" : matchesService ? "Matched" : "Not checked"}</dt>
+          <dd>{service_code || "Not supplied"}</dd></div>
+        <div><dt>Received (UTC) · {noEdition ? "No effective edition" : matchesService || code === "no_service_match" ? "Edition available" : "Lookup date"}</dt>
+          <dd>{received_date || "Unavailable"}</dd></div>
+      </dl>
+      <p><strong>Next step</strong> · {diagnostic.next_step}</p>
+    </div>
+  );
+}
+
+function Overview({ entry, viewDocuments, onCorrect }: {
+  entry: ReviewCase;
+  viewDocuments: () => void;
+  onCorrect?: () => Promise<unknown>;
+}) {
+  const fields = displayFields(entry.fields).filter(field => !onCorrect || !Object.hasOwn(editableFields, field.name));
+  const { role } = useWorkbenchSession();
+  const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
+  const fieldsToCheck = review.filter(field => field !== "applicable_policy");
+  const policyCheck = review.includes("applicable_policy");
+  const blocked = role === "intake" && !entry.information_request_fields?.length &&
+    !entry.clinical_draft_pending && !entry.information_requests?.some(item => !item.sent_at);
   return (
     <>
       <section className="panel detail-panel">
@@ -54,21 +88,43 @@ function Overview({ entry }: { entry: ReviewCase }) {
         <dl className="field-grid">
           <div><dt>Received</dt><dd>{timestamp(entry.received_at)}</dd></div>
           <div><dt>Decision deadline</dt><dd>{timestamp(entry.due_at)}</dd></div>
-          <div><dt>Service</dt><dd>{entry.service_name || entry.service_code || "Pending extraction"}</dd></div>
+          <div><dt>Service</dt><dd>{serviceLabel(entry)}</dd></div>
           <div><dt>Next action</dt><dd>{entry.reason || "—"}</dd></div>
         </dl>
       </section>
-      {!!entry.missing_fields?.length && (
-        <section className="panel detail-panel" aria-labelledby="information-request">
-          <div className="section-heading"><h2 id="information-request">Information request draft</h2></div>
-          <p>Please provide the following for this prior authorization request.</p>
-          <ul className="missing-list">{entry.missing_fields.map((field) => <li key={field}>{label(field)}</li>)}</ul>
+      {review.length > 0 && (
+        <section className="panel detail-panel" aria-labelledby="intake-review">
+          <div className="section-heading"><h2 id="intake-review">Intake review required</h2></div>
+          {policyCheck && (entry.policy_diagnostic
+            ? <PolicyCheck diagnostic={entry.policy_diagnostic} />
+            : <p>Applicable policy · Check the current analysis before requesting records.</p>)}
+          {fieldsToCheck.length > 0 && <ul className="missing-list">
+            {fieldsToCheck.map(field => (
+              <li key={field}>
+                <strong>{field === "member_id" ? "Member ID" : label(field)}</strong>
+                {["attachments", "attachment", "documents"].includes(field)
+                  ? " — Check the submitted pages for readability."
+                  : " — Missing or unverified. Compare with the submission."}
+              </li>
+            ))}
+          </ul>}
+          {blocked && <p className="notice mt-3">No intake draft suggested. Resolve these checks internally. Clinical suggestions are available only to nurses and physicians.</p>}
+          <div className="button-row mt-3">
+            {onCorrect && <button type="button" className="button" onClick={() => {
+              const heading = document.getElementById("submission-fields");
+              heading?.scrollIntoView({ block: "center" });
+              heading?.focus({ preventScroll: true });
+            }}>Correct intake fields</button>}
+            <button type="button" className="button" onClick={viewDocuments}>View submission</button>
+          </div>
         </section>
       )}
-      {fields.length > 0 && (
-        <section className="panel detail-panel">
-          <div className="section-heading"><h2>Extracted submission fields</h2></div>
-          <dl className="field-grid">
+      <RequestPanel key={`${role}-${entry.id}-${entry.document_version}-${entry.information_requests?.[0]?.revision ?? 0}`} entry={entry} />
+      {(onCorrect || fields.length > 0) && (
+        <section className={onCorrect ? "panel detail-panel correction @container" : "panel detail-panel"}>
+          <div className="section-heading"><h2 id="submission-fields" tabIndex={-1}>Extracted submission fields</h2></div>
+          {onCorrect && <IntakeCorrection key={entry.id} entry={entry} onComplete={onCorrect} />}
+          {fields.length > 0 && <dl className="field-grid mt-3">
             {fields.map((field) => (
               <div key={field.name}>
                 <dt>{label(field.name)}</dt>
@@ -76,7 +132,7 @@ function Overview({ entry }: { entry: ReviewCase }) {
                 {field.confidence !== null && <small className={field.confidence < .8 ? "deadline-risk" : "muted"}>{Math.round(field.confidence * 100)}% confidence{field.confidence < .8 ? " · review" : ""}</small>}
               </div>
             ))}
-          </dl>
+          </dl>}
         </section>
       )}
     </>
@@ -104,7 +160,9 @@ function Criteria({ criteria, openCitation }: { criteria: Criterion[]; openCitat
   );
 }
 
-function DocumentList({ documents, caseId, review, original }: { documents: CaseDocument[]; caseId: string; review: boolean; original: boolean }) {
+function DocumentList({ documents, caseId, review, original, openFax }: {
+  documents: CaseDocument[]; caseId: string; review: boolean; original: boolean; openFax?: (id: string) => void;
+}) {
   return documents.length === 0 ? <p className="blank">No document is available.</p> : (
     <ul className="document-list">
       {documents.map((document) => {
@@ -114,6 +172,9 @@ function DocumentList({ documents, caseId, review, original }: { documents: Case
             <Icon name="document" />
             <div><strong>{name}</strong>{document.page_count && <small>{document.page_count} {document.page_count === 1 ? "page" : "pages"}</small>}</div>
             <div className="document-actions">
+              {document.fax_preview && openFax && (
+                <button type="button" className="button" onClick={() => openFax(document.id)}>Preview FAX</button>
+              )}
               {review && <a href={documentPath(caseId, document.id)} target="_blank" rel="noreferrer">Open masked PDF <span aria-hidden="true">↗</span></a>}
               {original && <a href={`${documentPath(caseId, document.id)}/original`}>Download original</a>}
             </div>
@@ -141,6 +202,7 @@ function History({ history }: { history: CaseEvent[] }) {
 export default function CaseDetail({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
   const [tab, setTab] = useState<Tab>("overview");
+  const [faxId, setFaxId] = useState("");
   const [citation, setCitation] = useState<Citation | null>(null);
   const query = useQuery({
     queryKey: ["case", session.account, caseId],
@@ -156,9 +218,10 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
 
   const canReview = session.capabilities.includes("review_documents");
   const closed = entry ? closedStatuses.has(entry.status) || Boolean(entry.final_decision) : false;
-  const canDecide = session.role === "physician" && session.capabilities.includes("decide") && !closed;
-  const canUpload = session.capabilities.includes("upload") && !closed;
-  const canCorrect = session.role === "intake" && !closed;
+  const editable = !closed && entry?.status !== "pended_info";
+  const canDecide = session.role === "physician" && session.capabilities.includes("decide") && editable;
+  const canUpload = session.capabilities.includes("upload") && editable;
+  const canCorrect = session.role === "intake" && editable;
 
   if (query.isError) return <><Link href="/" className="back-link"><Icon name="back" /> Review queue</Link><p className="error-panel" role="alert">{errorText(query.error)}</p></>;
   if (!entry) return <p className="panel blank" role="status">Loading case…</p>;
@@ -167,6 +230,13 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
   const showEvidence = canReview && tab === "evidence" && citation !== null;
   const hasAside = canDecide || canAsk || showRecommendation || showEvidence;
+  const faxes = entry.documents?.filter(doc => doc.fax_preview) ?? [];
+  const overview = (
+    <>
+      <Overview entry={entry} viewDocuments={() => setTab("documents")} onCorrect={canCorrect ? () => query.refetch() : undefined} />
+      {session.capabilities.includes("unmask") && <Identifiers caseId={entry.id} />}
+    </>
+  );
 
   return (
     <>
@@ -174,7 +244,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       <section className="page-heading case-heading">
         <div>
           <h1>{entry.external_id || entry.id}</h1>
-          <p>{entry.service_name || entry.service_code || "Pending service extraction"}</p>
+          <p>{serviceLabel(entry)}</p>
         </div>
         <div className="case-timing">
           <div><Badge value={entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>
@@ -188,13 +258,12 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       </div>
       <Group className="review-panels" orientation="horizontal">
         <Panel id="case-record" defaultSize={hasAside ? "60%" : "100%"} minSize="40%" className="detail-main">
-          {tab === "overview" && (
-            <>
-              <Overview entry={entry} />
-              {canCorrect && <IntakeCorrection key={entry.id} entry={entry} onComplete={() => query.refetch()} />}
-              {session.capabilities.includes("unmask") && <Identifiers caseId={entry.id} />}
-            </>
-          )}
+          {tab === "overview" && (faxes.length ? (
+            <div className="fax-layout">
+              <FaxPreview caseId={entry.id} documents={faxes} selected={faxId} onSelect={setFaxId} />
+              <div className="detail-main">{overview}</div>
+            </div>
+          ) : overview)}
           {tab === "evidence" && canReview && (
             <section className="panel detail-panel">
               <div className="section-heading">
@@ -210,11 +279,15 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           {tab === "documents" && (
             <section className="panel detail-panel">
               <div className="section-heading"><h2>Case documents</h2></div>
-              <DocumentList documents={entry.documents ?? []} caseId={entry.id} review={canReview} original={session.capabilities.includes("unmask")} />
+              <DocumentList documents={entry.documents ?? []} caseId={entry.id} review={canReview}
+                original={session.capabilities.includes("unmask")}
+                openFax={faxes.length ? id => { setFaxId(id); setTab("overview"); } : undefined} />
               {canUpload && <DocumentUpload caseId={entry.id} onComplete={() => void query.refetch()} />}
+              {entry.status === "pended_info" && <p className="notice">Open Overview to view the outstanding information request.</p>}
             </section>
           )}
-          {tab === "history" && (
+          {tab === "history" && <RequestHistory entry={entry} />}
+          {tab === "history" && (canReview || !entry.information_requests?.some(item => item.sent_at)) && (
             <section className="panel detail-panel">
               <div className="section-heading"><h2>Case history</h2></div>
               <History history={entry.history ?? []} />

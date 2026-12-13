@@ -15,7 +15,7 @@ const externalId = `UI-SMOKE-${randomUUID().slice(0, 8)}`;
 const browser = await chromium.launch();
 
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ deviceScaleFactor: evidence ? 2 : 1 });
   const waitForHeading = (name) => page.getByRole("heading", { name, exact: true }).waitFor();
   const account = () => page.getByRole("combobox", { name: "Demo account" });
   const capture = (name) => evidence && page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true });
@@ -60,7 +60,8 @@ try {
   await waitForHeading(externalId);
   await waitForHeading("Information request draft");
   await page.getByRole("region", { name: "Information request draft" }).getByText("Attachments", { exact: true }).waitFor();
-  await page.getByText("Correct an intake field", { exact: true }).waitFor();
+  await waitForHeading("Extracted submission fields");
+  await page.getByRole("button", { name: "Edit Service code", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Policy & evidence" }).count(), 0);
   assert.equal(await page.getByRole("heading", { name: "Reviewer decision", exact: true }).count(), 0);
 
@@ -72,6 +73,7 @@ try {
   };
   const before = await readCase();
   assert.ok(before.missing_fields.includes("attachments"));
+  assert.deepEqual(before.information_request_fields, ["attachments"]);
   await page.getByRole("button", { name: "Documents", exact: true }).click();
   const pdf = new URL("../../dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-A.pdf", import.meta.url);
   await page.getByLabel("Add supporting document").setInputFiles(fileURLToPath(pdf));
@@ -87,10 +89,18 @@ try {
   assert.equal(after.documents.length, 1);
   assert.equal(after.documents[0].version, after.document_version);
   assert.ok(!after.missing_fields.includes("attachments"));
+  assert.deepEqual(after.information_request_fields, []);
   await capture("supporting-document");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await waitForHeading("Case overview");
+  assert.equal(await page.getByText("Attachments", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("No supporting PDF attached").count(), 0);
+  assert.equal(after.information_request_suggestions.some(item => item.kind === "administrative"), false);
   console.log("PASS: attachment request, upload, version increment and unchanged case, receipt and deadline.");
 
   await account().selectOption("nurse");
+  await page.getByRole("button", { name: "Policy & evidence" }).waitFor();
+  assert.equal(await page.getByRole("form", { name: "Intake corrections" }).count(), 0);
   await page.getByRole("button", { name: "Policy & evidence" }).click();
   await waitForHeading("Policy criteria");
   await waitForHeading("Case copilot");

@@ -1,0 +1,19 @@
+meta {
+  name: Reject intake sign-off
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/information-requests
+  body: json
+  auth: none
+}
+
+body:json {
+  {"action":"send","confirmed":true,"message":"Please clarify the service.","document_version":1,"revision":1,"requires_pdf":false,"due_at":"{{due}}"}
+}
+
+assert {
+  res.status: eq 403
+}

@@ -99,7 +99,7 @@ def _release(job: Job, status: str) -> None:
 def _stale(case: Case, job: Job) -> bool:
     return (
         case.document_version != job.document_version or case.status in FINAL_STATUSES
-        or case.status == "awaiting_second_review"
+        or case.status in {"awaiting_second_review", "pended_info"}
     )
 
 
@@ -219,7 +219,7 @@ def requeue_failed_jobs(db: Session, case_ids: list[str]) -> int:
         select(Job).join(Case, Case.id == Job.case_id)
         .where(
             Job.status == "failed", Job.case_id.in_(case_ids), Job.document_version == Case.document_version,
-            Case.status.not_in(FINAL_STATUSES | {"awaiting_second_review"}),
+            Case.status.not_in(FINAL_STATUSES | {"awaiting_second_review", "pended_info"}),
         )
         .order_by(Case.deadline_at, Job.created_at, Job.id)
         .with_for_update(of=Job, skip_locked=True)

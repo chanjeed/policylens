@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 
 Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
@@ -49,6 +49,18 @@ class PortalRequest(BaseModel):
         if self.external_id is None and self.case_id is not None:
             data["external_id"] = self.case_id
         return data
+
+
+class InformationRequestInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["save", "send"]
+    confirmed: StrictBool = False
+    document_version: int = Field(ge=1)
+    revision: int = Field(ge=0)
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    due_at: AwareDatetime
+    requires_pdf: bool = True
 
 
 class DecisionRequest(BaseModel):

@@ -19,18 +19,20 @@ from sqlalchemy.orm import Session
 from . import document_requirements, fhir, workflow
 from .api_access import Authenticated, Database, deny as _deny, record as _record
 from .api_auth import (
-    COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
+    ACCOUNTS, COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
 )
 from .api_presenters import (
-    FINAL_STATUSES, active_analysis, case_detail, case_summary, criteria_projection, redact, utc,
+    FINAL_STATUSES, active_analysis, can_preview_fax, case_detail, case_summary, criteria_projection, redact, utc,
 )
+from .model_client import AnalysisUnavailable
+from .ocr import UnreadableDocument, render_fax_page
 from .api_schemas import (
-    CopilotRequest, DecisionRequest, IntakeCorrection, PortalRequest, Reference, SessionRequest,
+    CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest, Reference, SessionRequest,
 )
 from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
 from .policy_api import router as policy_router
 from .documents import MAX_DOCUMENT_BYTES
-from .models import Analysis, Audit, Case, Document
+from .models import Analysis, Audit, Case, Document, InformationRequest
 
 
 app = FastAPI(title="PolicyLens review API")
@@ -204,16 +206,38 @@ def submit_fax(
 
 
 @app.get("/api/cases")
-def cases(db: Database, principal: Authenticated) -> dict:
+def cases(db: Database, principal: Authenticated, inbox: bool = False) -> dict:
     if principal.role == "systemadmin":
         _deny(db, principal, "queue_view", "permission_required")
-    query = select(Case)
+    current_request = ((Case.id == InformationRequest.case_id)
+                       & (Case.document_version == InformationRequest.document_version))
+    if principal.role == "intake":
+        current_request &= InformationRequest.sent_at.is_not(None) | InformationRequest.clinical.is_(False)
+    query = select(Case, InformationRequest.due_at, InformationRequest.sent_at).outerjoin(
+        InformationRequest, current_request,
+    )
     if principal.provider_id:
         query = query.where(Case.provider_id == principal.provider_id)
-    query = query.order_by(
-        sql_case((Case.status.in_(FINAL_STATUSES), 1), else_=0), Case.deadline_at, Case.received_at, Case.id,
-    ).limit(100)
-    results = [case_summary(item) for item in db.scalars(query)]
+    if inbox:
+        query = query.where(Case.status == "pended_info" if principal.provider_id else (
+            InformationRequest.sent_at.is_(None) & InformationRequest.id.is_not(None)
+            & Case.status.not_in(FINAL_STATUSES | {"awaiting_second_review"})
+        )).order_by(InformationRequest.due_at, Case.id)
+    else:
+        query = query.order_by(
+            sql_case((Case.status.in_(FINAL_STATUSES), 1), else_=0), Case.deadline_at, Case.received_at, Case.id,
+        ).limit(100)
+    results = []
+    for item, due_at, sent_at in db.execute(query):
+        summary = case_summary(item)
+        if sent_at and item.status == "pended_info":
+            summary["response_due_at"] = utc(due_at)
+            if principal.provider_id:
+                summary["reason"] = "Respond to the information request."
+        elif (due_at and not principal.provider_id
+              and item.status not in FINAL_STATUSES | {"awaiting_second_review"}):
+            summary["reason"] = "Review the information request draft."
+        results.append(summary)
     _record(db, principal, "queue_view", "allowed", details={"case_count": len(results)})
     return {"cases": results}
 
@@ -224,6 +248,51 @@ def case_view(case_id: str, db: Database, principal: Authenticated) -> dict:
     result = case_detail(db, item, principal)
     _record(db, principal, "case_view", "allowed", case_id=item.id)
     return result
+
+
+@app.post("/api/cases/{case_id}/information-requests")
+def information_request(
+    case_id: str, body: InformationRequestInput, db: Database, principal: Authenticated,
+) -> dict:
+    action = "information_request"
+    case = _case(db, principal, case_id, action)
+    reference = case.id
+    if principal.role == "provider":
+        _deny(db, principal, action, "permission_required", case_id=reference)
+    if not any(account.provider_id == case.provider_id for account in ACCOUNTS.values()):
+        _deny(db, principal, action, "provider_inbox_unavailable", status=409, case_id=reference)
+    try:
+        item = workflow.save_request(
+            db, case_id=reference, actor_id=principal.account, actor_role=principal.role,
+            message=redact(case, body.message), **body.model_dump(exclude={"message"}),
+        )
+    except workflow.WorkflowError as error:
+        _deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return case_detail(db, item, principal)
+
+
+@app.post("/api/cases/{case_id}/information-requests/{request_id}/responses", status_code=202)
+def information_response(
+    case_id: str, request_id: str, db: Database, principal: Authenticated,
+    message: Annotated[str, Form(max_length=2000)] = "",
+    file: Annotated[UploadFile | None, File()] = None,
+) -> dict:
+    action = "information_response"
+    case = _case(db, principal, case_id, action)
+    reference = case.id
+    if principal.role != "provider" or not principal.provider_id:
+        _deny(db, principal, action, "permission_required", case_id=reference)
+    try:
+        item = workflow.respond_to_request(
+            db, case_id=reference, request_id=_identifier(request_id) or "", provider_id=principal.provider_id,
+            actor_id=principal.account, message=redact(case, message.strip()),
+            filename=(file.filename if file else None) or "response.pdf", data=_upload_bytes(file) if file else None,
+        )
+    except workflow.WorkflowError as error:
+        _deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
+    db.commit()
+    return case_detail(db, item, principal)
 
 
 @app.patch("/api/cases/{case_id}/intake-fields")
@@ -309,6 +378,29 @@ def read_document(case_id: str, document_id: str, db: Database, principal: Authe
         _deny(db, principal, "document_view", "masked_document_unavailable", status=409, case_id=reference)
     _record(db, principal, "masked_document_view", "allowed", case_id=reference, details={"document_id": row})
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="clinical.pdf"'})
+
+
+@app.get("/api/cases/{case_id}/documents/{document_id}/fax-preview/{page}")
+def fax_preview(case_id: str, document_id: str, page: int, db: Database, principal: Authenticated) -> Response:
+    action = "intake_fax_preview"
+    item = _case(db, principal, case_id, action)
+    if not can_preview_fax(principal, item):
+        _deny(db, principal, action, "permission_required", case_id=item.id)
+    doc = db.execute(select(Document.id, Document.data).where(
+        Document.case_id == item.id, Document.id == _identifier(document_id), Document.kind == "fax",
+    )).one_or_none()
+    if doc is None:
+        _deny(db, principal, action, "document_not_found", status=404, case_id=item.id)
+    try:
+        image, count = render_fax_page(doc.data, page)
+    except UnreadableDocument:
+        _deny(db, principal, action, "fax_page_unavailable", status=422, case_id=item.id)
+    except AnalysisUnavailable:
+        _deny(db, principal, action, "fax_preview_unavailable", status=503, case_id=item.id)
+    _record(db, principal, action, "allowed", case_id=item.id, details={"document_id": doc.id, "page": page})
+    return Response(image, media_type="image/png", headers={
+        "X-Page-Count": str(count), "Cross-Origin-Resource-Policy": "same-origin",
+    })
 
 
 @app.get("/api/cases/{case_id}/documents/{document_id}/original")

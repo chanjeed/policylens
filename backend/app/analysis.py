@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .ocr import SourcePage, UnreadableDocument, read_pdf
+from .policy_match import DEFAULT_PLAN, select_policy, service_code_for_match
 from .policy_search import (
     Passage, Policy, demo_titles, effective_policies, load_policies, rank_passages, rank_with_queries, tokens,
 )
@@ -369,23 +370,13 @@ def policy_passages(document_id: str, pages: list[str], selected: set[int] | Non
     ])
 
 
-def _select_policy(case: dict, extracted: dict, effective: tuple[Policy, ...]) -> Policy | None:
-    code = case.get("service_code") or _scalar(extracted, "service_code")
-    if not code:
-        return None
-    candidates = [policy for policy in effective if policy.matches_service(code, case.get("service_type"))]
-    if requested := case.get("policy_id"):
-        candidates = [policy for policy in candidates if policy.id.casefold() == requested.casefold()]
-    if selected_version := case.get("policy_version"):
-        candidates = [policy for policy in candidates if policy.version == selected_version]
-    return candidates[0] if len(candidates) == 1 else None
-
-
 def _initial_review(
     case: dict, extracted: dict, pages: list[dict], review_flags: list[str], policy: Policy | None,
 ) -> dict:
     flags = set(review_flags)
     missing = set(case.get("missing_fields") or ())
+    # This gap depends only on the current match, never an earlier analysis.
+    missing.discard("applicable_policy")
     for field, data in extracted.items():
         if isinstance(data, dict):
             if data.get("value") is not None and float(data.get("confidence") or 0) >= MIN_FIELD_CONFIDENCE:
@@ -491,7 +482,7 @@ def analyze_case(
     """Extract locally, rank sanitized evidence, then validate every model citation."""
     source, review_flags = _read_documents(documents, reader)
     extracted = dict(case.get("extracted") or {})
-    plan_id = case.get("plan_id") or "DEMO-HEALTH"
+    plan_id = case.get("plan_id") or DEFAULT_PLAN
     catalog = load_policies() if policies is None else policies
     effective = tuple(effective_policies(catalog, plan_id, case.get("received_at")))
     _extract_fields(source, extracted, case=case, policies=effective)
@@ -502,9 +493,17 @@ def analyze_case(
     reference = case.get("received_at")
     pages = _scrub_pages(source, identifiers, reference, titles)
 
-    policy = _select_policy(case, extracted, effective)
+    policy, _ = select_policy(
+        effective, service_code=service_code_for_match(case.get("service_code"), extracted),
+        service_type=case.get("service_type"), policy_id=case.get("policy_id"),
+        policy_version=case.get("policy_version"),
+    )
     result = _initial_review(case, extracted, pages, review_flags, policy)
     if policy is None:
+        # Retain optional selection constraints absent from the Case table.
+        for key in ("service_type", "policy_version"):
+            if case.get(key):
+                result[key] = case[key]
         return result
 
     passages = _passages(pages)

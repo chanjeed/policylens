@@ -57,6 +57,10 @@ def demo_accounts_enabled() -> bool:
     return os.getenv("POLICYLENS_DEMO_ACCOUNTS") == "1"
 
 
+def demo_fax_preview_enabled() -> bool:
+    return demo_accounts_enabled() and os.getenv("POLICYLENS_DEMO_FAX_PREVIEW") == "1"
+
+
 def _key() -> bytes:
     configuration = os.getenv("POLICYLENS_SESSION_SECRET")
     if configuration and len(configuration.encode("utf-8")) >= 32:

@@ -1,0 +1,20 @@
+meta {
+  name: Check the reply on the same case
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/cases/{{caseId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (!res.getBody().information_requests[0].answered_at) throw Error("Response missing");
+  if ("policy_diagnostic" in res.getBody()) throw Error("Provider must not receive internal policy diagnostics");
+}
+
+assert {
+  res.status: eq 200
+}

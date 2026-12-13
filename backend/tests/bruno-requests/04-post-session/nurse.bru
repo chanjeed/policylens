@@ -1,0 +1,19 @@
+meta {
+  name: Open nurse session
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/session
+  body: json
+  auth: none
+}
+
+body:json {
+  {"account":"nurse"}
+}
+
+assert {
+  res.status: eq 200
+}

@@ -2,6 +2,14 @@ export const closedStatuses: ReadonlySet<string> = new Set([
   "approved", "denied", "partial", "partially_approved", "withdrawn",
 ]);
 
+export function serviceLabel(entry: { service_name?: string | null; service_code?: string | null; status: string }) {
+  if (entry.service_name || entry.service_code) return entry.service_name || entry.service_code;
+  if (closedStatuses.has(entry.status)) return "Service not recorded";
+  return entry.status === "received" || entry.status === "analyzing" || entry.status === "queued"
+    ? "Pending service extraction"
+    : "Service identification required";
+}
+
 const labels: Record<string, string> = {
   received: "Received",
   analyzing: "Analyzing",

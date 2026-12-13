@@ -12,7 +12,9 @@ if (evidence) await mkdir(evidence, { recursive: true });
 const browser = await chromium.launch();
 
 try {
-  const page = await browser.newPage({ baseURL: base.href, viewport: { width: 1280, height: 960 }, locale: "en-US" });
+  const page = await browser.newPage({
+    baseURL: base.href, viewport: { width: 1280, height: 960 }, locale: "en-US", deviceScaleFactor: evidence ? 2 : 1,
+  });
   const errors = [];
   const submissions = [];
   page.on("pageerror", error => errors.push(error.name));
@@ -102,21 +104,31 @@ try {
   for (const key of ["id", "document_version", "received_at", "due_at"]) assert.equal(retry[key], original[key]);
   await receipt.click();
   await role("intake");
-  await page.getByText("Correct an intake field", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Extracted submission fields", exact: true }).waitFor();
   const path = "/api/cases/" + original.id;
   const detail = await (await page.request.get(path)).json();
   assert.equal(detail.documents.length, 1);
   assert.equal(detail.service_code, fields.service_code);
   const form = page.getByRole("form", { name: "Intake corrections" });
+  const startEdit = name => form.getByRole("button", { name: "Edit " + name, exact: true }).click();
+  const editors = form.locator("input, select");
   const edit = name => form.getByLabel(name, { exact: true });
   const save = form.getByRole("button", { name: "Save changes" });
   assert(await form.isVisible());
-  assert.equal(await form.getByRole("combobox").count(), 1);
+  assert.equal(await editors.count(), 0);
+  assert(await save.isDisabled());
+  assert.doesNotMatch(await form.innerText(), /SYN-PORTAL-001|2027-01-06/);
+  await startEdit("Service code");
+  assert.equal(await editors.count(), 1);
   assert.equal(await edit("Service code").inputValue(), "SYN-SVC-001");
+  await startEdit("Diagnosis codes");
   assert.equal(await edit("Diagnosis codes").inputValue(), "M54.50, M54.16");
+  await startEdit("Urgency");
+  assert.equal(await form.getByRole("combobox").count(), 1);
   assert.equal(await edit("Urgency").inputValue(), "expedited");
   assert(await edit("Urgency").locator("option[value=standard]").isDisabled());
   for (const key of ["Member ID", "Service date"]) {
+    await startEdit(key);
     assert.equal(await edit(key).inputValue(), "");
     assert.equal(await edit(key).evaluate(el => document.getElementById(el.getAttribute("aria-describedby")).textContent), "On file");
   }
@@ -127,10 +139,20 @@ try {
   assert(await save.isDisabled());
   await edit("Member ID").fill("SYN-TEST-CHANGE");
   await button("Discard changes").click();
+  assert.equal(await editors.count(), 0);
+  assert(await save.isDisabled());
+  await startEdit("Member ID");
   assert.equal(await edit("Member ID").inputValue(), "");
+  await startEdit("Diagnosis codes");
   assert.equal(await edit("Diagnosis codes").inputValue(), "M54.50, M54.16");
+  await startEdit("Service code");
   await edit("Service code").fill("SYN-SVC-002");
   await edit("Diagnosis codes").fill("H25.9, H25.1");
+  await edit("Member ID").fill("SYN-CANCELLED");
+  await button("Cancel Member ID").click();
+  assert.equal(await editors.count(), 2);
+  assert.equal(await edit("Diagnosis codes").inputValue(), "H25.9, H25.1");
+  assert(await save.isEnabled());
   const correctionPath = path + "/intake-fields";
   const attempts = [];
   page.on("request", req => {
@@ -154,10 +176,15 @@ try {
   await form.getByText("Intake correction recorded.").waitFor();
   const expected = { service_code: "SYN-SVC-002", diagnosis_codes: ["H25.9", "H25.1"] };
   assert.deepEqual(attempts, [expected, expected]);
+  assert.equal(await editors.count(), 0);
+  assert.match(await form.innerText(), /SYN-SVC-002/);
   assert(await save.isDisabled());
   await snapshot("correction-saved");
   await page.reload();
   await form.waitFor();
+  assert.equal(await editors.count(), 0);
+  await startEdit("Service code");
+  await startEdit("Diagnosis codes");
   assert.equal(await edit("Service code").inputValue(), expected.service_code);
   assert.equal(await edit("Diagnosis codes").inputValue(), "H25.9, H25.1");
   const corrected = await (await page.request.get(path)).json();

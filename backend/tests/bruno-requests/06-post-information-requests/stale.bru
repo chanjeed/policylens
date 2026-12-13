@@ -1,0 +1,19 @@
+meta {
+  name: Reject stale revision
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/information-requests
+  body: json
+  auth: none
+}
+
+body:json {
+  {"action":"send","confirmed":true,"message":"Please clarify the service.","document_version":1,"revision":0,"requires_pdf":false,"due_at":"{{due}}"}
+}
+
+assert {
+  res.status: eq 409
+}

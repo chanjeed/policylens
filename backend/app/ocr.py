@@ -35,12 +35,13 @@ class UnreadableDocument(ValueError):
     """The document cannot be examined safely by this worker."""
 
 
-def _run(args: list[str], *, timeout: int) -> bytes:
+def _run(args: list[str], *, timeout: int, data: bytes | None = None) -> bytes:
     try:
         process = subprocess.run(
             args,
             capture_output=True,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if data is None else None,
+            input=data,
             timeout=timeout,
             check=False,
         )
@@ -49,6 +50,25 @@ def _run(args: list[str], *, timeout: int) -> bytes:
     if process.returncode:
         raise UnreadableDocument("OCR could not read the PDF page.")
     return process.stdout
+
+
+def render_fax_page(data: bytes, page: int) -> tuple[bytes, int]:
+    """Rasterize one bounded page without sending PDF objects or metadata to the browser."""
+    if not 1 <= page <= MAX_PAGES or len(data) > MAX_DOCUMENT_BYTES:
+        raise UnreadableDocument("Invalid preview request.")
+    info = _run(["pdfinfo", "-"], data=data, timeout=6)
+    match = re.search(rb"^Pages:\s+(\d{1,6})\s*$", info, re.MULTILINE)
+    count = int(match[1]) if match else 0
+    if not page <= count <= MAX_PAGES or re.search(rb"^Encrypted:\s+yes", info, re.MULTILINE):
+        raise UnreadableDocument("Invalid page or unsupported PDF.")
+    image = _run(
+        ["pdftoppm", "-q", "-f", str(page), "-l", str(page), "-scale-to", "2000",
+         "-singlefile", "-png", "-"],
+        data=data, timeout=18,
+    )
+    if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise UnreadableDocument("No preview available.")
+    return image, count
 
 
 def _tesseract(data: bytes, pages: list[int]) -> list[SourcePage]:
