@@ -3,10 +3,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
-import { post } from "@/services/api";
+import { api, post } from "@/services/api";
 
 type IntakeResponse = { id: string };
-type Channel = "form" | "fax" | "json";
+type Channel = "form" | "fax" | "json" | "fhir";
+type FhirReceipt = { entry: [{ resource: { id: string } }] };
 
 function authorizationRequest(data: FormData) {
   const field = (name: string) => String(data.get(name) ?? "").trim();
@@ -29,7 +30,7 @@ function authorizationRequest(data: FormData) {
   };
 }
 
-async function importSubmission(data: FormData) {
+async function importSubmission(data: FormData, fhir = false) {
   const file = data.get("file");
   const input = file instanceof File && file.name ? await file.text() : String(data.get("json") ?? "");
   let payload: unknown;
@@ -39,7 +40,16 @@ async function importSubmission(data: FormData) {
     throw new Error("Choose a valid JSON file or paste one submission object.");
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("The portal submission must be one JSON object.");
+    throw new Error("The submission must be one JSON object.");
+  }
+  if (fhir) {
+    if (!("resourceType" in payload) || payload.resourceType !== "Bundle") {
+      throw new Error("Choose one FHIR R4 Bundle with a preauthorization Claim.");
+    }
+    return payload;
+  }
+  if ("resourceType" in payload) {
+    throw new Error("Use Import FHIR Bundle (test) for FHIR submissions.");
   }
   if ("documents" in payload && !Array.isArray(payload.documents)) {
     throw new Error("The documents field must be a list of supporting PDFs.");
@@ -131,6 +141,12 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           if (!String(data.get(field) ?? "").trim()) data.delete(field);
         }
         result = await post<IntakeResponse>("/api/intakes/fax", data);
+      } else if (channel === "fhir") {
+        const bundle = await importSubmission(data, true);
+        const receipt = await api<FhirReceipt>("/api/fhir/Claim/$submit", {
+          method: "POST", headers: { "Content-Type": "application/fhir+json" }, body: JSON.stringify(bundle),
+        });
+        result = receipt.entry[0].resource;
       } else {
         const payload = channel === "form" ? authorizationRequest(data) : await importSubmission(data);
         const attachments = data.getAll("attachments").filter((item): item is File => item instanceof File && !!item.name);
@@ -170,6 +186,9 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         <button type="button" disabled={pending} aria-pressed={channel === "json"} onClick={() => { setChannel("json"); setNotice(""); }}>
           {intakeCoordinator ? "Portal JSON" : "Import JSON (test)"}
         </button>
+        <button type="button" disabled={pending} aria-pressed={channel === "fhir"} onClick={() => { setChannel("fhir"); setNotice(""); }}>
+          Import FHIR Bundle (test)
+        </button>
       </div>
       <form className="stack grid-cols-1" ref={form} onSubmit={submit} key={channel}
         onChange={() => setNotice("")} autoComplete="off">
@@ -186,6 +205,15 @@ export default function Intake({ complete, close, intakeCoordinator }: {
               </>
             )}
             <Urgency id="fax-urgency" />
+          </>
+        ) : channel === "fhir" ? (
+          <>
+            <p className="muted">Test an EHR submission with one FHIR R4 collection Bundle. Include one preauthorization Claim and embed any PDFs in the Bundle.</p>
+            <label htmlFor="fhir-file">FHIR Bundle file</label>
+            <input id="fhir-file" name="file" type="file" accept="application/fhir+json,application/json,.json" />
+            <label htmlFor="fhir-json">Or paste a FHIR Bundle</label>
+            <textarea id="fhir-json" name="json" rows={5} spellCheck={false} />
+            <small className="muted">A selected file takes priority. Use synthetic data only.</small>
           </>
         ) : (
           <>

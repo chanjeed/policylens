@@ -1,0 +1,19 @@
+meta {
+  name: Reject empty Bundle
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/fhir/Claim/$submit
+  body: json
+  auth: none
+}
+
+body:json {
+  {"resourceType":"Bundle","type":"collection","entry":[]}
+}
+
+assert {
+  res.status: eq 422
+}

@@ -16,7 +16,7 @@ from sqlalchemy import case as sql_case, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import workflow
+from . import fhir, workflow
 from .api_auth import (
     COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
 )
@@ -174,6 +174,25 @@ def submit_json(body: PortalRequest, db: Database, principal: Authenticated) -> 
         _deny(db, principal, "submit", error.code, status=error.status_code)
     db.commit()
     return case_summary(item)
+
+
+@app.post("/api/fhir/Claim/$submit", responses={200: {"content": {"application/fhir+json": {}}}})
+def submit_fhir(body: fhir.RequestBundle, db: Database, principal: Authenticated) -> JSONResponse:
+    """Accept a single-service R4 preauthorization and acknowledge receipt only."""
+    _capability(db, principal, "intake", "submit")
+    try:
+        resources = fhir.Resources(body)
+        payload = resources.payload(body.identifier)
+        sender = _submitter(db, principal, payload["provider_id"])
+        item = workflow.intake_json(
+            db, provider_id=sender, actor_id=principal.account, actor_role=principal.role,
+            payload=payload, channel="fhir",
+        )
+        receipt = fhir.receipt(item, resources.claim)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "submit", error.code, status=error.status_code)
+    db.commit()
+    return JSONResponse(receipt, media_type="application/fhir+json", headers={"Location": f"/api/cases/{item.id}"})
 
 
 @app.post("/api/intakes/fax", status_code=202)

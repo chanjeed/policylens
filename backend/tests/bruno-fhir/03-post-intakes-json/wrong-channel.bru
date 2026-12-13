@@ -1,0 +1,19 @@
+meta {
+  name: Reject FHIR in portal intake
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/intakes/json
+  body: json
+  auth: none
+}
+
+body:json {
+  {"resourceType":"Bundle","type":"collection","entry":[]}
+}
+
+assert {
+  res.status: eq 422
+}

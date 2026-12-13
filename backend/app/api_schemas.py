@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
@@ -20,6 +20,13 @@ class PortalDocument(BaseModel):
 
 class PortalRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_fhir(cls, data):
+        if isinstance(data, dict) and "resourceType" in data:
+            raise ValueError("FHIR resources require Claim/$submit")
+        return data
 
     external_id: Reference | None = None
     case_id: Reference | None = None

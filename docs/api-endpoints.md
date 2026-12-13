@@ -114,6 +114,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | メソッド | パス | 成功 | 提供者 | 受付 | 看護師 | 医師 | 用途 |
 |---|---|---|:---:|:---:|:---:|:---:|---|
 | POST | `/api/intakes/json` | 202 | △ | ○ | × | × | ポータル申請を受け付ける |
+| POST | `/api/fhir/Claim/$submit` | 200 | △ | ○ | × | × | FHIR申請を受け付け、受付用ClaimResponseを返す |
 | POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
 | GET | `/api/cases` | 200 | △ | ○ | ○ | ○ | 審査キューを取得する |
 | GET | `/api/cases/{case_id}` | 200 | △ | ○ | ○ | ○ | ロールに応じた案件詳細を取得する |
@@ -130,6 +131,39 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/audit` | 200 | × | × | ○ | ○ | 案件の監査イベントを取得する |
 
 ## 受付と重複処理
+
+### FHIR申請
+
+合成デモ用の [FHIR R4 Claim](https://hl7.org/fhir/R4/claim.html) と [Da Vinci PAS](https://hl7.org/fhir/us/davinci-pas/) に基づく部分実装。対象は申請と受付応答まで。実EHR認証、プロファイル全項目の適合検証、審査結果のFHIR返送は対象外。
+
+画面で試す場合はProviderの **New Authorization Request** または受付の **New intake** から **Import FHIR Bundle (test)** を選ぶ。[合成申請例](../backend/tests/fhir-request.json)を選択し、**Submit request** → **View case** で `FHIR-MRI-1044`、迅速72時間、サービス `SYN-SVC-001` を確認する。通常のProvider申請は **Request form** を使う。
+
+APIでの例はリポジトリ直下からローカルの合成デモへ送信する。
+
+```python
+from pathlib import Path
+import httpx
+
+with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as api:
+    api.post("/api/session", json={"account": "provider"}).raise_for_status()
+    result = api.post("/api/fhir/Claim/$submit", headers={"Content-Type": "application/fhir+json"},
+                      content=Path("backend/tests/fhir-request.json").read_bytes()).raise_for_status()
+    assert result.json()["entry"][0]["resource"]["outcome"] == "queued"
+    print(result.headers["Location"])
+```
+
+| 入力 | 受付規則 |
+|---|---|
+| Bundle | `collection`、最大100エントリ。参照は同梱の一意なfullUrlまたはResourceType/idで解決。Bundle.identifier の system と value が送信キー。 |
+| Claim | activeかつpreauthorizationを1件。identifier.valueは提供者内で一意の受付番号。同じ提供者・受付番号なら他チャネルと同じ案件。priorityはprocesspriorityのnormalまたはstat。期限はサーバーの初回受領から計算。 |
+| Patient / Organization | 患者と申請元は各1個のidentifierを指定。申請元は例のprovider名前空間、米国NPIまたはデータセットの合成NPIを使用。Providerは本人のアカウントIDとの一致が必須。NPIの例は受付で試す。 |
+| Coverage | 有効な主保険1件。beneficiaryとpayorはClaimの患者と保険者に一致。classのplanをプランIDとして使用。 |
+| item / diagnosis | サービス1件、必要に応じてservicedDateを指定。診断はコードまたは同じ患者のConditionを参照。各コードはcodingを1個指定する。 |
+| supportingInfo | valueAttachmentまたは同じ患者のDocumentReferenceを参照し、PDF本体をdataにbase64で格納。最大4件、各40 MiB。データセット内の相対パスを含め、URLだけの添付は422。サーバーはファイルやURLを取得しない。 |
+
+成功時は応答Bundle先頭のClaimResponse.idとLocationが案件を示す。queuedは受付確認のみ。再送時も最新の審査状態はLocationの案件で確認する。権限不足は403、送信キーの内容変更・案件の不一致は409、非対応形式や参照不整合は422。エラーは既存APIのdetail形式。PortalへのFHIR誤送信も422。
+
+検証は `backend/tests/bruno-fhir` で `bru run --env local --bail`、`frontend` で `node tests/fhir.mjs` を実行する。
 
 ### ポータル申請
 

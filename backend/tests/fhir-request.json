@@ -1,0 +1,154 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "identifier": {
+    "system": "https://example.org/policylens/submission",
+    "value": "FHIR-SUB-1044"
+  },
+  "timestamp": "2026-12-13T10:00:00Z",
+  "entry": [
+    {
+      "fullUrl": "https://example.org/policylens/Claim/request",
+      "resource": {
+        "resourceType": "Claim",
+        "id": "request",
+        "identifier": [
+          {
+            "system": "https://example.org/policylens/case",
+            "value": "FHIR-MRI-1044"
+          }
+        ],
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "use": "preauthorization",
+        "patient": {
+          "reference": "Patient/member"
+        },
+        "created": "2026-12-13T10:00:00Z",
+        "insurer": {
+          "reference": "Organization/payer"
+        },
+        "provider": {
+          "reference": "Organization/clinic"
+        },
+        "priority": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/processpriority",
+              "code": "stat"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/plan"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M54.50"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "https://example.org/policylens/CodeSystem/synthetic-service",
+                  "code": "SYN-SVC-001"
+                }
+              ]
+            },
+            "servicedDate": "2027-01-06",
+            "diagnosisSequence": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://example.org/policylens/Patient/member",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "member",
+        "identifier": [
+          {
+            "system": "https://example.org/policylens/member",
+            "value": "SYN-MEMBER-004"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://example.org/policylens/Organization/clinic",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "clinic",
+        "identifier": [
+          {
+            "system": "https://example.org/policylens/provider",
+            "value": "provider-demo"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://example.org/policylens/Organization/payer",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "payer",
+        "name": "Synthetic PolicyLens insurer"
+      }
+    },
+    {
+      "fullUrl": "https://example.org/policylens/Coverage/plan",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "plan",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/member"
+        },
+        "payor": [
+          {
+            "reference": "Organization/payer"
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/coverage-class",
+                  "code": "plan"
+                }
+              ]
+            },
+            "value": "DEMO-HEALTH"
+          }
+        ]
+      }
+    }
+  ]
+}

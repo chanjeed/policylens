@@ -1,7 +1,10 @@
 """Integration checks for PolicyLens's published API and authorization contract."""
 
+from base64 import b64encode
 from datetime import datetime
 from io import BytesIO
+import json
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -14,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 from app.api_auth import revoke_account
 from app.db import Base, get_session
 from app.main import app
-from app.models import Audit, Submission
+from app.models import Audit, Case, Document, Job, Submission
 
 
 @pytest.fixture
@@ -195,3 +198,89 @@ def test_unmasking_is_limited_to_entitled_role(user, sessions):
     assert result.status_code == 403
     assert "SYN-MEMBER-004" not in result.text
     assert denial_count(sessions, actor="nurse", case_id=case_id) == before + 1
+
+
+FHIR_PATH = "/api/fhir/Claim/$submit"
+
+
+def fhir_bundle():
+    return json.loads(Path(__file__).with_name("fhir-request.json").read_text())
+
+
+def test_fhir_receipt_replay_and_portal_match(user, sessions):
+    client = user("provider")
+    bundle = fhir_bundle()
+    response = client.post(FHIR_PATH, content=json.dumps(bundle), headers={"Content-Type": "application/fhir+json"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/fhir+json"
+    assert "SYN-MEMBER" not in response.text
+    receipt = response.json()["entry"][0]["resource"]
+    assert receipt["resourceType"] == "ClaimResponse" and receipt["outcome"] == "queued"
+    case_id = receipt["id"]
+    assert response.headers["location"] == f"/api/cases/{case_id}"
+    assert client.post(FHIR_PATH, json=bundle).json() == response.json()
+    assert user("other-provider").get(response.headers["location"]).status_code == 404
+    assert any(item["id"] == case_id for item in user("nurse").get("/api/cases").json()["cases"])
+    with sessions() as db:
+        case = db.get(Case, case_id)
+        assert (case.deadline_at - case.received_at).total_seconds() == 72 * 3600
+        assert case.extracted["urgency"]["source"] == "fhir"
+        assert case.extracted["diagnosis_codes"]["value"] == ["M54.50"]
+        assert case.extracted["service_date"]["value"] == "2027-01-06"
+        assert db.scalars(select(Job).where(Job.case_id == case_id)).one()
+        assert db.scalars(select(Submission).where(Submission.case_id == case_id)).one().channel == "fhir"
+    portal = intake(client, external_id="FHIR-MRI-1044", urgency="expedited")
+    assert portal["id"] == case_id and portal["document_version"] == 1
+    bundle["entry"][0]["resource"]["item"][0]["productOrService"]["coding"][0]["code"] = "OTHER"
+    assert client.post(FHIR_PATH, json=bundle).status_code == 409
+
+
+def test_fhir_boundaries(user, sessions):
+    client = user("intake")
+    bundle = fhir_bundle()
+    assert user("nurse").post(FHIR_PATH, json=bundle).status_code == 403
+    assert user("other-provider").post(FHIR_PATH, json=bundle).status_code == 403
+    assert client.post("/api/intakes/json", json=bundle).status_code == 422
+    assert client.post(FHIR_PATH, json={"member_id": "portal"}).status_code == 422
+    for mutate in (
+        lambda b, c: c.update(use="claim"),
+        lambda b, c: c.update(priority={"coding": [{"system": "unknown", "code": "urgent"}]}),
+        lambda b, c: c["item"].append({**c["item"][0], "sequence": 2}),
+        lambda b, c: c.update(patient={"reference": "https://example.org/outside"}),
+        lambda b, c: b["entry"].append(b["entry"][1]),
+        lambda b, c: b["entry"][4]["resource"].update(beneficiary=c["provider"]),
+        lambda b, c: c.update(insurance=[None]),
+        lambda b, c: c["item"][0].update(diagnosisSequence=[8]),
+        lambda b, c: c["item"][0].update(informationSequence=[1]),
+        lambda b, c: b["entry"].append({"resource": {"resourceType": "DocumentReference", "id": "unlinked"}}),
+        lambda b, c: c.update(supportingInfo=[{"sequence": 1, "valueAttachment": {
+            "contentType": "application/pdf", "url": "file:///example.pdf"}}]),
+    ):
+        invalid = fhir_bundle()
+        mutate(invalid, invalid["entry"][0]["resource"])
+        failure = client.post(FHIR_PATH, json=invalid)
+        assert failure.status_code == 422 and "SYN-MEMBER" not in failure.text
+    with sessions() as db:
+        assert db.scalar(select(Case)) is None
+        assert db.scalar(select(Job)) is None
+        assert "SYN-MEMBER" not in str(db.scalars(select(Audit.details)).all())
+
+
+def test_fhir_linked_pdf_and_standard_deadline(user, sessions):
+    bundle = fhir_bundle()
+    claim = bundle["entry"][0]["resource"]
+    claim["priority"]["coding"][0]["code"] = "normal"
+    link = f"urn:uuid:{uuid4()}"
+    claim["supportingInfo"] = [{"sequence": 1, "valueReference": {"reference": link}}]
+    data = sample_pdf()
+    bundle["entry"].append({"fullUrl": link, "resource": {
+        "resourceType": "DocumentReference", "status": "current", "subject": claim["patient"],
+        "content": [{"attachment": {"contentType": "application/pdf", "data": b64encode(data).decode()}}],
+    }})
+    result = user("intake").post(FHIR_PATH, json=bundle)
+    assert result.status_code == 200, result.text
+    with sessions() as db:
+        case = db.scalars(select(Case)).one()
+        assert (case.deadline_at - case.received_at).total_seconds() == 168 * 3600
+        doc = db.scalars(select(Document)).one()
+        assert doc.kind == "fhir" and doc.data == data

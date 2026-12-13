@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
 import os
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -103,6 +103,7 @@ def _portal_documents(payload: dict) -> list[tuple[str, bytes]]:
 
 def intake_json(
     db: Session, *, provider_id: str, actor_id: str, payload: dict, actor_role: str = "intake",
+    channel: Literal["portal", "fhir"] = "portal",
 ) -> Case:
     external_id = _text(payload.get("external_id", payload.get("case_id")), 128)
     submission_id = _text(payload.get("submission_id"), 128)
@@ -111,7 +112,7 @@ def intake_json(
     message = {"external_id": external_id, **details, "files": [document_identity(data) for _, data in documents]}
     digest = sha256(json.dumps(message, sort_keys=True).encode()).hexdigest()
     return _intake(
-        db, provider_id=provider_id, actor_id=actor_id, actor_role=actor_role, channel="portal",
+        db, provider_id=provider_id, actor_id=actor_id, actor_role=actor_role, channel=channel,
         external_id=external_id, request_key=submission_id or digest, digest=digest,
         details=details, documents=documents,
     )
@@ -251,7 +252,7 @@ def _merge_metadata(case: Case, details: dict, channel: str) -> bool:
     previous_urgency = extracted.get("urgency")
     if isinstance(previous_urgency, dict):
         previous_urgency = previous_urgency.get("value")
-    if (channel == "portal" or case.urgency == "expedited") and previous_urgency != case.urgency:
+    if (channel in {"portal", "fhir"} or case.urgency == "expedited") and previous_urgency != case.urgency:
         extracted["urgency"] = {"value": case.urgency, "confidence": 1.0, "source": channel}
         changed = True
     case.extracted = extracted

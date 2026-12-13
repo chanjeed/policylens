@@ -5,6 +5,15 @@ export class ApiError extends Error {
 }
 
 const errors: Record<string, string> = {
+  invalid_fhir_bundle: "Check the Bundle identifiers, coverage, dates and coded fields.",
+  invalid_fhir_claim: "Include one active Claim with use set to preauthorization.",
+  invalid_fhir_reference: "Check the Bundle references, patient, provider and coverage links.",
+  invalid_fhir_priority: "Use the processpriority code normal or stat.",
+  fhir_single_service_required: "Include exactly one service with no sub-items. Use a single service date.",
+  fhir_inline_pdf_required: "Embed each PDF as base64 data. PolicyLens cannot retrieve linked files.",
+  provider_scope_required: "Use a request for your signed-in provider.",
+  submission_key_reused: "This submission ID was already used for different data. Check the original request.",
+  request_identity_conflict: "The member, plan or service differs from the existing case. Check the request ID.",
   account_unavailable: "This demo account is unavailable.",
   authentication_required: "Sign in again to continue.",
   case_already_decided: "This case already has a final decision.",
@@ -19,7 +28,7 @@ const errors: Record<string, string> = {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
+  if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, {
     ...init, headers, cache: "no-store", credentials: "same-origin",
   });
