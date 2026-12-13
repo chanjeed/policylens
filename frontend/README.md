@@ -8,6 +8,14 @@ Use `pnpm typecheck` and `pnpm build` to verify the frontend. The queue supports
 
 With Chromium installed for Playwright and a fresh local synthetic deployment running, use `pnpm browser:smoke`. Set `POLICYLENS_UI_URL` for a non-default loopback port. The test creates one synthetic request and checks the queue, role changes, and provider boundary through the browser. Set `POLICYLENS_BROWSER_EVIDENCE` to save screenshots locally.
 
+## Provider portal
+
+Sign in as **Provider** and select **New Authorization Request**. The **Request form** submits the member ID, plan ID, service code, diagnosis codes and urgency under the signed-in provider. Separate multiple diagnosis codes with commas. Add a service date and external request ID when available. Reuse an external ID only to match the same request from the same provider. You can attach up to four supporting PDFs of at most 40 MiB each.
+
+Select **Submit request**, then **View case**. Check the reference, service and decision deadline. **Import JSON (test)** supports demo fixtures and integration checks. The intake coordinator still starts with **New intake** and **FAX PDF**.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/provider-portal.mjs` from the frontend directory against a disposable demo. This creates a synthetic request, verifies its PDF, retries the same submission through JSON import and checks access from another provider.
+
 Manual checks:
 
 1. Choose the intake demo account, open **New intake**, and submit a synthetic FAX PDF or portal JSON object. For portal fixtures, add referenced case PDFs using **Supporting PDFs**. To check cross-channel deduplication, use the same external request and provider IDs in both submissions.

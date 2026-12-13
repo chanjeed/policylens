@@ -1,0 +1,134 @@
+// Run against a disposable synthetic demo with the provider accounts enabled.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
+assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
+const ref = "PORTAL-" + randomUUID().slice(0, 8);
+const evidence = process.env.POLICYLENS_BROWSER_EVIDENCE;
+if (evidence) await mkdir(evidence, { recursive: true });
+const browser = await chromium.launch();
+
+try {
+  const page = await browser.newPage({ baseURL: base.href, viewport: { width: 1280, height: 960 }, locale: "en-US" });
+  const errors = [];
+  const submissions = [];
+  page.on("pageerror", error => errors.push(error.name));
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/intakes/json") {
+      submissions.push(request.postDataJSON());
+    }
+  });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const role = name => page.getByRole("combobox", { name: "Demo account" }).selectOption(name);
+  const field = label => page.getByLabel(label, { exact: true });
+  const submit = () => button("Submit request").click();
+  const open = () => button("New Authorization Request").click();
+  const capture = async name => {
+    if (evidence) await page.locator(".intake-panel").screenshot({
+      path: evidence + "/" + name + ".png", animations: "disabled", style: "nextjs-portal{display:none}",
+    });
+  };
+
+  await page.goto("/");
+  await role("provider");
+  await button("Open workbench").click();
+  await open();
+  assert.equal(await button("Request form").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#provider-id, #portal-json, #portal-file").count(), 0);
+  await submit();
+  assert(await field("Member ID").evaluate(input => input.validity.valueMissing));
+  await field("Member ID").fill(" SYN-PORTAL-001 ");
+  await field("Plan ID").fill("TEST-PORTAL");
+  await field("Service code").fill("SYN-SVC-001");
+  await page.getByLabel("Service date").fill("2027-01-06");
+  await page.locator("#portal-urgency").selectOption("expedited");
+  await page.getByLabel("External request ID").fill(ref);
+  await field("Diagnosis codes").fill("M54.50, ,M54.16");
+  await submit();
+  await page.getByRole("alert").filter({ hasText: "diagnosis codes" }).waitFor();
+  await field("Diagnosis codes").fill(" M54.50, M54.16 ");
+  const pdf = await readFile(new URL("../../dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-A.pdf", import.meta.url));
+  const file = { name: "clinical-note.pdf", mimeType: "application/pdf", buffer: pdf };
+  const attachments = page.getByLabel("Supporting PDFs");
+  await attachments.setInputFiles({ ...file, buffer: Buffer.from("not a PDF") });
+  await submit();
+  await page.getByRole("alert").filter({ hasText: "Choose a PDF" }).waitFor();
+  await attachments.setInputFiles(Array.from({ length: 5 }, (_, i) => ({ ...file, name: i + ".pdf" })));
+  await submit();
+  await page.getByRole("alert").filter({ hasText: "at most four" }).waitFor();
+  assert.equal(submissions.length, 0);
+  await attachments.setInputFiles(file);
+  assert.equal(await page.locator(".intake-panel [role=alert]").count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await capture("mobile");
+  await page.setViewportSize({ width: 1280, height: 960 });
+  const received = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
+  await submit();
+  const response = await received;
+  assert.equal(response.status(), 202);
+  const original = await response.json();
+  assert.equal(original.urgency, "expedited");
+  assert.equal(Date.parse(original.due_at) - Date.parse(original.received_at), 72 * 3600000);
+  assert.equal(submissions.length, 1);
+  const { documents, ...fields } = submissions[0];
+  assert.deepEqual(fields, {
+    external_id: ref, member_id: "SYN-PORTAL-001", plan_id: "TEST-PORTAL", service_code: "SYN-SVC-001",
+    service_date: "2027-01-06", diagnosis_codes: ["M54.50", "M54.16"], urgency: "expedited",
+  });
+  assert.equal(documents.length, 1);
+  assert.equal(documents[0].filename, file.name);
+  assert.ok(Buffer.from(documents[0].content_base64, "base64").equals(pdf));
+  const receipt = page.getByRole("link", { name: "View case" });
+  await receipt.waitFor();
+  assert.equal(await receipt.getAttribute("href"), "/cases/" + original.id);
+  await receipt.click();
+  await page.getByRole("heading", { name: ref, exact: true }).waitFor();
+  console.log("PASS form, validation, mobile layout, PDF transfer, receipt and deadline");
+
+  await page.goto("/");
+  await open();
+  await button("Import JSON (test)").click();
+  await field("Portal JSON file").setInputFiles({
+    name: "retry.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(submissions[0])),
+  });
+  const retried = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
+  await submit();
+  const retry = await (await retried).json();
+  for (const key of ["id", "document_version", "received_at", "due_at"]) assert.equal(retry[key], original[key]);
+  await receipt.click();
+  await role("intake");
+  await page.getByText("Correct an intake field", { exact: true }).waitFor();
+  const path = "/api/cases/" + original.id;
+  const detail = await (await page.request.get(path)).json();
+  assert.equal(detail.documents.length, 1);
+  assert.equal(detail.service_code, fields.service_code);
+  await role("other-provider");
+  await page.getByText("This case is unavailable for the current account.", { exact: true }).waitFor();
+  assert.equal((await page.request.get(path)).status(), 404);
+  assert.deepEqual(errors, []);
+  console.log("PASS JSON import retry, one stored attachment, provider isolation");
+
+  await page.goto("/");
+  await open();
+  await field("Member ID").fill("SYN-" + ref);
+  await field("Plan ID").fill("TEST-PORTAL");
+  await field("Service code").fill("SYN-SVC-002");
+  await field("Diagnosis codes").fill("M54.50");
+  const minimal = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
+  await submit();
+  const standard = await (await minimal).json();
+  assert.equal(standard.urgency, "standard");
+  assert.equal(Date.parse(standard.due_at) - Date.parse(standard.received_at), 168 * 3600000);
+  const submitted = submissions.at(-1);
+  assert.equal(submitted.external_id, undefined);
+  assert.equal(submitted.service_date, undefined);
+  assert.deepEqual(submitted.documents, []);
+  assert.equal((await page.request.get("/api/cases/" + standard.id)).status(), 200);
+  console.log("PASS standard request with optional fields and PDFs omitted");
+} finally {
+  await browser.close();
+}

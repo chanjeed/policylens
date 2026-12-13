@@ -172,7 +172,7 @@ export default function Queue() {
           </button>
           {session.capabilities.includes("intake") && (
             <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => setIntakeOpen((open) => !open)}>
-              <Icon name="plus" /> New intake
+              <Icon name="plus" /> {session.role === "provider" ? "New Authorization Request" : "New intake"}
             </button>
           )}
         </div>
