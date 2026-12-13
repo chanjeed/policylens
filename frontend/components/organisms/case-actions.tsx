@@ -42,38 +42,78 @@ export function DocumentUpload({ caseId, onComplete }: { caseId: string; onCompl
 
 const editableFields = {
   service_code: "Service code",
-  diagnosis_codes: "Diagnosis codes",
   urgency: "Urgency",
+  diagnosis_codes: "Diagnosis codes",
   service_date: "Service date",
   member_id: "Member ID",
   provider_npi: "Provider NPI",
 } as const;
 
 type EditableField = keyof typeof editableFields;
+type Edits = Partial<Record<EditableField, string>>;
+const fieldNames = Object.keys(editableFields) as EditableField[];
 
-export function IntakeCorrection({ caseId, onComplete }: { caseId: string; onComplete: () => void }) {
-  const [field, setField] = useState<EditableField>("service_code");
+function intakeValue(entry: ReviewCase, key: EditableField) {
+  const raw = entry.fields?.[key];
+  const extracted = raw && typeof raw === "object" && "value" in raw ? raw.value : raw;
+  const value = key === "urgency" ? entry.urgency : key === "service_code" ? entry.service_code || extracted : extracted;
+  const text = Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : "";
+  // Identifiers are masked and dates are relative to receipt. Neither is a replacement value.
+  const hidden = !!text && (["member_id", "provider_npi", "service_date"].includes(key) || text.includes("[redacted]"));
+  return { hidden, initial: hidden ? "" : text };
+}
+
+export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onComplete: () => Promise<unknown> }) {
+  const [draft, setDraft] = useState<{ version: number; edits: Edits } | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+  const stale = !pending && draft && draft.version !== entry.document_version;
+  const changes: Partial<Record<EditableField, string | string[]>> = {};
+  let invalid = "";
+  const fields = fieldNames.map(key => {
+    const { hidden, initial } = intakeValue(entry, key);
+    const value = draft?.edits[key] ?? initial;
+    const trimmed = value.trim();
+    if (trimmed !== initial.trim()) {
+      if (!trimmed) {
+        invalid = "Enter a replacement or discard your changes. Saved values cannot be cleared.";
+      } else if (key === "diagnosis_codes") {
+        const codes = trimmed.split(",").map(code => code.trim());
+        if (codes.length > 30 || codes.some(code => !code || code.length > 24)) {
+          invalid = "Enter up to 30 diagnosis codes, each up to 24 characters, separated by commas.";
+        } else if (codes.join(", ") !== initial) {
+          changes[key] = codes;
+        }
+      } else {
+        changes[key] = trimmed;
+      }
+    }
+    return { key, hidden, value };
+  });
+  const canSave = !pending && !stale && !invalid && Object.keys(changes).length > 0;
+
+  function edit(key: EditableField, value: string) {
+    setNotice("");
+    setDraft(previous => ({
+      version: previous?.version ?? entry.document_version,
+      edits: { ...previous?.edits, [key]: value },
+    }));
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const value = String(new FormData(form).get("value") ?? "").trim();
+    if (!canSave) return;
     setPending(true);
     setNotice("");
     setFailed(false);
     try {
-      const correction = field === "diagnosis_codes" ? value.split(",").map((code) => code.trim()).filter(Boolean) : value;
-      await api(`${casePath(caseId)}/intake-fields`, {
-        method: "PATCH",
-        body: JSON.stringify({ [field]: correction }),
+      await api(`${casePath(entry.id)}/intake-fields`, {
+        method: "PATCH", body: JSON.stringify(changes),
       });
-      form.reset();
-      setField("service_code");
+      await onComplete();
+      setDraft(null);
       setNotice("Intake correction recorded.");
-      onComplete();
     } catch (error) {
       setNotice(errorText(error));
       setFailed(true);
@@ -83,19 +123,46 @@ export function IntakeCorrection({ caseId, onComplete }: { caseId: string; onCom
   }
 
   return (
-    <details className="panel detail-panel correction">
+    <details open className="panel detail-panel correction @container">
       <summary>Correct an intake field</summary>
-      <form className="stack" onSubmit={save}>
-        <label htmlFor="correction-field">Field</label>
-        <select id="correction-field" value={field} onChange={(event) => setField(event.target.value as EditableField)} disabled={pending}>
-          {Object.entries(editableFields).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
-        </select>
-        <label htmlFor="correction-value">{field === "diagnosis_codes" ? "Corrected codes (comma separated)" : "Corrected value"}</label>
-        {field === "urgency"
-          ? <select id="correction-value" name="value"><option value="standard">Standard</option><option value="expedited">Expedited</option></select>
-          : <input key={field} id="correction-value" name="value" type={field === "service_date" ? "date" : "text"} autoComplete="off" maxLength={field === "diagnosis_codes" ? 350 : 128} required />}
+      <form className="stack" onSubmit={save} autoComplete="off" aria-label="Intake corrections">
+        <p className="muted text-sm">Only changed fields will be saved. Leave fields marked “On file” blank to keep their current values.</p>
+        <fieldset disabled={pending} className="grid min-w-0 gap-x-4 gap-y-2 @min-[28rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
+          {fields.map(({ key, hidden, value }) => {
+            const id = `correction-${key}`;
+            return (
+              <div key={key} className="stack min-w-0 grid-cols-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label htmlFor={id}>{editableFields[key]}</label>
+                  {hidden && <small id={id + "-status"} className="muted">On file</small>}
+                </div>
+                {key === "urgency" ? (
+                  <select id={id} name={key} value={value} onChange={event => edit(key, event.target.value)}>
+                    <option value="standard" disabled={entry.urgency === "expedited"}>Standard</option>
+                    <option value="expedited">Expedited</option>
+                  </select>
+                ) : (
+                  <input id={id} name={key} className="min-w-0 w-full" value={value}
+                    type={key === "service_date" ? "date" : "text"}
+                    aria-describedby={hidden ? id + "-status" : undefined}
+                    placeholder={hidden ? "Enter a new value" : key === "diagnosis_codes" ? "Separate codes with commas" : ""}
+                    maxLength={{ service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
+                    onChange={event => edit(key, event.target.value)} />
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+        {stale && <p className="error-panel" role="alert">This case changed. Discard your edits and check the latest values before saving.</p>}
+        {invalid && <p className="error-panel" role="alert">{invalid}</p>}
         {notice && <p className={failed ? "error-panel" : "notice"} role={failed ? "alert" : "status"}>{notice}</p>}
-        <button className="button" type="submit" disabled={pending}>{pending ? "Saving…" : "Save correction"}</button>
+        <div className="flex flex-wrap gap-2">
+          <button className="button primary" type="submit" disabled={!canSave}>{pending ? "Saving…" : "Save changes"}</button>
+          {draft && <button className="button" type="button" disabled={pending} onClick={() => {
+            setDraft(null);
+            setNotice("");
+          }}>Discard changes</button>}
+        </div>
       </form>
     </details>
   );

@@ -25,6 +25,8 @@ Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/provider-portal.mjs` fro
 Manual checks:
 
 1. Choose the intake demo account, open **New intake**, and submit a synthetic FAX PDF or portal JSON object. For portal fixtures, add referenced case PDFs using **Supporting PDFs**. To check cross-channel deduplication, use the same external request and provider IDs in both submissions.
-2. Open the returned case. Use **Correct an intake field** for an extracted value or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
+2. Open the returned case. Under **Correct an intake field**, change the verified values and select **Save changes** or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
+
+   Service code, urgency and diagnosis codes show the current values. Enter multiple diagnosis codes separated by commas. **On file** means a value is stored but masked. Leave the input blank to keep it, or enter a verified replacement. **Discard changes** restores the current values. A single save sends only the changed fields and queues one new analysis.
 3. Try both copilot prompts, then switch to the physician to record a decision. For high-cost cases, switch to the second physician account to complete review.
 4. Sign out or switch to the second provider and reopen the prior case. Verify that the workbench presents the API's authorization result without rendering the prior case.

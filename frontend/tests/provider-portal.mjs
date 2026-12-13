@@ -107,6 +107,65 @@ try {
   const detail = await (await page.request.get(path)).json();
   assert.equal(detail.documents.length, 1);
   assert.equal(detail.service_code, fields.service_code);
+  const form = page.getByRole("form", { name: "Intake corrections" });
+  const edit = name => form.getByLabel(name, { exact: true });
+  const save = form.getByRole("button", { name: "Save changes" });
+  assert(await form.isVisible());
+  assert.equal(await form.getByRole("combobox").count(), 1);
+  assert.equal(await edit("Service code").inputValue(), "SYN-SVC-001");
+  assert.equal(await edit("Diagnosis codes").inputValue(), "M54.50, M54.16");
+  assert.equal(await edit("Urgency").inputValue(), "expedited");
+  assert(await edit("Urgency").locator("option[value=standard]").isDisabled());
+  for (const key of ["Member ID", "Service date"]) {
+    assert.equal(await edit(key).inputValue(), "");
+    assert.equal(await edit(key).evaluate(el => document.getElementById(el.getAttribute("aria-describedby")).textContent), "On file");
+  }
+  assert(await save.isDisabled());
+  await edit("Diagnosis codes").fill("M54.50,M54.16");
+  assert(await save.isDisabled());
+  await edit("Diagnosis codes").fill("M54.50,,M54.16");
+  assert(await save.isDisabled());
+  await edit("Member ID").fill("SYN-TEST-CHANGE");
+  await button("Discard changes").click();
+  assert.equal(await edit("Member ID").inputValue(), "");
+  assert.equal(await edit("Diagnosis codes").inputValue(), "M54.50, M54.16");
+  await edit("Service code").fill("SYN-SVC-002");
+  await edit("Diagnosis codes").fill("H25.9, H25.1");
+  const correctionPath = path + "/intake-fields";
+  const attempts = [];
+  page.on("request", req => {
+    if (req.method() === "PATCH" && new URL(req.url()).pathname === correctionPath) attempts.push(req.postDataJSON());
+  });
+  const snapshot = async name => {
+    if (evidence) await page.locator(".correction").screenshot({
+      path: evidence + "/" + name + ".png", animations: "disabled", style: "nextjs-portal{display:none}",
+    });
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await snapshot("correction-mobile");
+  await page.setViewportSize({ width: 1100, height: 940 });
+  await snapshot("correction");
+  await page.route("**" + correctionPath, route => route.fulfill({ status: 503, json: { detail: "database_unavailable" } }), { times: 1 });
+  await save.click();
+  await form.getByRole("alert").waitFor();
+  assert.equal(await edit("Service code").inputValue(), "SYN-SVC-002");
+  await save.click();
+  await form.getByText("Intake correction recorded.").waitFor();
+  const expected = { service_code: "SYN-SVC-002", diagnosis_codes: ["H25.9", "H25.1"] };
+  assert.deepEqual(attempts, [expected, expected]);
+  assert(await save.isDisabled());
+  await snapshot("correction-saved");
+  await page.reload();
+  await form.waitFor();
+  assert.equal(await edit("Service code").inputValue(), expected.service_code);
+  assert.equal(await edit("Diagnosis codes").inputValue(), "H25.9, H25.1");
+  const corrected = await (await page.request.get(path)).json();
+  assert.equal(corrected.document_version, detail.document_version + 1);
+  assert.equal(corrected.due_at, detail.due_at);
+  assert.equal(corrected.fields.member_id.value, "[redacted]");
+  assert.equal(corrected.fields.service_date.value, detail.fields.service_date.value);
+  console.log("PASS prefilled fields, masks, discard, save failure, one multi-field edit and reload");
   await role("other-provider");
   await page.getByText("This case is unavailable for the current account.", { exact: true }).waitFor();
   assert.equal((await page.request.get(path)).status(), 404);

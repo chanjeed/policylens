@@ -191,7 +191,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           {tab === "overview" && (
             <>
               <Overview entry={entry} />
-              {canCorrect && <IntakeCorrection caseId={entry.id} onComplete={() => void query.refetch()} />}
+              {canCorrect && <IntakeCorrection key={entry.id} entry={entry} onComplete={() => query.refetch()} />}
               {session.capabilities.includes("unmask") && <Identifiers caseId={entry.id} />}
             </>
           )}
