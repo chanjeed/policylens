@@ -1,0 +1,38 @@
+{
+  "scope": "Synthetic two-page FAX, Tesseract missing from worker PATH",
+  "api_healthy": true,
+  "cases": [
+    {
+      "id": "b5c57f93-6d38-49ee-aa89-f368d8adc86c",
+      "version": 1,
+      "urgency": "standard",
+      "received": "2026-12-13T17:41:07.256183Z",
+      "deadline": "2026-12-20T17:41:07.256183Z",
+      "case_status": "needs_review",
+      "attempts": 4,
+      "error": "analysis_unavailable",
+      "events": [
+        "retry_scheduled",
+        "retry_scheduled",
+        "retry_scheduled",
+        "failed"
+      ]
+    },
+    {
+      "id": "183a55a4-4293-40b8-93c9-65446cf5d909",
+      "version": 1,
+      "urgency": "expedited",
+      "received": "2026-12-13T17:41:07.606672Z",
+      "deadline": "2026-12-16T17:41:07.606672Z",
+      "case_status": "needs_review",
+      "attempts": 4,
+      "error": "analysis_unavailable",
+      "events": [
+        "retry_scheduled",
+        "retry_scheduled",
+        "retry_scheduled",
+        "failed"
+      ]
+    }
+  ]
+}

@@ -49,7 +49,9 @@ WHERE j.status IN ('queued', 'running', 'failed')
 ORDER BY c.deadline_at;
 ```
 
-検知は監査とDB照会による手動確認。エラーコードだけではOCRとモデルの停止を区別できない。M24では同一環境で障害を再現し、実OCRとモデルを復旧して対象を再処理し、品質と漏えいの再検査まで行う。
+検知は監査とDB照会による手動確認。エラーコードだけではOCRとモデルの停止を区別できない。
+
+M22の `m20b2` 専用環境で別途[2件を追跡](evidence/m23-ocr-outage.json)した。再現時は合成データ用DBに未完了ジョブがなく常駐ワーカーを停止した状態で、`docker compose exec -T api python - --confirm-isolated-project < ops/check_ocr_outage.py` を実行する。短命なワーカープロセスのPATHにPopplerだけを残し、2ページの画像FAXを通常、迅速の順で送る。通常の初回失敗後に迅速も202で受理。ともに3回の再試行予約と失敗1回を監査で確認した。資料版1、受付時刻、168時間・72時間の期限を維持した。復旧はM24で同じ案件を使う。
 
 ## 02 Composeの起動と疎通
 
