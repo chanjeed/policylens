@@ -1,0 +1,67 @@
+@page { size:A4 portrait; margin:0 }
+* {box-sizing:border-box}
+:root {--ink:#141d39;--muted:#43526e;--accent:#4937c6;--line:#d3daea}
+body {margin:0;font:11pt/1.38 Arial, sans-serif;color:var(--ink);print-color-adjust:exact}
+section {position:relative;width:210mm;height:296.8mm;padding:11mm 17mm 10mm;break-after:page}
+section:last-child {break-after:auto}
+header,footer {display:flex;align-items:center;gap:6mm}
+header {height:11mm;border-bottom:1px solid var(--line);padding-bottom:4mm}
+footer {position:absolute;bottom:9mm;left:17mm;right:17mm;border-top:1px solid var(--line);padding-top:3mm;font-size:9pt;color:var(--muted)}
+header strong,header a,footer span:nth-child(2) {font-size:8pt;letter-spacing:.8px}
+footer span:first-child,.brand {margin-right:auto}
+footer b,header strong {color:var(--ink)}
+a {color:var(--accent);text-decoration:none}
+header a {font-weight:bold;border-right:1px solid var(--line);padding-right:6mm}
+.brand {display:flex;align-items:center;gap:8px;font-size:14pt;font-weight:700;letter-spacing:-.6px}
+.brand i {display:block;width:19px;height:19px;border:5px solid var(--accent);border-radius:50%;position:relative}
+.brand i:after {content:'';position:absolute;bottom:-6px;right:-7px;width:9px;height:4px;border-radius:3px;background:var(--accent);transform:rotate(45deg)}
+main {position:absolute;top:30mm;left:17mm;right:17mm;bottom:25mm;display:flex;flex-direction:column;gap:12px}
+main>* {flex:none}
+h1,p,figure,ol,dl,dd {margin:0;padding:0}
+.kicker {color:var(--accent);font-weight:bold;letter-spacing:1.45px;font-size:9pt;text-transform:uppercase}
+h1 {font-size:24pt;line-height:1.1;letter-spacing:-1.05px}
+.dek {font-size:12pt;color:var(--muted);line-height:1.39}
+article {display:flex;flex-direction:column;gap:11px}
+figure {text-align:center}
+.photo {position:relative;display:block;margin:auto;outline:1px solid #c9d1e4;border-radius:5px;background:white}
+img {width:100%;height:100%;display:block}
+figcaption {margin-top:6px;font-size:9pt;color:var(--muted)}
+em {position:absolute;outline:1.5px solid #c34512;outline-offset:1px;border-radius:3px;box-shadow:0 0 0 3px #ffffffaa}
+em i,li i,.key i {font:700 10pt/20px Arial;text-align:center;color:white;background:#a93610;display:block;width:20px;height:20px;border-radius:50%;flex:none}
+em i {position:absolute;top:50%;margin-top:-10px;right:calc(100% + 3px);box-shadow:0 0 0 1.3px white}
+ol {display:grid;gap:8px;list-style:none}
+li,.key {display:flex;align-items:flex-start;gap:12px}
+li b {color:#161e37}
+dl {border-top:1.6px solid var(--ink)}
+dl>div {display:grid;grid-template-columns:27% 1fr;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}
+dt {font-weight:bold;color:var(--accent)}
+dd {color:#26344f}
+main:not(:has(article)) dl>div {padding:15px 0}
+main:not(:has(article)) dl:has(>div:nth-child(7))>div {padding:10px 0}
+main:not(:has(article)) dl:not(:has(>div:nth-child(7))) {font-size:12pt}
+aside {margin-top:auto;display:grid;gap:8px;font-size:10.5pt}
+aside>div {display:flex;gap:10px;padding:11px 14px;border-left:3px solid #08725e;background:#ebf6f3}
+aside>div+div {background:#f2f3fa;border-color:#62668e}
+aside b {width:49px;flex:none;color:#075849}
+aside div+div b {color:#404774}
+nav a {display:grid;grid-template-columns:44px 1fr 36px;align-items:center;border-top:1px solid var(--line);padding:11px 0}
+nav a:last-child {border-bottom:1px solid var(--line)}
+nav a strong {font-size:13pt}
+nav a strong:last-child {text-align:right;color:var(--ink)}
+nav a b {font-size:13pt;color:var(--ink)}
+nav small {display:block;color:var(--muted);margin-top:2px;font-size:10pt}
+.key {font-size:10.5pt}
+.cover {background:linear-gradient(158deg,#f6f7ff 0%,white 55%);border-top:3.5mm solid var(--accent)}
+.covertext {padding-top:22mm}
+.cover h1 {font-size:54pt;line-height:1.01;margin:6mm 0;letter-spacing:-3px}
+.cover p {font-size:17pt;color:var(--muted);line-height:1.34}
+.hero {position:absolute;bottom:27mm;width:176mm;overflow:hidden;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #141d3910}
+.hero img {height:auto}
+.cover footer {font-size:10pt}
+
+.window {display:block;width:100%;height:100%;overflow:hidden}
+.pair {flex-direction:row;align-items:center;justify-content:center;gap:29px}
+.pair figure {flex:none;max-width:375px}
+.pair figure:last-child {max-width:233px}
+em .right {right:auto;left:calc(100% + 3px)}
+em .above {top:-4px;right:12px}

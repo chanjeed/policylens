@@ -1,0 +1,484 @@
+## Introduction | All roles | Workflow, training cases and role permissions
+# Follow a request from start to finish
+PolicyLens helps a review team organize prior authorization requests. Follow the same case reference from receipt through review, then check the recorded outcome.
+: 01   Submit | A provider or intake coordinator sends a request. The queue shows the receipt, urgency and deadline.
+: 02   Complete | The intake coordinator checks extracted fields. A provider can supply missing records on the existing case.
+: 03   Review | A nurse or physician compares the submitted evidence with the applicable policy. The copilot can help locate gaps.
+: 04   Decide | A physician records an outcome. Some cases need a second physician to confirm it before the review is complete.
+: 05   Maintain | A system administrator maintains the policy library separately. Published versions guide new analyses.
++ Follow MRI-1042 to see how a missing attachment differs from missing clinical evidence. Use MRI-1043 for a complete two-physician example.
+! This guide covers a local prototype. All cases are synthetic. The pictured assessment examples use a deterministic test model. The screens show how to operate the application and provide no clinical guidance.
+
+# Choose the right role
+Five roles share the workbench. The two additional accounts let you practice provider separation and independent review.
+: Provider | Submit requests, follow cases within your provider account and supply documents. Second provider has its own case list. See chapter 4.
+: Intake coordinator | Register FAX, portal and FHIR requests, check extracted fields and correct intake data. See chapter 5.
+: Nurse reviewer | Check the deadline, compare masked evidence with criteria and ask the copilot about missing records. See chapters 6 and 7.
+: Physician reviewer | Review evidence and record decisions. Second physician can sign a case that requires another reviewer. See chapter 8.
+: System Admin | Manage policy PDFs, rules and publication in a separate library. This account has no access to cases. See chapter 9.
++ The selected account determines the available navigation, case records and controls. Check the account before each exercise.
+! Use synthetic cases and public or synthetic policies only. The demo simulates eligibility and outgoing notices. A draft request does not confirm that a message was sent.
+
+## Getting started | All roles | Open the workbench and change accounts
+# Open the workbench
+Use the local PolicyLens address supplied for your session. With the default port, open http://localhost:3000 on the host computer.
+@ signin | Welcome screen
+@ switch | Upper-right corner after sign-in
+- Select a *Demo account*. Choose *Provider* for the submission exercise or *System Admin* for the policy library.
+- Select *Open workbench*. Wait for *Review queue* or *Policy library* to load.
+- To switch roles, save your work and select the next account in the header. Reopen the case from the queue if necessary.
+- Select *Sign out* beside your account when you finish. The welcome screen returns.
++ Your active account and destination match the task. The case queue can be empty on a new installation.
+! The local demo uses passwordless accounts. After a restart, select your account again and check for a saved result before repeating an action.
+
+## Review queue | Case teams | Prioritize, filter and open requests
+# Read the review queue
+Start here to find the next request and see whether a deadline needs attention. The queue reflects the account currently selected.
+@ queue | Nurse reviewer’s queue with synthetic MRI requests
+- Select *Refresh* to retrieve the latest requests. Wait for the loading message to clear.
+- Review the summary counts. Select a card to focus the list on that group of open requests.
+- Open the linked *Case* reference. First check its service, urgency, decision deadline, status and *Next action*.
+: Open requests | These still need attention. The initial order places open requests ahead of completed ones, with earlier deadlines first.
+: Completed | The deadline column shows Completed for a closed case. Read the outcome in Status or open the case to check History.
++ The case heading matches the reference you selected. Compare the service name as a second check.
+! A truncated reference contains an ellipsis. The copy icon beside the link copies the full displayed case reference.
+
+# Narrow the list
+Combine a summary card, a search term and the urgency or status selectors. The visible count tells you how many requests match.
+@ metrics | Summary cards for open cases
+@ filter | Search results for MRI-1042
+- Select *Expedited* to see open expedited requests. Select the same card again to turn it off.
+- Choose *Due within 24h or overdue* to check time pressure across open requests. A new card selection replaces the previous one.
+- Enter a case reference, service name or service code in *Find a case or service*. Use the urgency and status lists to refine it.
+- Select *Clear filters* to reset the card, text and both lists.
++ The count and rows update. After clearing filters, the list includes every request visible to the current account.
+! The summary counts describe open requests. A text search can narrow the rows further without changing those counts.
+
+# Check the decision deadline
+Use the exact date and time in the case overview when handing work to another reviewer.
+@ sorted | Sortable deadline column and case link
+@ summary | Receipt, deadline, service and next action
+- Select *Decision deadline* to sort. Select it again to reverse the order. Use the arrow beside the heading to confirm the direction.
+- Open the case link. Select *Overview* if another tab is active.
+- Compare *Decision deadline* with *Received*. Check for a change in urgency or an overdue label.
+- Read *Next action* and decide who needs to act. Return to the list using *Review queue*.
++ You can identify the case, the deadline and the next task without relying on color alone.
+! A document upload can trigger another analysis. Recheck the original deadline on the case after an update.
+
+## Provider guide | Provider | Submit a request and add supporting records
+# Start a request
+Check for an existing request first. If a reviewer asked for information, open *Provider inbox* and follow “Answer an information request” in this chapter.
+@ new | Provider view of the queue header
+@ receipt | Confirmation after a successful submission
+- Select *New Authorization Request*. The *Request form* opens automatically. Follow the next page for portal entry. For a scan, choose *FAX PDF* and see chapter 5.
+- After you submit, wait for *Request received*. Select *View case* in that confirmation.
+: Before sending | Prepare a synthetic submission for the selected provider and its supporting PDFs. Check the external ID and urgency.
+: After sending | Compare the case heading with the supplied reference. Record the receipt time and decision deadline.
++ The new or matched case opens. You can return to Review queue and find the request using its reference.
+! A receipt confirms intake. The case may still be waiting for documents or analysis.
+
+# Enter a portal request
+Use *Request form* under your provider account. Hover over an information icon, focus it or tap it for an example.
+@ portal | Entering a synthetic expedited request
+- Enter the insurance *Member ID* for the patient. Use synthetic data only.
+- Enter *Plan ID*. In this example the plan is DEMO-HEALTH.
+- Enter *Service code*. SYN-SVC-001 requests a lumbar MRI. Add the planned service date if available.
+- Enter up to 30 *Diagnosis codes* separated by commas. M54.50 indicates low back pain.
+- Check *Urgency* and enter the provider’s external request ID if available. Reuse it only for the same request.
++ Look under *Required documents* for the policy and records that match this plan and service. Continue on the next page.
+! If the list is unavailable or incomplete, check both codes. The review team may need additional records.
+
+# Check supporting records and submit
+For lumbar MRI, the demo policy lists two records. You can submit a request before both are available.
+@ records | A clinician request note selected for the first record
+@ confirm-records | Confirmation when a record is outstanding
+- Choose up to four *Supporting PDFs*, each up to 40 MiB.
+- Select the PDF containing the clinician request note.
+- Match the summary to a PDF if available. One file can cover both records. Recheck matches after changing files or codes.
+- Select *Submit request*. If the list is incomplete or unconfirmed, review the warning.
+- Choose *Review documents* to go back and finish matching records.
+- Choose *Submit anyway* to proceed with outstanding records.
++ Open *View case* to check the service and deadline. Follow up on the same case.
+! Record selections guide you. The review team checks the evidence after submission.
+
+# Test an EHR submission
+An electronic health record (EHR) system can send a FHIR Bundle to the demo API. This exercise simulates that exchange using synthetic data.
+@ fhir | Provider testing a single FHIR R4 authorization request
+- Open *New Authorization Request* and select *Import FHIR Bundle (test)*. Intake coordinators start from *New intake*.
+- Choose *fhir-request.json* from backend/tests or paste the complete Bundle. A selected file takes priority. Embed supporting PDFs as base64 data.
+- Select *Submit request*, then *View case*. For the sample, check *FHIR-MRI-1044*, service *SYN-SVC-001* and the expedited deadline.
++ Resend the unchanged sample. Check that the case link and the original 72-hour deadline stay the same. The nurse can find the reference in Review queue.
+! The API returns a queued ClaimResponse as a receipt. A physician records the decision separately. Use *Import JSON (test)* only for portal data.
+
+# Answer an information request
+Your inbox lists requests released to your provider account. Each response goes back to the same case.
+@ provider-inbox | Open the inbox from Review queue
+@ reply | A signed progress note requested by the reviewer
+- Select *Provider inbox* and open the case. Verify its reference, the requested records and *Response due* in UTC.
+- Enter a note under *Response to reviewer*. Keep personal identifiers out of the message.
+- Choose a new *Supporting PDF* when required. If a PDF is optional, you may submit a written response alone.
+- Select *Submit response* once. The team receives your reply and the system queues a new analysis.
++ Look for *Response received* under *Overview* or *History*. The case leaves your inbox. Its original decision deadline still applies.
+! Reviewers read your note. Automated analysis uses the documents. Include clinical evidence in the PDF.
+
+# Add a supporting PDF
+Use this option for additional records when there is no open information request. For an active request, use *Submit response* on Overview.
+@ addfile | Selecting the synthetic clinician request note
+@ uploaded | Confirmation after the file was received
+- On *Documents*, choose the PDF under *Add supporting document*. Verify the file name and the case heading.
+- Select *Upload PDF*. Wait for the upload to finish before selecting another file.
+- Check for *Supporting document received.* Revisit *Overview* to check the request for information.
++ The upload is associated with the existing case. The attachment requirement can clear while a clinical criterion still needs evidence.
+! If the upload control is absent, check your role and whether the case is already closed. Do not open a duplicate case to add a file.
+
+# Check which cases you can see
+Provider accounts have separate case lists. The demo includes a second provider so you can see how the account affects visibility.
+@ other | Second provider with no requests in this training session
+- Read the account at the upper right. In the exercise, select *Second provider* after leaving the first provider’s case.
+- Check the queue message. The second provider has no cases in this example. Return to *Provider* to continue MRI-1042.
+: Empty queue | Refresh, then check your active account. An empty queue can be normal for a new provider.
+: No matches | Clear the search and filters. Check whether the full reference matches the receipt.
+: Access notice | Return to the queue and verify the provider. If access is still unexpected, contact the training administrator.
++ Your original request is visible again when you return to the submitting provider.
+! Provider accounts can see only their own cases. Do not share a case URL as a way to grant access.
+
+## Intake coordinator guide | Intake coordinator | Register scans, match submissions and correct fields
+# Register a scanned FAX
+From Review queue, select New intake and choose FAX PDF. The demo accepts a scan through a file upload.
+@ fax | FAX entry for the training request POLICYLENS-DEMO-MRI
+- Select the *Scanned PDF*. Confirm it belongs to the intended request and that the pages are readable.
+- Enter the *External request ID* when available. Reuse the exact reference when matching another submission.
+- Enter the correct *Provider ID* if known. This optional field is available to intake coordinators.
+- Choose *Standard* or *Expedited* under *Urgency*. Select *Submit request* and follow *View case*.
++ The case has a receipt time and deadline. Some service details may remain pending while the scan is processed.
+! The training FAX is a separate example from MRI-1042. Use the same provider and external reference throughout this matching exercise.
+
+# Match a portal file to a FAX
+For this integration test, use the matching portal file to simulate a second submission for the same request.
+@ match | Portal file selected for the existing FAX request
+- Open *New intake* and select *Portal JSON*. Choose the matching *Portal JSON file*. Compare the provider and external reference with the FAX receipt.
+@ merged | Receipt and queue after the second submission
+- Select *Submit request*. Wait for the new receipt.
+- Open *View case* from the new receipt and compare the case with the original FAX record. Check the received time.
+- Return to *Review queue* and open the corresponding case reference. Verify that both links point to the same case.
++ The two channels refer to one case. Continue on that record for all further intake work.
+! If the references differ, check the provider and external ID before proceeding. Avoid repeated submissions.
+
+# Check the original FAX
+In the optional synthetic demo, open an active case as Intake coordinator. Choose Overview or select Preview FAX under Documents.
+@ intake-active | Compare the original FAX with the extracted fields
+- Use *Previous* and *Next* to check all pages. If there are multiple FAX files, choose the one you need in the document list.
+- Use *–* and *+* to zoom. Select the percentage to fit the page to the panel.
+- Compare *Intake review required* with the FAX and extracted fields. Check *Applicable policy* internally against the plan, service code and dates.
+- In *Extracted submission fields*, select *Edit* beside *Service code*. Enter the verified code and select *Save changes*.
++ The heading shows the verified code and *Service code* leaves the review list. An unreadable FAX stays with intake for verification.
+! This optional view shows every FAX page without masking. Use synthetic files only. It excludes portal attachments and closed cases.
+
+# Resolve a policy lookup
+Use *Intake review required* to find the cause. A policy warning alone does not mean the provider owes another document.
+@ policy-check | The FAX has no confirmed service code or plan
+- Read *Applicable policy*. Compare the plan, service code and receipt date with the submission. In this example, DEMO-HEALTH is a training fallback. Confirm the actual plan with your team.
+- Read *Next step*. If no published policy or effective edition matches, verify the inputs and ask the policy administrator to check the catalog. Refer multiple matches or a policy ID or version conflict to the administrator.
+- Select *View submission* to inspect available files. Return to *Overview* and select *Correct intake fields* to enter a verified service code.
++ Save changes and wait for analysis. Check whether the warning clears or a different cause appears.
+! The correction form cannot change the plan. Resolve the plan internally. Intake sees administrative templates only.
+
+# Edit extracted fields
+Open *Overview* and find *Extracted submission fields*. Each editable field has its own *Edit* button. Check low-confidence values against the submission.
+@ correct-fields | Two fields open for editing in the same list
+@ corrections-saved | Saved values and confirmation on the same case
+- Select *Edit* beside *Service code*. Check the existing value or fill in a missing code.
+- Select *Edit* beside *Diagnosis codes*. Separate codes with commas. Use *Cancel* to undo just one field.
+- Select *Save changes* to submit only the changed values together. *Discard changes* closes every editor without saving.
+- Look for *Intake correction recorded.* Verify the saved values and the decision deadline.
++ The editors close and analysis restarts. If saving fails, your entries remain available for correction or retry.
+! *On file* means the value is hidden. Enter a replacement only when verified. Expedited cases cannot be switched back to standard.
+
+# Prepare an optional intake draft
+Use this route for administrative gaps. A nurse or physician can also start a request independently.
+@ intake-choice | An intake suggestion for a submission without a PDF
+@ compose-request | Check the wording, deadline and file requirement
+@ saved-request | A private draft awaiting clinical review
+- On *Overview*, check the files. Select *No supporting PDF attached* only if the records are absent, then choose *Create draft*.
+- Edit *Message to provider*. Name the missing file and omit identifiers. Resolve unreadable scans and policy questions internally.
+- Set *Response due (UTC)* after now and within the decision deadline. Keep *Require a new PDF* checked if a note alone would be insufficient.
+- Choose *Save draft*. Check the saved wording and *Awaiting clinical sign-off*.
+- Use *Edit draft* for corrections before clinical takeover.
++ The draft appears in *Request drafts* for reviewers. The provider has received nothing.
+! Intake cannot send requests or edit a clinician’s saved draft. A new document version supersedes an unsigned draft.
+
+## Nurse reviewer guide | Nurse reviewer | Check evidence and prepare for clinical review
+# Orient yourself in the case
+Open MRI-1042 as Nurse reviewer. The uploaded note is now available, but the example still needs a supporting summary.
+@ overview | Review workspace after analysis
+@ masked | Document list available to a nurse reviewer
+- Select *Overview*. Match the case reference, service, receipt and deadline to the queue.
+- Read the urgency and status beside the case heading. Check *Next action* for the reason the case needs attention.
+- Read *AI recommendation*. If analysis is pending, refresh the case later and keep tracking the deadline.
+- Select *Documents* to list the records attached to this case.
+- Select *Open masked PDF* for the relevant record and verify its contents.
++ The document opens with masked identifiers. You can compare the supplied material with the policy criteria.
+! The recommendation is advisory. A physician records the final decision. The example assessment uses a test model.
+
+# Interpret the criteria
+Open Policy & evidence. Read each rule separately, including its status, expected records and any supporting text.
+@ criteria | The lumbar MRI example has two met criteria and one unclear criterion
+- Confirm the policy ID and version under *Policy criteria*. Check that the requested service matches.
+- Read the criterion and its status. *Met* indicates supporting evidence. *Not met* indicates contrary evidence. *Unclear* requires more review.
+- Select an available *Evidence* link to inspect the cited page. Repeat for each rule with a citation.
++ In MRI-1042, the note supports the service and care history. The packet does not establish that the separate summary is present.
+! Missing evidence and contrary evidence have different meanings. Do not infer a denial from an Unclear label.
+
+# Verify a source page
+A quotation helps you find the passage. Check the surrounding page to make sure it applies to the requested service and episode.
+@ criterion | Criterion, supporting passage and evidence link
+@ evidence | Masked source page in the review panel
+- Read the criterion heading and status. Compare the quotation below it with what the rule requires.
+- Select *Evidence · p. 1* or the page shown for your criterion. Check the page number in the preview.
+- Use *Open masked PDF* for a larger view. Read the passage in context, including any qualifications.
++ The preview opens at the referenced page. The example note identifies lumbar MRI as the requested service.
+! When there is no verified citation, check the document list. Do not treat a missing link as proof that a criterion failed.
+
+# Review the case history
+Check the sequence of submissions and analysis events before handing the request to a physician.
+@ history | Recent case events under History
+- Select *History*. Read the latest event and its time, then trace back to the upload or correction that preceded it.
+: Analysis completed | Reopen Policy & evidence and check the criteria against the current documents.
+: Analysis failed | Check for a later successful attempt. If there is none, keep the deadline in view and follow the manual review process.
+: New material | Confirm the newest document is listed. Review its effect before relying on an older assessment.
++ You can explain which records were available at review time and what still needs attention.
+! In the practice case, earlier processing attempts may appear in History. The latest applicable result matters for the handoff.
+
+## Information requests | Nurse and physician reviewers | Create, sign and review provider replies
+# Find the suggested message
+On *Overview*, look under *Information request draft*. With a saved draft, open *Review suggested items* if it is collapsed.
+@ analysis-choice | An AI-assisted suggestion for an unverified request note
+- Check *Verify internally* first. In this example the plan is a demo fallback. Confirm the plan before using any suggested text.
+- Read the source under each item. *AI-assisted analysis* means the analysis found no verified citation for a requirement. Check the policy page and the submitted files yourself.
+- Select a record. *Selected wording* previews the template for that item. Clear all selections to see example text again.
+: Other sources | *Administrative template* covers a missing attachment. *Policy template* uses published requirements when no records were attached.
++ The preview changes with your selection. Nothing has been saved or sent.
+! If only internal checks appear, verify document readability, the analysis status and the applicable policy. Do not ask the provider to resolve internal errors.
+
+# Start a request directly
+Open the case on *Overview*. You can start without an intake draft. If a draft already exists, follow the next page.
+@ direct-choice | Suggested records from the applicable policy
+@ direct-compose | Editable wording for the selected record
+- Compare *Suggested items* with *Documents* and *Policy & evidence*. Check the cited policy page and select only records still needed.
+- Choose *Create draft*. Leave all items unchecked to write your own message.
+- Edit *Message to provider*. Specify what is missing and why. If the record may already be on file, ask for its document name and page.
+- Check *Response due (UTC)* and *Require a new PDF*. Save for later or continue to sign-off on the next page.
++ Check that the message matches your selection. *Save draft* keeps it private to clinical reviewers.
+! Suggestions use published requirements and available analysis. Verify any gap yourself. Resolve *Verify internally* items such as unreadable pages before contacting the provider.
+
+# Sign and follow a request
+Continue in the open form or select *Request drafts* in the queue. Open the case and check the assigned provider.
+@ sign-off | A nurse reviews a saved intake draft before release
+@ rereview | The provider’s note and attachment confirmation
+- Review the suggested items. To add a verified gap, select the record and choose *Add selected items*. Remove duplicate requests.
+- Check the wording, PDF requirement and UTC deadline. The deadline must be in the future and within the decision window. Tick *I reviewed the message* after your last edit.
+- Choose *Send information request*. Look for *Awaiting the provider’s response*. Decisions pause until the reply arrives. Track the exchange in *History*.
+- Read *Provider response*. Check the latest *Documents* and revisit *Policy & evidence* after automatic analysis. Review the note yourself. Only documents enter the analysis.
++ The reply advances the document version on the same case. The original receipt time and decision deadline remain. The physician can now reassess the evidence.
+! Editing clears confirmation. Requests go to *Provider inbox* only. An overdue response never triggers an automatic denial.
+
+## Case copilot | Nurse and physician reviewers | Ask about missing evidence and deadlines
+# Ask a focused question
+Open a case that you are allowed to review. Find Case copilot in the review panel and ask one question at a time.
+@ ask | A question about the active lumbar MRI case
+- Choose a suggested question to populate the input, or write your own. Decide whether you are asking about this case or the wider queue.
+- Review the text under *Question*. For this exercise, ask “What is missing for this lumbar MRI?”
+- Select *Ask copilot*. Wait for the answer above the prompts before asking a follow-up.
++ Your question and the response appear together in the discussion. Compare the answer with the current policy and documents.
+! Use the minimum information needed. Leave identifying details out of questions and use only synthetic data in the demo.
+
+# Check an answer against the record
+Return to MRI-1042. The answer distinguishes a missing supporting summary from the clinician request note that was already uploaded.
+@ answer | Response about the conservative care summary
+- Read the cited policy version, the unresolved criterion and *Documentation to verify*. In the example, the response says there is no verified citation for that summary.
+: If a citation appears | Select Open citation and confirm the source page. Examine the wording around the quoted text.
+: If no citation appears | Use Policy & evidence and Documents to verify what the record contains. Ask for the specific missing item if needed.
++ You can name the document that needs checking and explain why the uploaded note alone did not resolve the question.
+! The copilot response does not send a request for information or change the final outcome.
+
+# Check expedited requests at risk
+A queue question can return a different answer from a question about the open case. Verify the time window before using the result.
+@ risk | Example answer when no expedited case is due within 24 hours
+- Ask “Which expedited cases are at risk?” Read the time window and whether any cases are already overdue.
+: Cross-check | Return to Review queue. Select Refresh and then Due within 24h or overdue. Choose Expedited in the urgency list.
+: If cases appear | Open each time-sensitive case and check the exact deadline, status and next action.
+: If the list is empty | Check the account and active filters. Clear filters to review other open requests, including standard requests.
++ You have checked the latest visible queue against the answer. An empty risk group can coexist with open expedited requests.
+! Remaining time changes while you work. Recheck the queue immediately before a handoff.
+
+## Physician reviewer guide | Physician reviewer | Record a decision and confirm a second signature
+# Review before deciding
+Open the correct case and compare its criteria with the source material. MRI-1042 illustrates a gap. MRI-1043 is the separate, complete example used for signing.
+@ physician | Physician workspace with criteria and a decision form
+@ restricted | Restricted identifier controls before disclosure
+- Locate *Reviewer decision* and the current document version. Compare the active case, policy version and evidence before choosing an outcome.
+- On *Overview*, use *Reveal* only when permitted and necessary to confirm identity. Keep identifiers out of screenshots and notes.
++ You have checked the version and the open issues. Keep MRI-1042 open for its missing summary and move to MRI-1043 for the signing exercise.
+! Only a physician with the required access can record the decision. Review the evidence independently of the recommendation.
+
+# Compare the source documents
+Use the masked view for routine checks. The original download is restricted to authorized accounts.
+@ compare | The policy criteria and cited page shown side by side
+@ original | Document actions available to the physician
+- In *Documents*, select *Open masked PDF* to verify the source. Return to *Policy & evidence* to view the criterion and cited page together.
+- Use *Download original* only when the unmasked file is required and permitted. Follow your organization’s handling rules.
++ You can trace the relevant claim to its source and identify any remaining gaps before recording an outcome.
+! If a newer document arrives during review, reload the case and repeat the affected checks. Avoid relying on a previous version.
+
+# Record a decision
+Open MRI-1043. This separate practice case includes the summary and requires a second signature. The outcome shown applies only to this exercise.
+@ decide | Outcome and rationale for the first physician
+- Choose *Approve*, *Deny* or *Partially approve* under *Outcome*. Confirm the selection matches the scope you reviewed.
+- Enter a specific *Reason*. Explain how the evidence relates to the applicable rule. For a partial approval, identify the approved and remaining portions.
+- Recheck the reference and document version, then select *Record decision* once.
++ Look for Review complete or Second review. In this exercise the first signature leaves the case open for another physician.
+! The form requires a reason. Use 8 to 3,000 characters and exclude identifying details. If the version changed, reload and review the new material before trying again.
+
+# Recognize a pending signature
+Some requests require two physicians. Check the status immediately after recording the first decision.
+@ pending | MRI-1043 after the first signature
+- Read the status beside the case heading. *Second review* means a final outcome is still outstanding.
+- Locate *Second reviewer decision*. Note the document version and arrange a handoff to a different eligible physician.
+: Handoff details | Provide the case reference, the deadline and the version reviewed using your approved process. The next reviewer must check the evidence independently.
++ The case stays open until a different physician records a matching outcome on the same version.
+! The first physician cannot supply both signatures. The second reviewer should escalate a disagreement through the review process.
+
+# Sign as the second physician
+For this demonstration, choose Second physician and open MRI-1043. Recheck the evidence and the current version before signing.
+@ second | Independent review of the same document version
+- Confirm the heading reads *Second reviewer decision*. Check that you are using the second physician account.
+- Select the independently supported *Outcome*. The application requires agreement with the first outcome.
+- Enter your own *Reason* based on the documents you reviewed.
+- Select *Record decision*. If a disagreement or version warning appears, stop and resolve it before proceeding.
++ The case changes to a final outcome only after the second review succeeds. The example ends in Approved.
+! Never choose an unsupported outcome to clear a conflict. Escalate the disagreement and keep tracking the deadline.
+
+# Confirm completion
+Verify the outcome in the case and the sequence of events in History before closing the workbench.
+@ final | Approval recorded after the second signature
+- Check the final status and *Review complete* beside the case heading. In the example the status is *Approved*.
+- Select *History* to review the latest case events.
+- Match the most recent decision event and time to the action you just took. Check the earlier signature when two were required.
+: If the result is unclear | Refresh the case and check the current version and status before repeating any action. A completed case no longer shows the open decision form.
++ The final outcome and history agree. The completed case can also be found in Review queue after clearing open-case filters.
+! The prototype simulates outbound communications. A recorded decision alone does not verify delivery of a notice.
+
+## System Admin guide | System Admin | Register, check, publish and retire policy versions
+# Find a policy version
+Select System Admin to open Policy library. Check for an existing edition before adding a new one. This account manages policies and has no case queue.
+@ library | Policy library and upload entry point
+@ find-policy | Filtered result for the published training policy
+- Locate *Upload policy*. Use it only after checking for an existing version.
+- Use the search box to check the title, file name, policy ID, plan or service.
+- Enter *TR-MRI* to find the training example after publication. Before the exercise, this result may be absent.
+- Select *Synthetic* and *Published* to narrow the results. Clear both lists to include drafts and retired versions.
+- Open the linked title and verify the policy ID, version, plan and effective date.
++ You have identified the intended version or confirmed that you need a new upload.
+! Published content is fixed. For a revision, reuse the plan and policy IDs and provide a new version and effective date.
+
+# Upload a policy PDF
+Select Upload policy. The example uses Training-MRI.pdf, a synthetic policy prepared for an isolated training plan.
+@ policy-upload | Synthetic source and selected PDF
+@ manual | Recovery option when automatic draft extraction fails
+- Choose the correct *Source*. Select *Synthetic* for this example. Other source options include *Public* and *CMS*.
+- Under *PDF file*, choose a readable policy document within the displayed limits of 40 MB and 200 pages.
+- Select *Upload PDF* once. Wait for the draft, or return to the library and reopen the version later.
+- If AI extraction fails but the text is readable, enter the details manually or use *Retry extraction*. If the PDF cannot be read, check the file first.
++ Review draft opens when the document can be edited. The upload alone does not publish any rules.
+! Never upload a patient record to the library. Use only synthetic or public policy documents.
+
+# Compare the draft with the original
+Inspect every page of the policy before accepting the suggested text. Check the source even when the proposed fields look complete.
+@ source | Source document panel for the training policy
+- Select *Extracted text*. Compare the wording with *PDF* or *Open PDF*, especially dates, tables, exclusions and alternative conditions.
+- Use the *Page* list to move through the document. Record the page supporting each criterion.
+: Scope | Verify the plan, service, population and exclusions. Check whether an exception changes how a rule should be applied.
+: Completeness | Look for missing pages, incorrect characters and omitted requirements. Correct the draft from the source.
++ You can trace each proposed condition to the policy text and identify the fields that need correction.
+! Extracted text can omit important details. If a source page cannot be verified, leave the version unpublished.
+
+# Complete the policy details
+Fill in Review draft using the verified source. For this exercise use the isolated TRAINING plan and TR-MRI policy.
+@ metadata | Identity, dates, service mapping and scope
+- Check *Title* and *Source*. Enter the *Plan ID* and *Policy ID* exactly as shown on the source.
+- Set *Version* and *Effective date*. The example uses version 1, effective December 12, 2026.
+- Enter *Service type* and *Service codes*. Separate multiple codes with commas. Review both *Scope* and *Limitations*.
++ The training policy maps imaging service TR-SVC-001 to plan TRAINING. Check these values again after saving the criteria.
+! Avoid a duplicate effective date for the same plan and policy. The applicable published edition depends on the case receipt date.
+
+# Define and save coverage rules
+Turn each distinct requirement into a criterion. The example policy requires both a request note and a supporting report.
+@ rule | First criterion and its source page
+@ save | Controls below the last criterion
+- Enter a unique *Criterion ID* for the rule, such as TR-01.
+- Set *PDF page* to the page containing the requirement.
+- Enter *Criterion text* that preserves the source requirement.
+- List *Required documents* one per line. Expand *Supporting pages and alternatives* when the source provides them.
+- Select *Add criterion* for the next rule. For TR-02, check that the supporting report identifies the examination date.
+- Select *Save draft*. Wait for confirmation before testing or publishing.
++ The saved version retains the metadata and criteria. Reopen it and check the page references.
+! List alternatives only when any one is sufficient. Keep requirements that must all be met in separate criteria.
+
+# Test search before publishing
+Test a phrase from a required document while the version is still a draft. The test searches only the selected version.
+@ test-search | Search for the supporting report requirement
+- In *Source document*, select *Test search*.
+- Type a distinctive phrase in *Search this version only*. Try “supporting report” for this training policy.
+- Select *Search*. Check the passage count, search mode and returned wording.
+- Select a *Page* link to check the passage against the original PDF. If an important condition is absent, revisit the source and correct the draft.
++ The returned page contains the intended condition. The search has not changed the publication status.
+! Keyword-only results can appear when model search is unavailable. A successful search cannot verify that every rule is correct.
+
+# Publish a reviewed version
+Publish only after reviewing the saved draft. Check the plan and service one last time.
+@ publish | Confirmation required before publication
+@ published | Status after publication
+- Confirm that you checked the PDF, criteria and effective date.
+- Select *Publish* once. If unavailable, complete and save the draft first.
+- Check *Published*. Confirm the plan, service and date in the version details.
+: Which version applies? | For the same plan and policy, the application uses the most recent eligible published edition effective on or before the receipt date.
+: What if it is disabled? | Confirm the required fields, save the draft and check the confirmation box again after any edit.
++ The library shows the version as Published. Open History to verify the event and time.
+! Publication changes apply to new analyses. Previously saved results remain unchanged.
+
+# Retire or restore a version
+Use Retire to withdraw a policy from new analyses. Check whether another eligible version should take its place before you continue.
+@ retire | Retire control on a published version
+@ restore | Confirmation for a retired version
+@ policy-history | Events after restoration
+- Select *Retire* on the intended version. Confirm the prompt and verify that the version is *Retired*.
+- To restore it, recheck the source, criteria and date. Select the confirmation box.
+- Select *Restore*. Check that the status returns to *Published*.
+- Open *History* in the source panel for this policy version.
+- Verify the latest event, actor and time. Reload the version if anything appears out of date.
++ The current status agrees with the latest event. The training version is published again.
+! Policy history is separate from case history. Withdrawing a policy leaves existing results intact.
+
+## Troubleshooting & FAQ | All roles | Common errors and essential terms
+# Resolve common problems
+Use the on-screen message and the current role to decide what to check next.
+@ invalid | Import validation for a test file
+- For everyday requests, use *Request form*. In *Import JSON (test)*, select a valid file or paste one complete object. A selected file takes priority.
+: Missing control | Check the role, case ownership and whether the case is closed. System Admin works only in the policy library.
+: Analysis pending | Refresh and check History for newer events. Keep monitoring the deadline. Follow the manual review process if analysis remains unavailable.
+: Cannot sign | Check the document version, reason and reviewer. A second signature needs a different physician and a matching outcome.
++ Refresh the record to verify the result before retrying an upload or decision.
+! If a problem persists, report the action, time and visible error through your support process. Exclude identifiers and clinical records.
+
+# Quick reference
+Use these terms to interpret the screens and distinguish intake, clinical review and policy maintenance.
+: Prior authorization | A request for a decision about coverage for a proposed service. The demo uses synthetic cases only.
+: External request ID | The sender’s reference. PolicyLens uses it with the provider to match related submissions.
+: Case | The record that brings the submissions, documents, deadlines and review events together.
+: FAX / JSON | FAX PDF is a scanned request. The portal automatically creates JSON from the fields you enter.
+: Document version | The case revision the physician reviews. A newer submission can require the reviewer to reload the case.
+: Policy version | An edition of the rules used to evaluate a service. Its effective date helps determine when it applies.
+: Criterion / citation | A criterion is a requirement. A citation points to the document page that may support a finding.
+: Recommendation | The assessment shown for review. A physician records the outcome, with a second signature when required.
+: Retired | A policy version removed from consideration for new analyses. Its history is retained.
++ For a missing control, check the selected account first. For a disputed result, check the case version, source page and history.
