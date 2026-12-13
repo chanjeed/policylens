@@ -1,0 +1,895 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:3a9cf406-4877-46dd-ab7e-02c5a4cc7733",
+  "author": "PolicyLens project (local M20 assessment)",
+  "timestamp": "2026-12-13T05:29:10Z",
+  "version": 3,
+  "statements": [
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-76642", "name": "CVE-2026-76642"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose は非rootで、アプリにマウント操作、nsenter やホスト管理を委任する機能はない。ボリューム接続はコンテナ外で行う。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-78408", "name": "CVE-2026-78408"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose は非rootで、アプリにマウント操作、nsenter やホスト管理を委任する機能はない。ボリューム接続はコンテナ外で行う。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-78409", "name": "CVE-2026-78409"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose は非rootで、アプリにマウント操作、nsenter やホスト管理を委任する機能はない。ボリューム接続はコンテナ外で行う。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-78410", "name": "CVE-2026-78410"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose は非rootで、アプリにマウント操作、nsenter やホスト管理を委任する機能はない。ボリューム接続はコンテナ外で行う。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-24882", "name": "CVE-2026-24882"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "GPG関連パッケージはあるが対象の tpm2daemon がなく、アプリはTPM鍵を扱わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-54369", "name": "CVE-2026-54369"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.1-3?arch=arm64&distro=debian-12.15"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.1-3?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "申請から操作可能なファイルACL変更機能はない。OCRは申請者の指定パスを使用せず、非rootの一時ディレクトリで固定ファイル名を使う。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-12064", "name": "CVE-2026-12064"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "推論は宛先を制限したHTTPX。受付とOCRはローカルファイルを扱い、SFTP/SCP指定やNegotiate認証を使わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-8458", "name": "CVE-2026-8458"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "推論は宛先を制限したHTTPX。受付とOCRはローカルファイルを扱い、SFTP/SCP指定やNegotiate認証を使わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-113351", "name": "CVE-2026-113351"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Fontconfigは解析ごとにパーサーを生成・解放し、リセットによる再利用は見当たらない。 対象の2構成では有効なフォント設定35件はroot所有で、申請者が変更できない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-115506", "name": "CVE-2026-115506"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "Fontconfig設定の実体展開に申請内容は渡らない。 対象の2構成では有効なフォント設定35件はroot所有で、申請者が変更できない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-117610", "name": "CVE-2026-117610"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "FontconfigのExpat初期化に外部実体ハンドラの設定は見当たらない。 対象の2構成では有効なフォント設定35件はroot所有で、申請者が変更できない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-118370", "name": "CVE-2026-118370"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "属性を渡す入力はFontconfig設定。PDFの属性をその設定に変換する機能はない。 対象の2構成では有効なフォント設定35件はroot所有で、申請者が変更できない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-137992", "name": "CVE-2026-137992"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "Fontconfig設定のDTD宣言を申請者は指定できない。 対象の2構成では有効なフォント設定35件はroot所有で、申請者が変更できない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2025-69720", "name": "CVE-2025-69720"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtinfo6@6.4-4?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.4-4?arch=all&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.4-4?arch=arm64&distro=debian-12.15"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtinfo6@6.4-4?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.4-4?arch=all&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.4-4?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "infocmp はあるが、実行コマンドは固定。申請者が端末定義を指定・変換する機能はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-119373", "name": "CVE-2026-119373"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "配布構成はPostgreSQL。ローカルSQLiteも申請者が提供したDBや変更セットを開かず、SQLite FTS5は使わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-119374", "name": "CVE-2026-119374"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "配布構成はPostgreSQL。ローカルSQLiteも申請者が提供したDBや変更セットを開かず、SQLite FTS5は使わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-119379", "name": "CVE-2026-119379"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "配布構成はPostgreSQL。ローカルSQLiteも申請者が提供したDBや変更セットを開かず、SQLite FTS5は使わない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-16742", "name": "CVE-2026-16742"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/libudev1@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/libudev1@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "ライブラリだけで、systemd-homed はイメージにない。デモアカウントはOSログインではない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-73066", "name": "CVE-2026-73066"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88047", "name": "CVE-2026-88047"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88048", "name": "CVE-2026-88048"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88051", "name": "CVE-2026-88051"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88052", "name": "CVE-2026-88052"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88053", "name": "CVE-2026-88053"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "OCRは固定のeng指定。画像と学習データは別で、eng.traineddataはroot所有・0644、親ディレクトリは0755。言語データのアップロードや上書き用マウントなし。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-52490", "name": "CVE-2026-52490"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtiff6@4.7.0-3%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtiff6@4.7.0-3%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "対象のtiffcropは配布物になく、OCR中間形式はPNG。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88806", "name": "CVE-2026-88806"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libx11-6@1.8.12-1?arch=arm64&distro=debian-13.8&epoch=2"},
+            {"@id": "pkg:deb/debian/libx11-data@1.8.12-1?arch=all&distro=debian-13.8&epoch=2"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libx11-6@1.8.12-1?arch=arm64&distro=debian-13.8&epoch=2"},
+            {"@id": "pkg:deb/debian/libx11-data@1.8.12-1?arch=all&distro=debian-13.8&epoch=2"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "ヘッドレスのPDF描画。ComposeにXサーバー接続や画面ソケットの共有がない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-6653", "name": "CVE-2026-6653"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "libarchive がXMLを読むのはXAR形式。入力は固定の英語辞書でXARではなく、申請由来のDTDを処理する経路は確認されない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-74860", "name": "CVE-2026-74860"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "対象のPythonバインディングとその利用が見当たらない。ネイティブライブラリだけでは成立しない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-86138", "name": "CVE-2026-86138"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "XML辞書への登録元となるXARメタデータを利用者が指定できない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-86140", "name": "CVE-2026-86140"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "利用者がDTD検証や要素の整形を要求する機能はない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-86142", "name": "CVE-2026-86142"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "XPointer式の入力欄や、libarchiveからXPointer評価を依頼する参照は見当たらない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-86143", "name": "CVE-2026-86143"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Tesseractは辞書を読む。XARの書き出しやXML出力処理を利用しない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-86144", "name": "CVE-2026-86144"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "読み取り側にXInclude処理の指定がなく、申請資料からXMLを取り込まない。 対象の2構成では辞書はroot所有で、利用者が差し替える経路はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-88807", "name": "CVE-2026-88807"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxrender1@0.9.12-1?arch=arm64&distro=debian-13.8&epoch=1"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxrender1@0.9.12-1?arch=arm64&distro=debian-13.8&epoch=1"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "ヘッドレスのPDF描画。ComposeにXサーバー接続や画面ソケットの共有がない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-9538", "name": "CVE-2026-9538"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u4?arch=arm64&distro=debian-12.15"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A58d5d1797977123d2151caaf2055983f84bb0c538e75f60fb25078716607f4bf",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u4?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "対象モジュールArchive/Tar.pmはなく、利用者からtarを受理する機能もない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2026-41992", "name": "CVE-2026-41992"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gzip@1.12-1?arch=arm64&distro=debian-12.15"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gzip@1.12-1?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Node.jsのHTTP圧縮はGNU gzipコマンドではない。LZHをこのコマンドに渡す業務機能はない。"
+    },
+    {
+      "vulnerability": {"@id": "https://www.cve.org/CVERecord?id=CVE-2023-45853", "name": "CVE-2023-45853"},
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/zlib1g@1.2.13.dfsg-1%2Bdeb12u1?arch=arm64&distro=debian-12.15&epoch=1"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A00d392f451c4285e8dd790c998778e08f203a79c93da41c187de45b96fade41e",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/zlib1g@1.2.13.dfsg-1%2Bdeb12u1?arch=arm64&distro=debian-12.15&epoch=1"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "zlib1g の配布ファイルはlibzと文書。MiniZip本体、対象のZIP作成関数、画面から使用する機能が見当たらない。"
+    }
+  ]
+}

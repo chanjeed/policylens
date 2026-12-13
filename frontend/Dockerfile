@@ -9,7 +9,15 @@ ARG POLICYLENS_API_ORIGIN=http://api:8000
 ENV POLICYLENS_API_ORIGIN=${POLICYLENS_API_ORIGIN}
 RUN pnpm build
 
-FROM node:22-bookworm-slim AS runtime
+# Keep Node and its shared libraries on the same Debian release, without npm or Corepack.
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 node \
+    && useradd --uid 1000 --gid node --create-home node
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./

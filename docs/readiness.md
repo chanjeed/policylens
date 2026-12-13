@@ -4,7 +4,7 @@ This release candidate is evaluated using public and synthetic fixtures. The [mi
 
 ## Capability scope
 
-**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16), the dependency gate failed (M20), and the team deferred hosted CI and staging (M19–22). No exception has been granted. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).
+**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16) and hosted CI and staging remain deferred (M19–22). M20 passed locally for the two reviewed configurations only. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).
 
 | Capability | Prototype implementation | Production additions |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 | Check | Result and closure plan |
 | --- | --- |
 | Functional and access | M11–15 and M26 cover intake, evidence, two questions, physician controls and six negative scenarios. Repeat with real identity revocation and assigned cases before rollout. |
-| Security | M20 exited 1. Trivy 0.77.0 (DB 2026-12-12 13:08 UTC) reported HIGH/CRITICAL occurrences in API image 95 (39 IDs), UI image 68 (53 IDs), UI lockfile 8 (8 IDs). Results overlap. 86 API findings listed no fixed version. Bandit and Gitleaks passed their local checks. Rebuild after dependency and base-image review, refresh the DB and repeat all gates. |
+| Security | The [local M20 checks](evidence/m20-security.md) passed on both reviewed configurations. OpenVEX v3 records 37 CVEs as not affected for the exact Compose file and image pairs, covering all 90 raw HIGH/CRITICAL findings per configuration. Bandit, Gitleaks, lockfile and access/privacy checks passed. Injected failure blocked the gate. Reassess changed images and runtime settings before promotion. |
 | Accuracy | [OCR](evidence/m17-ocr.json) passed 18 synthetic checks. [FTS](evidence/m17-fts.json) matched 499/600 criteria and [BM25](evidence/m18-bm25.json) 501/600. Both used the same tuned synthetic set. No unsupported approval observed. FTS deferred 28/41 expected approvals. Clinician agreement is untested. Validate on independent labels before choosing production search. |
 | Latency and recovery | [Four packets](evidence/m25-load.json) took at most 38.418 s to analysis and 0.008 s for scoped copilot responses. Time to first model includes queueing and is only a proxy for extraction. [Two queued cases](evidence/m24-recovery.json) recovered in deadline order. Peak P95, sustained availability and release rollback are untested. Test representative packet sizes and timed rollback with a complete affected-case reconciliation. |
 | Reliability and compliance | Replay and priority tests cover selected cases. Crash-time document durability, cross-channel identity reconciliation at scale, actual decision timeliness, specific denial notices and HIPAA compliance remain unverified. Reconcile source receipts against stored documents after fault injection and review notices and overdue cases with compliance. |
@@ -54,7 +54,7 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 
 | Risk | Likelihood / impact | Current mitigation | Next owner and action |
 | --- | --- | --- | --- |
-| Known dependency findings remain in images | High / high | Block promotion, local synthetic use only | Security and platform owners review affected packages and verify rebuilt images |
+| Known dependency findings remain in images | High impact if exposure changes | Retain raw results and limit VEX decisions to reviewed configurations | Security and platform owners track upstream fixes and reassess rebuilds and runtime changes |
 | Document loss or duplicate decisions after a crash | Unknown / severe | Submission keys and persistent jobs | Database owner runs restore and reconciliation tests |
 | Demand exceeds capacity and breaches deadlines | Medium / high | Deadline queue and manual review | Operations validates staffing and worker capacity under Monday peaks |
 | Missing encryption or insufficient audit coverage | High / severe with real data | Loopback and synthetic fixtures only | Privacy and infrastructure owners validate encryption, trace retention and access reviews |

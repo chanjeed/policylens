@@ -1,8 +1,10 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Poppler's libgpgme accepts gpg alone instead of the full GnuPG suite.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends gpg poppler-utils tesseract-ocr tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system policylens \
     && useradd --system --gid policylens --create-home policylens

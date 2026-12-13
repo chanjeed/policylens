@@ -31,23 +31,43 @@ case "$gate" in
         exit 1
       }
     done
+    python3 -m unittest discover -s ops -p test_vex.py
     bandit -q -r backend/app -ll -ii -f json -o "$evidence/sast.json"
+    # Collect both images and the lockfile even when one scan blocks promotion.
+    trivy_failed=0
+    tag=${POLICYLENS_IMAGE_TAG:-local}
+    api_id=$(docker image inspect --format '{{.Id}}' "policylens-api:$tag")
+    frontend_id=$(docker image inspect --format '{{.Id}}' "policylens-frontend:$tag")
     for image in api frontend; do
+      reference="policylens-$image:$tag"
+      raw="$evidence/$image-advisories.json"
+      # 10 means findings. Scanner errors must never be treated as VEX decisions.
+      scan_exit=0
       trivy image --image-src docker \
         --skip-db-update --skip-java-db-update --offline-scan --disable-telemetry \
-        --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-        --format json --output "$evidence/$image-advisories.json" \
-        "policylens-$image:${POLICYLENS_IMAGE_TAG:-local}"
+        --scanners vuln --severity HIGH,CRITICAL --ignorefile "" --exit-code 10 \
+        --format json --output "$raw" "$reference" || scan_exit=$?
+      if [[ "$scan_exit" != 0 && "$scan_exit" != 10 ]]; then
+        printf 'Trivy failed for %s (exit %s)\n' "$image" "$scan_exit" >&2
+        trivy_failed=1
+        continue
+      fi
+      python3 ops/check_vex.py "$image" "$api_id" "$frontend_id" "$raw" "$scan_exit" || trivy_failed=1
     done
     test -f frontend/pnpm-lock.yaml
     trivy fs frontend \
       --skip-db-update --skip-java-db-update --offline-scan --disable-telemetry \
-      --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-      --format json --output "$evidence/frontend-advisories.json"
+      --scanners vuln --severity HIGH,CRITICAL --ignorefile "" --exit-code 1 \
+      --format json --output "$evidence/frontend-lock-advisories.json" || trivy_failed=1
     gitleaks git . --redact=100 --no-banner \
       --report-format json --report-path "$evidence/secrets.json"
-    docker compose run --rm --no-deps --pull never --entrypoint python api -m pytest -q \
+    # Use the same Compose file as the VEX check. Privacy tests require migrated pgvector.
+    docker compose -f compose.yaml run --rm --pull never --entrypoint python api -m pytest -q -p no:cacheprovider \
       tests/test_privacy.py tests/test_api.py | tee "$evidence/access-and-privacy.txt"
+    if (( trivy_failed )); then
+      printf '%s\n' "Security gate blocked. Check Trivy reports and scanner logs." >&2
+      exit 1
+    fi
     ;;
   clinical)
     docker compose up --no-build --pull never -d ollama api
