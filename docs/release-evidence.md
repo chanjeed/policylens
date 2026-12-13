@@ -24,6 +24,8 @@
 
 ローカルの合成コントロール試験は昇格のCI実行証跡と区別する。 `exit-code.txt` はゲートの終了状態、`control.txt` は固定コントロールの結果。モデル、データ、スキャナーの不足による失敗も個別に記録する。
 
+セキュリティ検査は `-f compose.yaml` を明示してDBを起動する。独自ネットワークなどを上書きしたプロジェクトを同じ名前で再利用すると、Composeがネットワークを再構成し稼働中の接続を切る場合がある。標準構成で検査専用のプロジェクト名と空のDBを使い、既存のデモと分離する。検査を中断した場合は `exit-code.txt` と当回の `control.txt` の有無を照合する。前回の結果は `.artifacts/evidence/previous-<gate>.*` に退避される。
+
 ## 障害復旧
 
 合成データ専用の `policylens-drill-*` Composeプロジェクトで、単一ワーカーを使う。サービス停止を含むため、対象プロジェクトを確認してから `python3 ops/drill.py --confirm-isolated-project` を実行する。

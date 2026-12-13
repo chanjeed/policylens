@@ -1,0 +1,21 @@
+{
+  "source": "087e985",
+  "trivy_db_updated_utc": "2026-12-13T13:00:50Z",
+  "release": "blocked",
+  "security_gate_exit": 1,
+  "compose_run_interrupted": true,
+  "separate_access_and_privacy_tests_passed": 20,
+  "compose_sha256": "80f1a582d6ce3617e4848ef8b4b96a383e8324029bd2f58a2e23293d1420a0bc",
+  "api": {
+    "image": "sha256:490973c730ec0fb6e9a416a263f65372088472c718243146f496cdebf74d626c",
+    "raw": 81,
+    "blocking": 81
+  },
+  "frontend": {
+    "image": "sha256:26e9e32341b59463f0f6e7733468b62b001021c6d74d687edc6fe2fa2b460f92",
+    "raw": 9,
+    "blocking": 9
+  },
+  "distinct_cves": 37,
+  "lockfile_findings": 0
+}

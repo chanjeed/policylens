@@ -4,16 +4,16 @@ This release candidate is evaluated using public and synthetic fixtures. The [mi
 
 ## Capability scope
 
-**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16) and hosted CI and staging remain deferred (M19–22). M20 passed locally for the two reviewed configurations only. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).
+**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16) and hosted CI and staging remain deferred (M19–22). The [M26 rebuild](evidence/m27-scope.json) has 90 unresolved dependency detections. Its image IDs and Compose hash are outside the two configurations covered by M20. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).
 
 | Capability | Prototype implementation | Production additions |
 | --- | --- | --- |
-| Intake and deduplication (Built) | FAX upload, portal JSON, original storage, submission identity and UTC deadlines | Authenticate channel gateways, map FHIR PA requests to the intake contract, validate payer profiles and perform delivery reconciliation |
+| Intake and deduplication (Built) | FAX, portal JSON and a limited FHIR R4 intake, content matching and human review of uncertain duplicates | Authenticate channel gateways, validate payer profiles and reconcile deliveries |
 | Review queue and decisions (Built) | Role-scoped workbench, immutable document versions, controlled physician decisions and second review | Entra ID and assignment entitlements, approval policy owner, licensed reviewer validation, correspondence and review operations |
 | Model processing (Built) | Tesseract and local Ollama, scoped analysis, constrained recommendations and checked citations | Validated model and embedding versions, production PHI controls, secure hosting review and clinical validation |
-| Search (Built) | PostgreSQL FTS plus pgvector and a comparable BM25 path | Repeat the synthetic comparison on independent cases under peak load, publish versioned indexes, add migration and rollback procedures |
+| Search (Built) | PostgreSQL FTS, pgvector, BM25 comparison and reviewed policy editions with saved indexes | Verify migration, peak load, rollback and relevance on independent cases |
 | Integrations (Stubbed) | FAX server, provider credential verification, eligibility and letter delivery are simulated | Connect to authoritative systems and exercise failure handling, delivery confirmation and contract tests |
-| Provider access (Partial) | Scoped case status API | Delegated provider access, notifications and a dedicated portal |
+| Provider access (Partial) | Synthetic provider form, submission status and document responses | Delegated access, credentials, notifications and delivery integration |
 | Advanced workflows (Design only) | Designed only | Reviewer-approved letter drafts and appeals, eligible provider analytics and gold-carding, override feedback, fairness evaluation across cohorts and dashboards |
 | Multi-agent experiments (Design only) | Designed only | Compare additional orchestration against the single workflow using acceptance, latency, safety and cost data |
 | Masking and audit (Partial) | Synthetic identifier and role checks, case events | Validate free text and scanned documents independently, protect keys and make audit storage tamper-evident |
@@ -44,9 +44,10 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 | Check | Result and closure plan |
 | --- | --- |
 | Functional and access | M11–15 and M26 cover intake, evidence, two questions, physician controls and six negative scenarios. Repeat with real identity revocation and assigned cases before rollout. |
-| Security | The [local M20 checks](evidence/m20-security.md) passed on both reviewed configurations. OpenVEX v3 records 37 CVEs as not affected for the exact Compose file and image pairs, covering all 90 raw HIGH/CRITICAL findings per configuration. Bandit, Gitleaks, lockfile and access/privacy checks passed. Injected failure blocked the gate. Reassess changed images and runtime settings before promotion. |
+| Release gates | The [clinical checks](evidence/m21-clinical.json) and [three local gate checks](evidence/m22-local.json) used m20b2 (application source `6638537`). The new M26 build uses `087e985`. Re-run all gates for any release candidate and obtain CI run links before staging. |
+| Security | [M20](evidence/m20-security.md) applies only to two reviewed configurations. The [M26 images](evidence/m27-scope.json) had 81 API and 9 UI findings, all unmatched by OpenVEX v3. The 37 CVEs and affected package identifiers match the earlier inventory. Review changed input paths, packages and runtime settings before considering new decisions. The lockfile had zero findings. The separate access and privacy run passed 20 tests after restoring the isolated Compose network. |
 | Accuracy | [OCR](evidence/m17-ocr.json) passed 18 synthetic checks. [FTS](evidence/m17-fts.json) matched 499/600 criteria and [BM25](evidence/m18-bm25.json) 501/600. Both used the same tuned synthetic set. No unsupported approval observed. FTS deferred 28/41 expected approvals. Clinician agreement is untested. Validate on independent labels before choosing production search. |
-| Latency and recovery | [Four packets](evidence/m25-load.json) took at most 38.418 s to analysis and 0.008 s for scoped copilot responses. Time to first model includes queueing and is only a proxy for extraction. [Two queued cases](evidence/m24-recovery.json) recovered in deadline order. Peak P95, sustained availability and release rollback are untested. Test representative packet sizes and timed rollback with a complete affected-case reconciliation. |
+| Latency and recovery | [Single-worker measurements](evidence/m25-timed.json) on m20b2 used two-page synthetic PDFs. With two concurrent submissions, P95 was 50.852 s to extraction, 95.272 s to analysis and 0.010 s per saved-result query. [Two failed OCR jobs](evidence/m24-ocr-recovery.json) finished in deadline order within 120.645 s after requeue began. Production throughput, availability and deployment rollback remain untested. |
 | Reliability and compliance | Replay and priority tests cover selected cases. Crash-time document durability, cross-channel identity reconciliation at scale, actual decision timeliness, specific denial notices and HIPAA compliance remain unverified. Reconcile source receipts against stored documents after fault injection and review notices and overdue cases with compliance. |
 | Observability | Local timing, token counts and case events provide partial evidence. End-to-end trace completeness, alert delivery and per-case cost are untested. Correlate opaque case IDs across stages, reconcile tokens and compute time to deployment costs and test alerts during a sustained outage. |
 
@@ -54,7 +55,7 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 
 | Risk | Likelihood / impact | Current mitigation | Next owner and action |
 | --- | --- | --- | --- |
-| Known dependency findings remain in images | High impact if exposure changes | Retain raw results and limit VEX decisions to reviewed configurations | Security and platform owners track upstream fixes and reassess rebuilds and runtime changes |
+| Known dependency findings remain in images | Unknown / high | Block the M26 rebuild, retain raw results and limit VEX decisions to reviewed configurations | Security and platform owners track upstream fixes and reassess rebuilds and runtime changes |
 | Document loss or duplicate decisions after a crash | Unknown / severe | Submission keys and persistent jobs | Database owner runs restore and reconciliation tests |
 | Demand exceeds capacity and breaches deadlines | Medium / high | Deadline queue and manual review | Operations validates staffing and worker capacity under Monday peaks |
 | Missing encryption or insufficient audit coverage | High / severe with real data | Loopback and synthetic fixtures only | Privacy and infrastructure owners validate encryption, trace retention and access reviews |
