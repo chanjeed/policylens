@@ -4,8 +4,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
+from app.analysis import analyze_case
 from app.db import Base, build_engine
-from app.models import Analysis, Case, Decision, Document, Job, Submission, now
+from app.models import Analysis, Audit, Case, Decision, Document, Job, Submission, now
 from app.worker import claim_job, finish_job, process_once, requeue_failed_jobs
 from app.workflow import WorkflowError, add_document, correct_intake, decide, intake_fax, intake_json, utc
 
@@ -96,6 +97,53 @@ def test_new_document_supersedes_worker_job_and_analysis_uses_latest_version(ses
     assert seen == [(2, 2)]
     with sessions() as db:
         assert dict(db.execute(select(Job.document_version, Job.status)).all()) == {1: "superseded", 2: "completed"}
+
+
+def test_model_audit_keeps_only_allowed_metadata_when_analysis_fails(sessions):
+    with sessions.begin() as db:
+        case = intake_json(db, provider_id="plan-a", actor_id="intake-account", payload={"case_id": "audit"})
+
+    def analyzer(*, audit, **kwargs):
+        audit({
+            "status": "unavailable", "stage": "embedding", "input_count": 3,
+            "job_id": "ignored", "masked_prompt": "unexpected", "prompt_fingerprint": "invalid",
+            "input": "synthetic text", "elapsed_ms": "invalid",
+        })
+        raise RuntimeError("Simulated analysis failure")
+
+    assert process_once(sessions, analyzer)
+    with sessions() as db:
+        job = db.scalars(select(Job)).one()
+        event = db.scalars(select(Audit).where(Audit.action == "model_call")).one()
+        assert job.status == "queued"
+        assert event.case_id == case.id
+        assert event.outcome == "failed"
+        assert event.details == {"job_id": job.id, "stage": "embedding", "input_count": 3}
+
+
+@pytest.mark.parametrize("confidence, accepted, expedited", [
+    (0.81, False, False), (0.82, True, False), (0.84, True, False), (0.85, True, True),
+])
+def test_extracted_fields_and_urgency_have_distinct_thresholds(sessions, confidence, accepted, expedited):
+    with sessions.begin() as db:
+        case = intake_json(db, provider_id="plan-a", actor_id="intake-account", payload={"case_id": "fields"})
+        job_id, token = claim_job(db)
+
+    result = analyze_case(case={
+        "missing_fields": case.missing_fields,
+        "extracted": {
+            "member_id": {"value": "SYN-01", "confidence": confidence},
+            "urgency": {"value": "expedited", "confidence": confidence},
+        },
+    }, documents=[])
+    assert ("member_id" not in result["missing_fields"]) == accepted
+    assert ("low_confidence_member_id" not in result["review_flags"]) == accepted
+    with sessions.begin() as db:
+        finish_job(db, job_id, token, result)
+        updated = db.get(Case, case.id)
+        assert updated.member_id == ("SYN-01" if accepted else None)
+        assert updated.urgency == ("expedited" if expedited else "standard")
+        assert utc(updated.deadline_at) - utc(updated.received_at) == timedelta(hours=72 if expedited else 168)
 
 
 def test_high_cost_case_needs_distinct_physicians_on_current_version(sessions, monkeypatch):

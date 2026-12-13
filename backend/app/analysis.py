@@ -43,6 +43,7 @@ UNRESOLVED_CONFLICT = re.compile(
     r"\b(?:unreconciled|unresolved)\s+(?:notes?|reports?|accounts?|discrepanc(?:y|ies)|conflicts?)\b", re.I
 )
 MAX_ANALYZED_PAGES = 200
+MIN_FIELD_CONFIDENCE = 0.82
 MAX_PASSAGES = 320
 PASSAGE_LENGTH = 1_050
 
@@ -379,7 +380,7 @@ def _initial_review(
     missing = set(case.get("missing_fields") or ())
     for field, data in extracted.items():
         if isinstance(data, dict):
-            if data.get("value") is not None and float(data.get("confidence") or 0) >= 0.82:
+            if data.get("value") is not None and float(data.get("confidence") or 0) >= MIN_FIELD_CONFIDENCE:
                 missing.discard(field)
             elif data.get("value") is not None:
                 flags.add("low_confidence_" + field)

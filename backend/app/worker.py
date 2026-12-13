@@ -13,6 +13,7 @@ import time
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
+from . import analysis
 from .db import SessionLocal
 from .models import Analysis, Case, Document, Job, new_id, now
 from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, utc
@@ -21,6 +22,7 @@ from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, utc
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
 LEASE_SECONDS = 15 * 60
+MIN_EXPEDITED_CONFIDENCE = 0.85
 MASKED_PROMPT_LABELS = {
     "coverage criteria assessment with clinical evidence omitted",
     "evidence passage embedding with clinical text omitted",
@@ -130,7 +132,7 @@ def _shorten_deadline(case: Case, extracted: dict) -> None:
     if not isinstance(urgency, dict) or urgency.get("value") not in {"urgent", "expedited"}:
         return
     confidence = urgency.get("confidence", 0)
-    if type(confidence) not in {float, int} or confidence < 0.85:
+    if type(confidence) not in {float, int} or confidence < MIN_EXPEDITED_CONFIDENCE:
         return
     case.urgency = "expedited"
     case.deadline_at = utc(case.received_at) + timedelta(hours=URGENCY_HOURS["expedited"])
@@ -146,7 +148,7 @@ def _hydrate_extracted_fields(case: Case, extracted: dict) -> None:
         if (
             isinstance(value, str) and 0 < len(value) <= size
             and all(char.isalnum() or char in "-_." for char in value)
-            and type(confidence) in {int, float} and confidence >= 0.82
+            and type(confidence) in {int, float} and confidence >= analysis.MIN_FIELD_CONFIDENCE
         ):
             setattr(case, key, value)
 
@@ -251,10 +253,36 @@ def _keep_lease(session_factory, job_id: str, token: str, stop: Event) -> None:
             logger.warning("Could not renew analysis lease; the worker will retry before expiry.")
 
 
+def _audit_model_call(session_factory, event: dict, *, job_id: str, case_id: str) -> None:
+    # Record only approved metadata from the masked model boundary.
+    details = {
+        key: value for key, value in event.items()
+        if key in {"characters", "input_chars", "page_count", "elapsed_ms", "token_count",
+                   "input_tokens", "output_tokens", "total_tokens", "prompt_eval_count", "eval_count",
+                   "input_count", "page", "attempt", "success"}
+        and type(value) in {int, bool}
+    }
+    if event.get("stage") in {"generation", "embedding"}:
+        details["stage"] = event["stage"]
+    prompt = event.get("masked_prompt")
+    if isinstance(prompt, str) and prompt in MASKED_PROMPT_LABELS:
+        details["masked_prompt"] = prompt
+    fingerprint = event.get("prompt_fingerprint")
+    if isinstance(fingerprint, str) and re.fullmatch("[0-9a-f]{64}", fingerprint):
+        details["prompt_fingerprint"] = fingerprint
+    details["job_id"] = job_id
+    failed = event.get("status") == "unavailable" or event.get("success") is False
+    with session_factory.begin() as db:
+        audit(
+            db, actor_id="analysis-worker", actor_role="system", action="model_call",
+            case_id=case_id, outcome="failed" if failed else "recorded",
+            details=details,
+        )
+
+
 def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | None = None) -> bool:
     if analyzer is None:
-        from .analysis import analyze_case
-        analyzer = analyze_case
+        analyzer = analysis.analyze_case
 
     with session_factory.begin() as db:
         lease = claim_job(db)
@@ -273,30 +301,7 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
     snapshot, documents = pending_input
 
     def audit_model(event: dict) -> None:
-        # Record only approved metadata from the masked model boundary.
-        details = {
-            key: value for key, value in event.items()
-            if key in {"characters", "input_chars", "page_count", "elapsed_ms", "token_count",
-                       "input_tokens", "output_tokens", "total_tokens", "prompt_eval_count", "eval_count",
-                       "input_count", "page", "attempt", "success"}
-            and type(value) in {int, bool}
-        }
-        if event.get("stage") in {"generation", "embedding"}:
-            details["stage"] = event["stage"]
-        prompt = event.get("masked_prompt")
-        if isinstance(prompt, str) and prompt in MASKED_PROMPT_LABELS:
-            details["masked_prompt"] = prompt
-        fingerprint = event.get("prompt_fingerprint")
-        if isinstance(fingerprint, str) and re.fullmatch("[0-9a-f]{64}", fingerprint):
-            details["prompt_fingerprint"] = fingerprint
-        details["job_id"] = job_id
-        failed = event.get("status") == "unavailable" or event.get("success") is False
-        with session_factory.begin() as db:
-            audit(
-                db, actor_id="analysis-worker", actor_role="system", action="model_call",
-                case_id=snapshot["id"], outcome="failed" if failed else "recorded",
-                details=details,
-            )
+        _audit_model_call(session_factory, event, job_id=job_id, case_id=snapshot["id"])
 
     stop = Event()
     heartbeat = Thread(target=_keep_lease, args=(session_factory, job_id, token, stop), daemon=True)
