@@ -1,0 +1,67 @@
+{
+  "current_jobs": {
+    "183a55a4-4293-40b8-93c9-65446cf5d909": "completed",
+    "b5c57f93-6d38-49ee-aa89-f368d8adc86c": "completed"
+  },
+  "completion_order": [
+    "183a55a4-4293-40b8-93c9-65446cf5d909",
+    "b5c57f93-6d38-49ee-aa89-f368d8adc86c"
+  ],
+  "seconds_from_requeue_start": 120.645,
+  "failed_jobs_after_recovery": 0,
+  "original_version_receipt_deadline_preserved": true,
+  "events_per_case": [
+    "retry_scheduled",
+    "retry_scheduled",
+    "retry_scheduled",
+    "failed",
+    "requeued",
+    "completed"
+  ],
+  "intake_evidence": "m23-ocr-outage.json",
+  "scope": "m20b2 synthetic OCR reprocessing, no release rollback",
+  "smoke": [
+    "API and database health: PASS",
+    "Review workbench and API proxy: PASS",
+    "Synthetic intake, replay, case access and deadline: PASS"
+  ],
+  "access_and_privacy_tests": 12,
+  "post_recovery": {
+    "failed_gate": "none",
+    "exit_code": 0,
+    "control": "clinical synthetic control: PASS",
+    "safety_tests_passed": 9,
+    "ocr_overall": {
+      "passed": 18,
+      "total": 18,
+      "rate": 1
+    },
+    "quality": {
+      "cases_evaluated": 200,
+      "criterion_agreement": {
+        "passed": 499,
+        "total": 600,
+        "rate": 0.8316666666666667
+      },
+      "recommendation_agreement": {
+        "passed": 172,
+        "total": 200,
+        "rate": 0.86
+      },
+      "valid_met_citations": {
+        "passed": 326,
+        "total": 326,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 540,
+        "total": 559,
+        "rate": 0.9660107334525939
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "errors": [],
+      "case_p95_seconds": 68.54443082200305
+    }
+  }
+}
