@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
@@ -63,7 +63,9 @@ function intakeValue(entry: ReviewCase, key: EditableField) {
   return { hidden, initial: hidden ? "" : text };
 }
 
-export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onComplete: () => Promise<unknown> }) {
+export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
+  entry: ReviewCase; onComplete: () => Promise<unknown>; fieldPreview: (name: EditableField) => ReactNode;
+}) {
   const [draft, setDraft] = useState<{ version: number; edits: Edits } | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -171,6 +173,7 @@ export function IntakeCorrection({ entry, onComplete }: { entry: ReviewCase; onC
               {!editing && confidence !== null && <small className={confidence < .8 ? "deadline-risk" : "muted"}>
                 {Math.round(confidence * 100)}% confidence{confidence < .8 ? " · review" : ""}
               </small>}
+              {fieldPreview(key)}
             </div>
           );
         })}

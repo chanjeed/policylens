@@ -11,7 +11,7 @@ import { api, casePath, documentPath } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
-import FaxPreview from "./fax-preview";
+import { useFaxPreview } from "./fax-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
 import "./review-panels.css";
 
@@ -76,6 +76,7 @@ function Overview({ entry, viewDocuments, onCorrect }: {
 }) {
   const fields = displayFields(entry.fields).filter(field => !onCorrect || !Object.hasOwn(editableFields, field.name));
   const { role } = useWorkbenchSession();
+  const fieldPreview = useFaxPreview(entry, role === "intake");
   const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
   const fieldsToCheck = review.filter(field => field !== "applicable_policy");
   const policyCheck = review.includes("applicable_policy");
@@ -123,12 +124,12 @@ function Overview({ entry, viewDocuments, onCorrect }: {
       {(onCorrect || fields.length > 0) && (
         <section className={onCorrect ? "panel detail-panel correction @container" : "panel detail-panel"}>
           <div className="section-heading"><h2 id="submission-fields" tabIndex={-1}>Extracted submission fields</h2></div>
-          {onCorrect && <IntakeCorrection key={entry.id} entry={entry} onComplete={onCorrect} />}
+          {onCorrect && <IntakeCorrection key={entry.id} entry={entry} onComplete={onCorrect} fieldPreview={fieldPreview} />}
           {fields.length > 0 && <dl className="field-grid mt-3">
             {fields.map((field) => (
               <div key={field.name}>
                 <dt>{label(field.name)}</dt>
-                <dd>{field.value}</dd>
+                <dd>{field.value}{fieldPreview(field.name)}</dd>
                 {field.confidence !== null && <small className={field.confidence < .8 ? "deadline-risk" : "muted"}>{Math.round(field.confidence * 100)}% confidence{field.confidence < .8 ? " · review" : ""}</small>}
               </div>
             ))}
@@ -160,8 +161,8 @@ function Criteria({ criteria, openCitation }: { criteria: Criterion[]; openCitat
   );
 }
 
-function DocumentList({ documents, caseId, review, original, openFax }: {
-  documents: CaseDocument[]; caseId: string; review: boolean; original: boolean; openFax?: (id: string) => void;
+function DocumentList({ documents, caseId, review, original }: {
+  documents: CaseDocument[]; caseId: string; review: boolean; original: boolean;
 }) {
   return documents.length === 0 ? <p className="blank">No document is available.</p> : (
     <ul className="document-list">
@@ -172,9 +173,6 @@ function DocumentList({ documents, caseId, review, original, openFax }: {
             <Icon name="document" />
             <div><strong>{name}</strong>{document.page_count && <small>{document.page_count} {document.page_count === 1 ? "page" : "pages"}</small>}</div>
             <div className="document-actions">
-              {document.fax_preview && openFax && (
-                <button type="button" className="button" onClick={() => openFax(document.id)}>Preview FAX</button>
-              )}
               {review && <a href={documentPath(caseId, document.id)} target="_blank" rel="noreferrer">Open masked PDF <span aria-hidden="true">↗</span></a>}
               {original && <a href={`${documentPath(caseId, document.id)}/original`}>Download original</a>}
             </div>
@@ -202,7 +200,6 @@ function History({ history }: { history: CaseEvent[] }) {
 export default function CaseDetail({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
   const [tab, setTab] = useState<Tab>("overview");
-  const [faxId, setFaxId] = useState("");
   const [citation, setCitation] = useState<Citation | null>(null);
   const query = useQuery({
     queryKey: ["case", session.account, caseId],
@@ -230,7 +227,6 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
   const showEvidence = canReview && tab === "evidence" && citation !== null;
   const hasAside = canDecide || canAsk || showRecommendation || showEvidence;
-  const faxes = entry.documents?.filter(doc => doc.fax_preview) ?? [];
   const overview = (
     <>
       <Overview entry={entry} viewDocuments={() => setTab("documents")} onCorrect={canCorrect ? () => query.refetch() : undefined} />
@@ -258,12 +254,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       </div>
       <Group className="review-panels" orientation="horizontal">
         <Panel id="case-record" defaultSize={hasAside ? "60%" : "100%"} minSize="40%" className="detail-main">
-          {tab === "overview" && (faxes.length ? (
-            <div className="fax-layout">
-              <FaxPreview caseId={entry.id} documents={faxes} selected={faxId} onSelect={setFaxId} />
-              <div className="detail-main">{overview}</div>
-            </div>
-          ) : overview)}
+          {tab === "overview" && overview}
           {tab === "evidence" && canReview && (
             <section className="panel detail-panel">
               <div className="section-heading">
@@ -280,8 +271,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             <section className="panel detail-panel">
               <div className="section-heading"><h2>Case documents</h2></div>
               <DocumentList documents={entry.documents ?? []} caseId={entry.id} review={canReview}
-                original={session.capabilities.includes("unmask")}
-                openFax={faxes.length ? id => { setFaxId(id); setTab("overview"); } : undefined} />
+                original={session.capabilities.includes("unmask")} />
               {canUpload && <DocumentUpload caseId={entry.id} onComplete={() => void query.refetch()} />}
               {entry.status === "pended_info" && <p className="notice">Open Overview to view the outstanding information request.</p>}
             </section>

@@ -28,11 +28,24 @@ try {
   page.on("pageerror", error => errors.push(error.name));
   const click = name => page.getByRole("button", { name, exact: true }).click();
   const account = page.getByRole("combobox", { name: "Demo account" });
-  const picture = n => page.getByRole("img", { name: "Original FAX page " + n });
-  const visible = async n => {
-    await picture(n).waitFor();
-    await picture(n).evaluate(img => img.decode());
-    assert(await picture(n).evaluate(img => img.naturalWidth > 500));
+  const requests = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (!path.includes("/documents/")) return;
+    const endpoint = path.split("/documents/")[1].split("/").slice(1).join("/");
+    // In development, React Strict Mode can abort and immediately repeat the same request.
+    if (requests.at(-1) !== endpoint) requests.push(endpoint);
+  });
+  const controls = page.getByRole("button", { name: /^View field · / });
+  const images = page.getByRole("img", { name: /^FAX field · / });
+  const view = async title => {
+    await click("View field · " + title);
+    const image = page.getByRole("img", { name: "FAX field · " + title, exact: true });
+    await image.waitFor();
+    await image.evaluate(img => img.decode());
+    assert(await image.evaluate(img => img.naturalWidth <= 512 && img.naturalHeight <= 96));
+    assert.equal(await images.count(), 1);
+    return image.getAttribute("src");
   };
   const evidence = async name => {
     if (process.env.POLICYLENS_BROWSER_EVIDENCE) {
@@ -49,11 +62,8 @@ try {
   await page.locator("#fax-file").setInputFiles({ name: "practice.pdf", mimeType: "application/pdf", buffer });
   await click("Submit request");
   await page.getByRole("link", { name: "View case" }).click();
-  await visible(1);
-  await page.getByText("Page 1 of 2").waitFor();
   // The shared worker may still be processing higher-priority submissions.
   await page.getByText("Service identification required", { exact: true }).first().waitFor({ timeout: 300000 });
-  const preview = page.getByRole("heading", { name: "FAX preview" });
   const fields = page.getByRole("heading", { name: "Extracted submission fields" });
   await fields.waitFor();
   const review = page.getByRole("region", { name: "Intake review required" });
@@ -64,13 +74,25 @@ try {
   await review.getByText(/No intake draft suggested/).waitFor();
   await click("View submission");
   await page.getByRole("heading", { name: "Case documents" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Preview FAX" }).count(), 0);
   await click("Overview");
-  await visible(1);
   await click("Correct intake fields");
   assert(await fields.evaluate(heading => heading === document.activeElement));
   assert.equal(await draft.count(), 0);
-  assert((await preview.boundingBox()).x < (await fields.boundingBox()).x);
   const correction = page.getByRole("form", { name: "Intake corrections" });
+  assert.equal(await controls.count(), 3);
+  assert.equal(await correction.getByRole("button", { name: /^View field · / }).count(), 3);
+  assert.deepEqual(requests, []);
+  await click("View field · Service code");
+  await correction.getByRole("alert").filter({ hasText: /Ask a clinical reviewer/ }).waitFor();
+  assert.equal(await images.count(), 0);
+  const diagnosis = await view("Diagnosis codes");
+  assert.match(diagnosis, /^blob:/);
+  await view("Urgency");
+  await page.waitForFunction(url => fetch(url).then(() => false, () => true), diagnosis);
+  await click("Hide field · Urgency");
+  assert.equal(await images.count(), 0);
+  assert.deepEqual(requests, ["fax-fields/service_code", "fax-fields/diagnosis_codes", "fax-fields/urgency"]);
   assert.equal(await correction.locator("input, select").count(), 0);
   assert.match(await correction.innerText(), /\d+% confidence/);
   await click("Edit Service code");
@@ -80,25 +102,17 @@ try {
   assert.equal(await correction.locator("input, select").count(), 1);
   assert.match(await correction.innerText(), /M54\.50/);
   await service.fill("SYN-SVC-001");
+  await view("Diagnosis codes");
   if (process.env.POLICYLENS_BROWSER_EVIDENCE) {
-    for (const [name, panel] of [["intake-active", page.locator(".fax-layout")], ["policy-check", review]]) {
+    for (const [name, panel] of [["intake-active", correction], ["policy-check", review]]) {
       await panel.screenshot({ path: process.env.POLICYLENS_BROWSER_EVIDENCE + "/" + name + ".png",
         animations: "disabled", style: "nextjs-portal,.skip-link{display:none}" });
     }
   }
   await evidence("fax-overview");
-  await click("Next FAX page");
-  await visible(2);
-  const width = (await picture(2).boundingBox()).width;
-  await click("Zoom in");
-  assert((await picture(2).boundingBox()).width > width);
-  await click("Zoom out");
-  await click("Fit to width");
-  await click("Previous FAX page");
-  await visible(1);
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert((await preview.boundingBox()).y < (await fields.boundingBox()).y);
+  assert(await images.isVisible());
   assert.equal(await service.inputValue(), "SYN-SVC-001");
   await evidence("fax-mobile");
   await page.setViewportSize({ width: 1440, height: 1040 });
@@ -106,18 +120,17 @@ try {
   await page.getByText("Intake correction recorded.").waitFor();
   assert.equal(await correction.locator("input, select").count(), 0);
   await page.locator(".case-heading").getByText("SYN-SVC-001").waitFor();
-  await click("Documents");
-  await click("Preview FAX");
-  await visible(1);
+  assert.equal(await images.count(), 0);
+  assert.equal(await controls.count(), 3);
   await page.reload();
-  await visible(1);
   await page.locator(".case-heading").getByText("SYN-SVC-001").waitFor();
+  assert.equal(await images.count(), 0);
   await evidence("fax-corrected");
   assert.equal(await review.getByText("Service code", { exact: true }).count(), 0);
   assert.equal(await draft.count(), 0);
   await account.selectOption("nurse");
   await page.getByRole("button", { name: "Policy & evidence" }).waitFor();
-  assert.equal(await preview.count(), 0);
+  assert.equal(await controls.count(), 0);
   await click("Documents");
   await page.getByRole("link", { name: /Open masked PDF/ }).first().waitFor();
   assert.equal(await page.getByRole("button", { name: "Preview FAX" }).count(), 0);
@@ -129,7 +142,7 @@ try {
   assert.equal(await draft.count(), 0);
   assert.equal(await fields.count(), 0);
   assert.deepEqual(errors, []);
-  console.log("PASS", ref, "preview, navigation, zoom, layout, correction, reload and role change");
+  console.log("PASS", ref, "field previews, unavailable field, layout, correction, reload and role change");
 } finally {
   await browser.close();
 }

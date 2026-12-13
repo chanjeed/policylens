@@ -147,7 +147,7 @@ def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, ca
     titles = {policy.title.casefold(): policy.service_codes[0] for policy in policies
               if len(policy.service_codes) == 1 and title_counts[policy.title.casefold()] == 1}
     codes = {code for policy in policies for code in policy.service_codes}
-    for _, page in source:
+    for document_id, page in source:
         fields = (
             ("member_id", MEMBER), ("provider_id", PROVIDER), ("service_date", DATE_OF_SERVICE),
             ("urgency", URGENCY), ("service_code", SERVICE), ("diagnosis_codes", DIAGNOSIS),
@@ -169,7 +169,11 @@ def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, ca
                 value = sorted({code.upper() for code in ICD.findall(value)})
             elif field == "specialty":
                 value = value.casefold() if value.casefold() in SPECIALTIES else None
+            previous = extracted.get(field)
             _safe_field(extracted, field, value, page.confidence, f"{page.source} page {page.number}")
+            if (case and field in {"service_code", "diagnosis_codes", "urgency"}
+                    and page.source == "ocr" and extracted.get(field) is not previous):
+                extracted[field]["document_id"] = document_id
 
     identifiers = known_identifiers(case or {}, extracted)
     reference = (case or {}).get("received_at") or _scalar(extracted, "service_date")

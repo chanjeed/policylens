@@ -164,15 +164,15 @@ For this integration test, use the matching portal file to simulate a second sub
 + The two channels refer to one case. Continue on that record for all further intake work.
 ! If the references differ, check the provider and external ID before proceeding. Avoid repeated submissions.
 
-# Check the original FAX
-In the optional synthetic demo, open an active case as Intake coordinator. Choose Overview or select Preview FAX under Documents.
-@ intake-active | Compare the original FAX with the extracted fields
-- Use *Previous* and *Next* to check all pages. If there are multiple FAX files, choose the one you need in the document list.
-- Use *–* and *+* to zoom. Select the percentage to fit the page to the panel.
-- Compare *Intake review required* with the FAX and extracted fields. Check *Applicable policy* internally against the plan, service code and dates.
-- In *Extracted submission fields*, select *Edit* beside *Service code*. Enter the verified code and select *Save changes*.
-+ The heading shows the verified code and *Service code* leaves the review list. An unreadable FAX stays with intake for verification.
-! This optional view shows every FAX page without masking. Use synthetic files only. It excludes portal attachments and closed cases.
+# Verify a FAX field
+In the optional synthetic demo, open an active FAX case as Intake coordinator. Choose Overview and find Extracted submission fields.
+@ intake-active | Verify an individual extracted value
+- Choose *View field* beside a service code, single diagnosis code or urgency.
+- Compare the cropped value with the extracted field. Choose *Hide field* when done.
+- Select *Edit* for a verified correction. If the image is unavailable, ask a clinical reviewer to verify the value first.
+- Enter the verified value and choose *Save changes*.
++ Confirm the corrected value after saving. Check remaining intake issues separately.
+! Intake cannot open whole FAX pages or view identifiers in these images.
 
 # Resolve a policy lookup
 Use *Intake review required* to find the cause. A policy warning alone does not mean the provider owes another document.

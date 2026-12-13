@@ -146,7 +146,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/identifiers` | 200 | × | × | × | ○ | 患者・医療提供者の識別子を表示する |
 | POST | `/api/cases/{case_id}/documents` | 202 | △ | ○ | ○ | ○ | 資料を追送する |
 | GET | `/api/cases/{case_id}/documents/{document_id}` | 200 | × | × | ○ | ○ | マスク済みPDFを表示する |
-| GET | `/api/cases/{case_id}/documents/{document_id}/fax-preview/{page}` | 200 | × | △ | × | × | 合成デモ専用の未マスクFAXページ画像 |
+| GET | `/api/cases/{case_id}/documents/{document_id}/fax-fields/{field}` | 200 | × | △ | × | × | 確認対象の受付項目の値だけをPNGで表示 |
 | GET | `/api/cases/{case_id}/documents/{document_id}/original` | 200 | × | × | × | ○ | 原本をダウンロードする |
 | GET | `/api/cases/{case_id}/criteria` | 200 | × | × | ○ | ○ | 適用方針・基準判定・引用を確認する |
 | GET | `/api/cases/{case_id}/tools/{tool}` | 200 | × | × | ○ | ○ | 参照ツールを呼び出す |
@@ -272,7 +272,7 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 - **訂正**。受付が `PATCH /api/cases/{case_id}/intake-fields` に例として `{"urgency":"expedited"}` を送る。ほかに `member_id`、`provider_npi`、`service_code`、`service_date`、`diagnosis_codes` を訂正できる。変更後の案件詳細が返る。迅速から通常へ戻すことはできない。
 - **追送**。`POST /api/cases/{case_id}/documents` に `multipart/form-data` の `file` でPDFを1件送る。応答の `id` は資料ID。同一内容なら既存資料のIDとその資料の版を返す。
 - **再分析**。受付内容の変更や新規資料の追加で案件の `document_version` が進み、再分析が登録される。旧版の結果は現行版の判定に使われない。判断を送る前に案件詳細から最新版を取得する。
-- **受付用FAXプレビュー**。既定は無効。合成データ専用のローカル環境で `POLICYLENS_DEMO_ACCOUNTS=1` と `POLICYLENS_DEMO_FAX_PREVIEW=1` を設定した場合だけ、未確定案件の受付担当者に対象FAXの `documents[].fax_preview=true` を返す。指定ページ（1始まり）をマスクなしのPNGで返し、総ページ数を `X-Page-Count` に設定する。添付・別案件の文書は404、権限不足は403、読み取れないページは422、変換処理の停止は503。閲覧と拒否は `intake_fax_preview` として監査する。実データ環境では有効にしない。
+- **受付用FAX項目の確認**。既定は無効。合成デモで `POLICYLENS_DEMO_ACCOUNTS=1` と `POLICYLENS_DEMO_FAX_PREVIEW=1` を設定すると、未確定案件の受付担当者にFAXの `documents[].fax_preview=true` を返す。`service_code`、`diagnosis_codes`（単一）、`urgency` が対象。現行版の抽出元をサーバーで照合し、OCRのラベル・値・位置・信頼度を確認できた場合だけ値の画像を返す。指定ページの閲覧は廃止。権限外・対象外項目は403、別案件や添付は404、処理中の版変更は409、安全に表示できない場合は422、変換停止は503。監査イベントは `intake_fax_field`。実データ環境では無効にする。
 - **資料表示**。通常の資料取得はマスクした抽出テキストから再生成した `application/pdf`。レイアウトや表示範囲が原本と異なる。医師用の末尾 `/original` は原本を `application/octet-stream` で返す。`/identifiers` は `member_id` と `provider_id` を返す。
 
 受付・看護師・医師の案件詳細では、適用ポリシーの要確認時に `policy_diagnostic` を返す。照合に使ったプラン・サービスコード・UTC受付日と原因（code、message）、対応（next_step）を表示する。公開済みの現行カタログで再照合しても保存済みの審査結果は変えない。

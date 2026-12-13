@@ -1,101 +1,85 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { closedStatuses, label } from "@/lib/presentation";
 import { documentPath } from "@/services/api";
-import type { CaseDocument } from "@/types/workbench";
+import type { ReviewCase } from "@/types/workbench";
 
-type Preview = { page: number; url: string; count: number };
-
-function FaxPages({ path }: { path: string }) {
-  const [page, setPage] = useState(1);
-  const [zoom, setZoom] = useState(100);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+function FieldImage({ path, title }: { path: string; title: string }) {
+  const [src, setSrc] = useState<string>();
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     let url: string | undefined;
     async function load() {
-      setError("");
-      const response = await fetch(path + "/fax-preview/" + page, {
-        signal: controller.signal, credentials: "same-origin", cache: "no-store",
+      // React can dispose a preview before the effect's first request.
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
+      const response = await fetch(path, {
+        signal: controller.signal, credentials: "same-origin", cache: "no-store", redirect: "error",
       });
-      if (!response.ok) {
-        setError(response.status === 422 ? "This FAX page could not be read. Check the source PDF."
-          : response.status === 403 || response.status === 401 ? "Preview access ended. Check your account and case status."
-          : "Could not load this FAX page. Try again.");
+      if (!response.ok || response.headers.get("Content-Type")?.split(";")[0] !== "image/png") {
+        setUnavailable(true);
         return;
       }
       const image = await response.blob();
       if (controller.signal.aborted) return;
-      const count = Number(response.headers.get("X-Page-Count"));
-      if (image.type !== "image/png" || !Number.isInteger(count) || count < page) {
-        setError("Invalid FAX preview. Reload the case.");
-        return;
-      }
       url = URL.createObjectURL(image);
-      setPreview({ page, url, count });
+      setSrc(url);
     }
     load().catch(() => {
-      if (!controller.signal.aborted) setError("Could not reach the preview service. Try again.");
+      if (!controller.signal.aborted) setUnavailable(true);
     });
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [path, page, attempt]);
+  }, [path]);
 
-  const current = preview?.page === page ? preview : null;
-  const count = preview?.count;
-  return (
-    <>
-      <div className="fax-toolbar">
-        <div className="button-row">
-          <button type="button" className="button" aria-label="Previous FAX page"
-            disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span aria-live="polite">Page {page}{count ? " of " + count : ""}</span>
-          <button type="button" className="button" aria-label="Next FAX page"
-            disabled={!count || page >= count} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
-        <div className="button-row">
-          <button type="button" className="button" aria-label="Zoom out"
-            disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>−</button>
-          <button type="button" className="button" aria-label="Fit to width" title="Fit to width"
-            onClick={() => setZoom(100)}>{zoom}%</button>
-          <button type="button" className="button" aria-label="Zoom in"
-            disabled={zoom >= 300} onClick={() => setZoom(zoom + 25)}>+</button>
-        </div>
-      </div>
-      {error ? (
-        <div className="error-panel" role="alert">
-          {error} <button className="button" type="button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
-        </div>
-      ) : current ? (
-        <div key={page} className="fax-sheet" role="region" aria-label="FAX page image" tabIndex={0}>
-          <img src={current.url} style={{ width: zoom + "%" }} alt={"Original FAX page " + page} />
-        </div>
-      ) : <p role="status" className="blank">Loading FAX page…</p>}
-    </>
+  if (unavailable) return (
+    <p role="alert" className="notice mt-2 text-sm">FAX field unavailable. Ask a clinical reviewer to verify this field.</p>
   );
+  if (!src) return <p role="status" className="muted text-sm">Loading FAX field…</p>;
+  return <img className="mt-2 h-auto max-w-full rounded border border-slate-200"
+    src={src} alt={`FAX field · ${title}`} onError={() => setUnavailable(true)} />;
 }
 
-export default function FaxPreview({ caseId, documents, selected, onSelect }: {
-  caseId: string; documents: CaseDocument[]; selected: string; onSelect: (id: string) => void;
-}) {
-  const doc = documents.find(item => item.id === selected) ?? documents[documents.length - 1];
-  const path = documentPath(caseId, doc.id);
-  return (
-    <section className="panel detail-panel fax-preview" aria-labelledby="fax-heading">
-      <div className="section-heading"><h2 id="fax-heading">FAX preview</h2>
-        <span className="muted">Unmasked · Synthetic demo only</span>
+type Selection = { caseId: string; version: number; documentId: string; field: string };
+
+export function useFaxPreview(entry: ReviewCase, intake: boolean) {
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const documents = entry.documents?.filter(doc => doc.fax_preview) ?? [];
+  const eligible = intake && !entry.final_decision && !closedStatuses.has(entry.status) && documents.length > 0;
+  const current = selection?.caseId === entry.id && selection.version === entry.document_version
+    ? documents.find(doc => doc.id === selection.documentId) : undefined;
+
+  return function fieldPreview(field: string) {
+    if (!eligible || (field !== "service_code" && field !== "diagnosis_codes" && field !== "urgency")) return null;
+    const title = label(field);
+    const doc = current ?? documents[documents.length - 1];
+    const path = `${documentPath(entry.id, doc.id)}/fax-fields/${field}`;
+    const open = !!current && selection?.field === field;
+    const show = (documentId: string) => setSelection({
+      caseId: entry.id, version: entry.document_version, documentId, field,
+    });
+    return (
+      <div className="mt-2">
+        <button type="button" className="citation-link" aria-expanded={open}
+          aria-label={`${open ? "Hide" : "View"} field · ${title}`}
+          onClick={() => open ? setSelection(null) : show(doc.id)}>
+          {open ? "Hide field" : "View field"}
+        </button>
+        {open && documents.length > 1 && (
+          <select className="mt-2 w-full" aria-label="FAX document" value={doc.id}
+            onChange={event => show(event.target.value)}>
+            {documents.map((item, index) => (
+              <option key={item.id} value={item.id}>{item.name || `FAX ${index + 1}`}</option>
+            ))}
+          </select>
+        )}
+        {open && <FieldImage key={`${path}:${entry.document_version}`} path={path} title={title} />}
       </div>
-      {documents.length > 1 && (
-        <select aria-label="FAX document" value={doc.id} onChange={event => onSelect(event.target.value)}>
-          {documents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      )}
-      <FaxPages key={path} path={path} />
-    </section>
-  );
+    );
+  };
 }

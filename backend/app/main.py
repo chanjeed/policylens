@@ -25,7 +25,8 @@ from .api_presenters import (
     FINAL_STATUSES, active_analysis, can_preview_fax, case_detail, case_summary, criteria_projection, redact, utc,
 )
 from .model_client import AnalysisUnavailable
-from .ocr import UnreadableDocument, render_fax_page
+from .fax_fields import render_fax_field
+from .ocr import UnreadableDocument
 from .api_schemas import (
     CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest, Reference, SessionRequest,
 )
@@ -380,27 +381,49 @@ def read_document(case_id: str, document_id: str, db: Database, principal: Authe
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="clinical.pdf"'})
 
 
-@app.get("/api/cases/{case_id}/documents/{document_id}/fax-preview/{page}")
-def fax_preview(case_id: str, document_id: str, page: int, db: Database, principal: Authenticated) -> Response:
-    action = "intake_fax_preview"
+@app.get("/api/cases/{case_id}/documents/{document_id}/fax-fields/{field}")
+def fax_field(case_id: str, document_id: str, field: str, db: Database, principal: Authenticated) -> Response:
+    action = "intake_fax_field"
     item = _case(db, principal, case_id, action)
-    if not can_preview_fax(principal, item):
+    if not can_preview_fax(principal, item) or field not in {"service_code", "diagnosis_codes", "urgency"}:
         _deny(db, principal, action, "permission_required", case_id=item.id)
     doc = db.execute(select(Document.id, Document.data).where(
         Document.case_id == item.id, Document.id == _identifier(document_id), Document.kind == "fax",
+        Document.version <= item.document_version,
     )).one_or_none()
     if doc is None:
         _deny(db, principal, action, "document_not_found", status=404, case_id=item.id)
+    analysis = active_analysis(db, item)
+    entry = analysis.result.get("extracted", {}).get(field) if analysis else None
+    if not isinstance(entry, dict):
+        _deny(db, principal, action, "fax_field_unavailable", status=422, case_id=item.id)
+    source = re.fullmatch(r"ocr page ([1-9][0-9]{0,2})", str(entry.get("source")))
+    origin = entry.get("document_id")
+    if origin is None:
+        # Older analyses have a page number only. Never infer a source across files.
+        if db.scalar(select(Document.id).where(Document.case_id == item.id, Document.id != doc.id).limit(1)) is None:
+            origin = doc.id
+    value = entry.get("value")
+    if field == "diagnosis_codes":
+        value = value[0] if isinstance(value, list) and len(value) == 1 else None
+    if not source or origin != doc.id or not isinstance(value, str) or not value:
+        _deny(db, principal, action, "fax_field_unavailable", status=422, case_id=item.id)
+    page = int(source[1])
+    version = item.document_version
+    # Rendering is CPU-bound. Release the read transaction before invoking OCR.
+    db.commit()
     try:
-        image, count = render_fax_page(doc.data, page)
+        image = render_fax_field(doc.data, page, field, value)
     except UnreadableDocument:
-        _deny(db, principal, action, "fax_page_unavailable", status=422, case_id=item.id)
+        _deny(db, principal, action, "fax_field_unavailable", status=422, case_id=item.id)
     except AnalysisUnavailable:
         _deny(db, principal, action, "fax_preview_unavailable", status=503, case_id=item.id)
-    _record(db, principal, action, "allowed", case_id=item.id, details={"document_id": doc.id, "page": page})
-    return Response(image, media_type="image/png", headers={
-        "X-Page-Count": str(count), "Cross-Origin-Resource-Policy": "same-origin",
-    })
+    db.refresh(item)
+    if item.document_version != version or not can_preview_fax(principal, item):
+        _deny(db, principal, action, "fax_field_unavailable", status=409, case_id=item.id)
+    _record(db, principal, action, "allowed", case_id=item.id,
+            details={"document_id": doc.id, "field": field, "page": page})
+    return Response(image, media_type="image/png", headers={"Cross-Origin-Resource-Policy": "same-origin"})
 
 
 @app.get("/api/cases/{case_id}/documents/{document_id}/original")

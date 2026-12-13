@@ -6,11 +6,11 @@ Apply Alembic revision `0007_clinical_drafts` before starting the API and worker
 
 Run `POLICYLENS_UI_URL=http://127.0.0.1:33281 node tests/information-requests.mjs` from the frontend directory against a disposable local demo. It creates and decides a synthetic case. The training plan has no applicable policy, so analysis returns the case for human review without requiring model inference. Set `POLICYLENS_BROWSER_EVIDENCE` to an output directory to capture the six training panels.
 
-## Preview a FAX during intake
+## Verify a FAX field during intake
 
-For synthetic local data only, set `POLICYLENS_DEMO_FAX_PREVIEW=1` before starting the updated Compose stack. It defaults to off. With demo accounts enabled, an **Intake coordinator** can see every unmasked page of an open case’s FAX, including any clinical pages in the same packet. Never enable this for real data. Other attachments and the physician-only download are unchanged.
+For synthetic local data only, set `POLICYLENS_DEMO_FAX_PREVIEW=1` before starting the Compose stack. It defaults to off. On an open case choose **Overview → Extracted submission fields → View field** for a service code, a single diagnosis code or urgency. The API returns only the verified value crop. Other attachments, identifiers and full FAX pages are unavailable to intake.
 
-Open **Overview** or choose **Documents → Preview FAX**. Use Previous and Next to switch pages. The percentage control returns the image to fit the panel. Compare the service with the extracted fields and select **Edit** beside the field in **Extracted submission fields**. When a case still has no service after processing, the queue and the case show **Service identification required**.
+If a field cannot be safely isolated, ask a clinical reviewer to verify it. Only select **Edit** and **Save changes** after verification. A service that could not be identified appears as **Service identification required**.
 
 From the frontend directory, with the API and worker running on an isolated demo database, run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/fax-preview.mjs` using the actual UI port. This creates and corrects a two-page training request.
 
