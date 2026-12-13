@@ -1,3 +1,7 @@
+export const closedStatuses: ReadonlySet<string> = new Set([
+  "approved", "denied", "partial", "partially_approved", "withdrawn",
+]);
+
 const labels: Record<string, string> = {
   received: "Received",
   analyzing: "Analyzing",

@@ -9,14 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { deadline, errorText, label, remaining, timestamp } from "@/lib/presentation";
+import { closedStatuses, deadline, errorText, label, remaining, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
 import { useWorkbenchSession } from "./workbench";
 import "./queue.css";
 
-const closedStatuses = new Set(["approved", "denied", "partial", "partially_approved", "withdrawn"]);
 const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
 const isExpedited = ({ urgency }: ReviewCase) => urgency === "expedited" || urgency === "urgent";
 const hour = 3_600_000;

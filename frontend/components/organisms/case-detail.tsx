@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { errorText, label, remaining, timestamp } from "@/lib/presentation";
+import { closedStatuses, errorText, label, remaining, timestamp } from "@/lib/presentation";
 import { api, casePath, documentPath } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection } from "./case-actions";
@@ -21,7 +21,6 @@ const tabs = [
 ] as const;
 
 type Tab = typeof tabs[number]["id"];
-const closedStatuses = new Set(["approved", "denied", "partial", "partially_approved", "withdrawn"]);
 
 interface Field {
   name: string;
