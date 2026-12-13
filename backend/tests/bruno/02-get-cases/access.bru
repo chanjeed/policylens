@@ -1,0 +1,18 @@
+meta {
+  name: Check clinical access
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/cases
+  body: none
+  auth: none
+}
+
+tests {
+  test("Only the nurse can view cases", function () {
+    const nurse = bru.getEnvVar("account") === "nurse";
+    expect(res.getStatus()).to.equal(nurse ? 200 : 403);
+  });
+}

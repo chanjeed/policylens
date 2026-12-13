@@ -38,6 +38,9 @@ export function label(value: string | null | undefined, empty = "Pending") {
 }
 
 export function tone(value: string | null | undefined) {
+  if (value === "published") return "ok";
+  if (value === "draft" || value === "extracting" || value === "pending") return "attention";
+  if (value === "failed") return "critical";
   if (["approved", "met", "satisfied", "approve", "approval_recommended", "approve_recommended"].includes(value ?? "")) return "ok";
   if (["denied", "not_met", "expedited", "urgent"].includes(value ?? "")) return "critical";
   if (["pended_info", "unclear", "needs_review", "pending_second_review", "awaiting_second_review", "pend_for_review", "pend"].includes(value ?? "")) return "attention";

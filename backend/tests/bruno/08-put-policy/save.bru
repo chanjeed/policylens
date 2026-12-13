@@ -1,0 +1,54 @@
+meta {
+  name: Save the reviewed fixture
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/policies/{{policyId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "revision": {{revision}},
+    "definition": {
+      "source": "synthetic",
+      "policy_id": "{{policyId}}",
+      "version": "1",
+      "title": "Cataract Extraction",
+      "plan_id": "BRUNO-TEST",
+      "service_type": "surgery",
+      "service_codes": ["SYN-SVC-002"],
+      "effective_date": "2026-12-12",
+      "scope": "Extraction of a cataract where a clinician has documented functional impact.",
+      "limitations": "Evaluation visits and laser treatment after prior surgery are outside this extraction policy.",
+      "criteria": [
+        {
+          "id": "C1", "text": "The clinician's note expressly requests Cataract Extraction.",
+          "page": 1, "required_documents": ["clinician request note"], "supporting_pages": [], "any_of": []
+        },
+        {
+          "id": "C2", "text": "The note documents a vision-related limitation in a daily activity.",
+          "page": 1, "required_documents": ["clinician request note"], "supporting_pages": [], "any_of": []
+        },
+        {
+          "id": "C3", "text": "The submitted packet includes a visual assessment report.",
+          "page": 1, "required_documents": ["visual assessment report"], "supporting_pages": [], "any_of": []
+        }
+      ]
+    }
+  }
+}
+
+script:post-response {
+  bru.setVar("previousRevision", bru.getVar("revision"));
+  bru.setVar("revision", res.getBody().revision);
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq draft
+  res.body.definition.plan_id: eq BRUNO-TEST
+}

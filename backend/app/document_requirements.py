@@ -1,14 +1,14 @@
 """Advisory pre-submission checklist, independent of clinical analysis."""
 
 from datetime import UTC, datetime
-from importlib.util import find_spec
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .api_schemas import ShortCode
-from .policy_search import Policy, load_policies, policy_candidates
+from .policy_library import published_policies as catalog
+from .policy_search import policy_candidates
 
 
 class ServiceLookup(BaseModel):
@@ -24,16 +24,6 @@ class Checklist(BaseModel):
     version: str | None = None
     title: str | None = None
     documents: list[str] = Field(default_factory=list)
-
-
-def catalog(db: Session) -> tuple[Policy, ...]:
-    # The standalone demo ships only the fixed catalog. Never fall back from
-    # an empty, retired or temporarily unavailable managed library.
-    if find_spec(f"{__package__}.policy_library") is None:
-        return load_policies()
-    from .policy_library import published_policies
-
-    return published_policies(db)
 
 
 def preview(db: Session, service: ServiceLookup) -> Checklist:

@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from . import analysis
 from .db import SessionLocal
-from .models import Analysis, Case, Document, Job, new_id, now
+from .models import Analysis, Case, Document, Job, PolicyVersion, new_id, now
+from .policy_index import process_index_once, search_index
+from .policy_library import published_policies
 from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, utc
 
 
@@ -281,9 +283,6 @@ def _audit_model_call(session_factory, event: dict, *, job_id: str, case_id: str
 
 
 def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | None = None) -> bool:
-    if analyzer is None:
-        analyzer = analysis.analyze_case
-
     with session_factory.begin() as db:
         lease = claim_job(db)
     if lease is None:
@@ -300,6 +299,15 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
         return True
     snapshot, documents = pending_input
 
+    def read_policy_pages(record_id: str) -> list[str]:
+        # Editions cannot be edited after publication, even when retired mid-analysis.
+        with session_factory() as db:
+            return db.scalars(select(PolicyVersion.pages).where(PolicyVersion.id == record_id)).one()
+
+    def read_policy_index(record_id, queries, vectors, **options):
+        with session_factory() as db:
+            return search_index(db, record_id, queries, vectors, **options)
+
     def audit_model(event: dict) -> None:
         _audit_model_call(session_factory, event, job_id=job_id, case_id=snapshot["id"])
 
@@ -307,7 +315,15 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
     heartbeat = Thread(target=_keep_lease, args=(session_factory, job_id, token, stop), daemon=True)
     heartbeat.start()
     try:
-        result = analyzer(case=snapshot, documents=documents, audit=audit_model)
+        if analyzer is None:
+            with session_factory() as db:
+                catalog = published_policies(db)
+            result = analysis.analyze_case(
+                case=snapshot, documents=documents, audit=audit_model,
+                policies=catalog, read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
+            )
+        else:
+            result = analyzer(case=snapshot, documents=documents, audit=audit_model)
         with session_factory.begin() as db:
             finish_job(db, job_id, token, result)
     except Exception:
@@ -321,6 +337,8 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
 
 
 def main() -> None:
+    from .policy_extraction import process_policy_once
+
     parser = argparse.ArgumentParser(description="Process PolicyLens clinical analysis jobs.")
     parser.add_argument("--retry-failed", metavar="CASE_ID", nargs="+")
     args = parser.parse_args()
@@ -335,7 +353,10 @@ def main() -> None:
     try:
         while True:
             try:
-                if process_once():
+                handled_case = process_once()
+                handled_upload = process_policy_once(SessionLocal)
+                handled_index = process_index_once(SessionLocal)
+                if handled_case or handled_upload or handled_index:
                     continue
             except Exception:
                 logger.error("Worker operation failed; database state remains recoverable.")

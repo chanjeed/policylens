@@ -1,0 +1,21 @@
+meta {
+  name: Reject a non-PDF file
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/policies
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(README.md)
+  source: synthetic
+}
+
+assert {
+  res.status: eq 422
+  res.body.detail: eq invalid_pdf
+}

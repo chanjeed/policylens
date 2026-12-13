@@ -1,0 +1,30 @@
+meta {
+  name: Retry failed extraction once
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/retry
+  body: json
+  auth: none
+}
+
+body:json {
+  {"revision":{{revision}}}
+}
+
+script:pre-request {
+  if (bru.getVar("canRetry") !== "yes" || bru.getVar("retried")) bru.runner.skipRequest();
+}
+
+script:post-response {
+  bru.setVar("retried", "yes");
+  bru.setVar("polls", 0);
+  bru.runner.setNextRequest("Read draft");
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq pending
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Start demo session
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/session
+  body: json
+  auth: none
+}
+
+body:json {
+  {"account":"{{account}}"}
+}
+
+assert {
+  res.status: eq 200
+  res.body.role: eq {{account}}
+}

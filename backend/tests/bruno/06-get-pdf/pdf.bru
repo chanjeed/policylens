@@ -1,0 +1,21 @@
+meta {
+  name: Open policy PDF
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/policies/{{policyId}}/pdf
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The source is a PDF", function () {
+    expect(res.getHeader("content-type")).to.include("application/pdf");
+  });
+}

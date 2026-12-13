@@ -7,56 +7,11 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
 from pypdf import PdfWriter
-import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select
 
 from app.api_auth import revoke_account
-from app.db import Base, get_session
-from app.main import app
 from app.models import Audit, Case, Document, Job, Submission
-
-
-@pytest.fixture
-def sessions(monkeypatch):
-    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "1")
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
-
-    def test_session():
-        with factory() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = test_session
-    try:
-        yield factory
-    finally:
-        app.dependency_overrides.pop(get_session)
-        engine.dispose()
-
-
-@pytest.fixture
-def user(sessions):
-    clients = []
-
-    def login(account):
-        client = TestClient(app)
-        clients.append(client)
-        status = client.post("/api/session", json={"account": account})
-        assert status.status_code == 200, status.text
-        return client
-
-    try:
-        yield login
-    finally:
-        for client in clients:
-            client.close()
 
 
 def intake(client, *, external_id=None, urgency="standard"):

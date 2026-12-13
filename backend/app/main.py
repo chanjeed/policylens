@@ -5,10 +5,10 @@ from io import BytesIO
 import os
 import re
 from textwrap import wrap
-from typing import Annotated, Literal, NoReturn
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from reportlab.pdfgen.canvas import Canvas
@@ -17,19 +17,24 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import document_requirements, fhir, workflow
+from .api_access import Authenticated, Database, deny as _deny, record as _record
 from .api_auth import (
     COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
 )
-from .api_presenters import FINAL_STATUSES, active_analysis, case_detail, case_summary, criteria_projection, redact, utc
-from .api_schemas import CopilotRequest, DecisionRequest, IntakeCorrection, PortalRequest, Reference, SessionRequest
+from .api_presenters import (
+    FINAL_STATUSES, active_analysis, case_detail, case_summary, criteria_projection, redact, utc,
+)
+from .api_schemas import (
+    CopilotRequest, DecisionRequest, IntakeCorrection, PortalRequest, Reference, SessionRequest,
+)
 from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
-from .db import get_session
+from .policy_api import router as policy_router
 from .documents import MAX_DOCUMENT_BYTES
 from .models import Analysis, Audit, Case, Document
 
 
 app = FastAPI(title="PolicyLens review API")
-Database = Annotated[Session, Depends(get_session)]
+app.include_router(policy_router)
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -49,7 +54,7 @@ async def browser_boundary(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     if response.headers.get("Content-Type", "").startswith("application/pdf"):
-        response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
     return response
 
 
@@ -64,35 +69,6 @@ async def _database_unavailable(_request: Request, _error: SQLAlchemyError) -> J
     return JSONResponse({"detail": "database_unavailable"}, status_code=503)
 
 
-def _record(
-    db: Session, principal: Principal | None, action: str, outcome: str, *,
-    case_id: str | None = None, details: dict | None = None,
-) -> None:
-    workflow.audit(db, actor_id=principal.account if principal else "anonymous",
-                   actor_role=principal.role if principal else "anonymous", action=action,
-                   case_id=case_id, outcome=outcome, details=details)
-    db.commit()
-
-
-def _deny(
-    db: Session, principal: Principal | None, action: str, code: str, *,
-    status: int = 403, case_id: str | None = None,
-) -> NoReturn:
-    db.rollback()
-    _record(db, principal, action, "denied", case_id=case_id, details={"code": code})
-    raise HTTPException(status, code)
-
-
-def session_principal(request: Request, db: Database) -> Principal:
-    principal = authenticate(db, request.cookies.get(COOKIE_NAME))
-    if principal is None:
-        _deny(db, None, "authentication", "session_required", status=401)
-    return principal
-
-
-Authenticated = Annotated[Principal, Depends(session_principal)]
-
-
 def _identifier(value: str) -> str | None:
     try:
         return str(UUID(value))
@@ -101,6 +77,8 @@ def _identifier(value: str) -> str | None:
 
 
 def _case(db: Session, principal: Principal, case_id: str, action: str) -> Case:
+    if principal.role == "systemadmin":
+        _deny(db, principal, action, "permission_required")
     reference = _identifier(case_id)
     item = db.get(Case, reference) if reference else None
     if item is None or (principal.role == "provider" and item.provider_id != principal.provider_id):
@@ -227,6 +205,8 @@ def submit_fax(
 
 @app.get("/api/cases")
 def cases(db: Database, principal: Authenticated) -> dict:
+    if principal.role == "systemadmin":
+        _deny(db, principal, "queue_view", "permission_required")
     query = select(Case)
     if principal.provider_id:
         query = query.where(Case.provider_id == principal.provider_id)

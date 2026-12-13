@@ -1,0 +1,210 @@
+"""System administrator interface for public and synthetic coverage policies."""
+
+from io import BytesIO
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
+
+from .analysis import MAX_PASSAGES, policy_passages
+from .api_access import Authenticated, Database, deny, record
+from .api_auth import Principal
+from .documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
+from .model_client import AnalysisUnavailable, OllamaClient
+from .models import Audit, PolicyVersion
+from .ocr import MAX_PAGES
+from .policy_index import index_status, search_index
+from .policy_library import Definition, Source, blank_definition, publish
+from .policy_search import bm25, rank_passages
+from .workflow import WorkflowError, utc
+
+
+router = APIRouter(prefix="/api/policies", tags=["Policy library"])
+
+
+def require_admin(db: Database, principal: Authenticated) -> Principal:
+    if not principal.permits("manage_policies"):
+        deny(db, principal, "policy_access", "permission_required")
+    return principal
+
+
+Admin = Annotated[Principal, Depends(require_admin)]
+
+
+class Revision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: int = Field(ge=1, strict=True)
+
+
+class Edit(Revision):
+    definition: Definition
+
+
+class Confirmation(Revision):
+    confirmed: StrictBool
+
+
+class Search(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    query: str = Field(min_length=1, max_length=200)
+
+
+def summary(row: PolicyVersion) -> dict:
+    return {
+        "id": row.id, "filename": row.filename, "status": row.status, "revision": row.revision,
+        "created_at": utc(row.created_at), "error_code": row.error_code, "definition": row.definition,
+    }
+
+
+def find(db: Database, admin: Admin, policy_id: str) -> PolicyVersion:
+    row = db.get(PolicyVersion, policy_id)
+    if row is None:
+        deny(db, admin, "policy_access", "policy_not_found", status=404)
+    return row
+
+
+Edition = Annotated[PolicyVersion, Depends(find)]
+
+
+def check_change(db: Session, admin: Principal, row: PolicyVersion, body: Revision, allowed: set[str]) -> None:
+    if row.revision != body.revision:
+        deny(db, admin, "policy_change", "stale_revision", status=409)
+    if row.status not in allowed:
+        deny(db, admin, "policy_change", "invalid_policy_state", status=409)
+
+
+def save(db: Session, admin: Principal, row: PolicyVersion, action: str) -> dict:
+    try:
+        db.flush()
+        result = summary(row)
+        record(db, admin, action, row.status, details={"policy_version_id": row.id, "revision": row.revision})
+        return result
+    except (StaleDataError, IntegrityError):
+        # Covers competing saves and concurrent claims on the same edition or date.
+        deny(db, admin, action, "stale_revision", status=409)
+
+
+@router.get("")
+def list_policies(db: Database, admin: Admin) -> dict:
+    rows = db.scalars(select(PolicyVersion).order_by(PolicyVersion.created_at.desc()))
+    return {"policies": [summary(row) for row in rows]}
+
+
+@router.post("", status_code=202)
+def upload(db: Database, admin: Admin, source: Annotated[Source, Form()], file: Annotated[UploadFile, File()]) -> dict:
+    data = file.file.read(MAX_DOCUMENT_BYTES + 1)
+    try:
+        document_identity(data)
+        pdf = PdfReader(BytesIO(data))
+        if pdf.is_encrypted or not 1 <= len(pdf.pages) <= MAX_PAGES:
+            raise ValueError("Unsupported PDF")
+    except (PdfReadError, ValueError, OSError, EOFError, KeyError, TypeError, IndexError):
+        deny(db, admin, "policy_upload", "invalid_pdf", status=422)
+    row = PolicyVersion(filename=safe_filename(file.filename or "policy.pdf"), data=data,
+                        definition=blank_definition(source))
+    db.add(row)
+    return save(db, admin, row, "policy_upload")
+
+
+@router.get("/{policy_id}")
+def detail(db: Database, row: Edition) -> dict:
+    events = db.scalars(
+        select(Audit).where(Audit.case_id.is_(None), Audit.details["policy_version_id"].as_string() == row.id)
+        .order_by(Audit.created_at.desc())
+    )
+    history = [{"actor": e.actor_id, "action": e.action, "at": utc(e.created_at)} for e in events]
+    return {**summary(row), "pages": row.pages, "history": history, "index_status": index_status(db, row)}
+
+
+@router.get("/{policy_id}/pdf")
+def source_pdf(db: Database, admin: Admin, row: Edition) -> Response:
+    data = row.data
+    record(db, admin, "policy_pdf", "allowed", details={"policy_version_id": row.id})
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": 'inline; filename="policy.pdf"',
+        "Content-Security-Policy": "frame-ancestors 'self'; script-src 'none'; object-src 'self'",
+    })
+
+
+@router.put("/{policy_id}")
+def edit(db: Database, admin: Admin, row: Edition, body: Edit) -> dict:
+    check_change(db, admin, row, body, {"draft"})
+    try:
+        row.definition = body.definition.checked(row.pages)
+    except WorkflowError as error:
+        deny(db, admin, "policy_edit", error.code, status=error.status_code)
+    row.error_code = None
+    return save(db, admin, row, "policy_edit")
+
+
+@router.post("/{policy_id}/publish")
+def confirm_publication(db: Database, admin: Admin, row: Edition, body: Confirmation) -> dict:
+    check_change(db, admin, row, body, {"draft", "retired"})
+    if not body.confirmed:
+        deny(db, admin, "policy_publish", "review_required", status=422)
+    try:
+        publish(db, row)
+    except ValidationError:
+        deny(db, admin, "policy_publish", "invalid_policy", status=422)
+    except WorkflowError as error:
+        deny(db, admin, "policy_publish", error.code, status=error.status_code)
+    return save(db, admin, row, "policy_publish")
+
+
+@router.post("/{policy_id}/retire")
+def retire(db: Database, admin: Admin, row: Edition, body: Revision) -> dict:
+    check_change(db, admin, row, body, {"published"})
+    row.status = "retired"
+    row.index_due_at = None
+    row.index_error = None
+    row.effective_key = None
+    return save(db, admin, row, "policy_retire")
+
+
+@router.post("/{policy_id}/retry", status_code=202)
+def retry(db: Database, admin: Admin, row: Edition, body: Revision) -> dict:
+    check_change(db, admin, row, body, {"failed", "draft"})
+    if not row.error_code:
+        deny(db, admin, "policy_retry", "invalid_policy_state", status=409)
+    row.error_code = None
+    row.status = "pending"
+    return save(db, admin, row, "policy_retry")
+
+
+@router.post("/{policy_id}/search")
+def test_search(db: Database, admin: Admin, row: Edition, body: Search) -> dict:
+    if not row.pages:
+        deny(db, admin, "policy_search", "invalid_policy_state", status=409)
+    ready = index_status(db, row) == "ready"
+    record(db, admin, "policy_search", "allowed", details={"policy_version_id": row.id})
+    mode = "Keyword only · long document"
+    if ready:
+        try:
+            vectors = OllamaClient().embed([body.query])
+            results = search_index(db, row.id, [body.query], vectors)
+            if results is not None:
+                return {"mode": "Hybrid · saved index", "hits": [
+                    {"page": p.page, "text": p.text} for p in results[0]
+                ]}
+        except AnalysisUnavailable:
+            mode = "Keyword only · hybrid search unavailable"
+    passages = policy_passages(row.id, row.pages)
+    # Bound model work on large uploads. Clearly label a keyword-only preview.
+    hits = None
+    if not ready and len(passages) <= MAX_PASSAGES:
+        try:
+            hits = rank_passages([body.query], passages, OllamaClient().embed)[0]
+            mode = "Hybrid"
+        except AnalysisUnavailable:
+            mode = "Keyword only · hybrid search unavailable"
+    if hits is None:
+        scores = bm25(body.query, [p.text for p in passages])
+        order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+        hits = [passages[i] for i in order[:4] if scores[i] > 0]
+    return {"mode": mode, "hits": [{"page": p.page, "text": p.text} for p in hits]}

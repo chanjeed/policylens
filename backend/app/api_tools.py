@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from .api_presenters import active_analysis, redact, utc
 from .models import Case, Submission
-from .policy_search import load_policies
+from .policy_library import published_policies
+from .policy_search import policy_candidates
 
 
 ReadTool = Literal["eligibility", "policy", "history", "code"]
@@ -20,19 +21,19 @@ def policy_summary(result: dict) -> dict | None:
     return {key: policy[key] for key in ("id", "version", "plan_id", "title") if key in policy}
 
 
-def _lookup_code(item: Case) -> dict:
+def _lookup_code(db: Session, item: Case) -> dict:
     if not item.service_code:
         return {"status": "unknown", "reason": "A service code has not been confirmed."}
     code = redact(item, item.service_code)
-    try:
-        candidates = [policy for policy in load_policies() if item.service_code.upper() in policy.service_codes]
-    except (OSError, ValueError, KeyError):
-        return {"status": "unavailable", "reason": "The synthetic code catalog is unavailable."}
+    candidates = policy_candidates(
+        policies=published_policies(db), plan_id=item.plan_id or "DEMO-HEALTH",
+        service_code=item.service_code, received_at=utc(item.received_at).isoformat(),
+    )
     return {
         "status": "matched" if candidates else "unknown",
         "code": code,
         "services": sorted({policy.title for policy in candidates}),
-        "source": "synthetic_policy_catalog",
+        "source": "published_policy_catalog",
     }
 
 
@@ -53,7 +54,7 @@ def run_read_tool(db: Session, item: Case, tool: ReadTool) -> dict:
             {"channel": submission.channel, "received_at": utc(submission.received_at).isoformat()}
             for submission in submissions
         ]}
-    return _lookup_code(item)
+    return _lookup_code(db, item)
 
 
 def tool_answer(tool: ReadTool, result: dict) -> str:
@@ -64,4 +65,4 @@ def tool_answer(tool: ReadTool, result: dict) -> str:
         return f"Case status: {result['status']}. Submission history:\n" + "\n".join(rows)
     service_names = ", ".join(result.get("services", []))
     return (f"{result['code']}: {service_names}" if service_names
-            else result.get("reason", "No service matched the current code in the synthetic catalog."))
+            else result.get("reason", "No published service matched the current code."))

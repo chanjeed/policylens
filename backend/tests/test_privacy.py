@@ -63,6 +63,41 @@ def test_timeout_retry_is_bounded_and_audited(monkeypatch, recover):
     assert EMAIL not in json.dumps(events)
 
 
+def test_context_recovery_keeps_masking_and_passage_order(monkeypatch):
+    sent = []
+
+    def respond(self, url, *, json):
+        assert json["truncate"] is False
+        batch = json["input"]
+        sent.extend(batch)
+        request = httpx.Request("POST", url)
+        if any(len(text) > 200 for text in batch):
+            return httpx.Response(400, request=request, json={"error": "input length exceeds maximum context length"})
+        return httpx.Response(200, request=request, json={
+            "embeddings": [[text.count("a"), text.count("b")] for text in batch],
+        })
+
+    monkeypatch.setattr(httpx.Client, "post", respond)
+    dense = "a" * 150 + "b" * 150
+    assert OllamaClient().embed(["aa", dense, "bbb"]) == [[2, 0], [75, 75], [0, 3]]
+    client = OllamaClient()
+    assert client.embed([dense] * 48) == [[75, 75]] * 48
+    assert client.total_calls == 3
+    OllamaClient().embed([dense + " " + EMAIL])
+    assert EMAIL not in json.dumps(sent)
+
+
+def test_unrelated_embedding_error_is_not_split(monkeypatch):
+    def respond(self, url, **_):
+        return httpx.Response(400, request=httpx.Request("POST", url), json={"error": "invalid model"})
+
+    monkeypatch.setattr(httpx.Client, "post", respond)
+    model = OllamaClient()
+    with pytest.raises(AnalysisUnavailable):
+        model.embed(["one", "two"])
+    assert model.total_calls == 1
+
+
 def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
     captured = []
     audits = []

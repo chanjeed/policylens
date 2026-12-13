@@ -1,0 +1,29 @@
+meta {
+  name: Check library access
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/policies
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (bru.getEnvVar("account") === "nurse") {
+    bru.runner.setNextRequest(null);
+  }
+}
+
+tests {
+  test("Only the administrator can list policies", function () {
+    if (bru.getEnvVar("account") === "nurse") {
+      expect(res.getStatus()).to.equal(403);
+      expect(res.getBody().detail).to.equal("permission_required");
+    } else {
+      expect(res.getStatus()).to.equal(200);
+      expect(res.getBody().policies).to.be.an("array");
+    }
+  });
+}

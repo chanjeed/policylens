@@ -1,0 +1,26 @@
+meta {
+  name: Upload a synthetic policy
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/policies
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(../../../dataset/synthetic_policies/pdf/SYN-002_v1_Cataract_Extraction.pdf)
+  source: synthetic
+}
+
+script:post-response {
+  bru.setVar("policyId", res.getBody().id);
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq pending
+  res.body.definition.source: eq synthetic
+}

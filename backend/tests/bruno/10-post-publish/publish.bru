@@ -1,0 +1,28 @@
+meta {
+  name: Publish reviewed test policy
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/publish
+  body: json
+  auth: none
+}
+
+body:json {
+  {"revision":{{revision}},"confirmed":true}
+}
+
+script:pre-request {
+  if (bru.getEnvVar("reviewed") !== "yes") bru.runner.skipRequest();
+}
+
+script:post-response {
+  bru.setVar("revision", res.getBody().revision);
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq published
+}

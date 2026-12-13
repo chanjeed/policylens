@@ -1,0 +1,27 @@
+meta {
+  name: Find a cited criterion
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/search
+  body: json
+  auth: none
+}
+
+body:json {
+  {"query":"vision-related limitation in a daily activity"}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The criteria page is retrievable", function () {
+    const body = res.getBody();
+    expect(body.mode).to.be.a("string");
+    expect(body.hits.some(hit => hit.page === 1 && hit.text.length > 0)).to.equal(true);
+  });
+}

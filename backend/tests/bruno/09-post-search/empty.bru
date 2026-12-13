@@ -1,0 +1,19 @@
+meta {
+  name: Reject blank search
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/search
+  body: json
+  auth: none
+}
+
+body:json {
+  {"query":"  "}
+}
+
+assert {
+  res.status: eq 422
+}

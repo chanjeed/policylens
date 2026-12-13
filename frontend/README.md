@@ -1,6 +1,8 @@
 # PolicyLens workbench
 
-Next.js App Router and TypeScript. The two screens are the review queue and the case workspace. The workbench uses server-side demo accounts from FastAPI and does not use browser persistent storage for case data.
+Next.js App Router and TypeScript. Reviewers use the queue and case workspace. System Admin opens the policy library at `/policies`. The workbench uses server-side demo accounts from FastAPI and does not use browser persistent storage for case data.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/policy-library.mjs` with a seeded local test database and a worker. It tests policy search, PDF viewing, upload and switching back to the queue. It leaves one synthetic draft.
 
 Run the API first, then install the dependencies with pnpm and run `pnpm dev`. The rewrite uses `POLICYLENS_API_ORIGIN` and defaults to `http://127.0.0.1:8000`. The target must include the port and omit the `/api` suffix. Set the origin before the Next.js build for production mode.
 

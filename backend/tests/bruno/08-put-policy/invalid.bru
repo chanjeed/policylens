@@ -1,0 +1,19 @@
+meta {
+  name: Reject absent definition
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/policies/{{policyId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {"revision":{{revision}}}
+}
+
+assert {
+  res.status: eq 422
+}

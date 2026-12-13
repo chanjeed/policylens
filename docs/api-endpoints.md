@@ -106,6 +106,27 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | 受付 | `intake` | 受付情報を訂正できる |
 | 看護師 | `nurse` | マスク済み資料と基準を確認できる |
 | 医師 | `physician`、`second-physician` | どちらも医師ロール。別アカウントで第二審査を行える |
+| システム管理者 | `systemadmin` | 共通方針の管理専用。案件・受付APIは利用不可 |
+
+### 共通方針の管理
+
+`systemadmin` の `manage_policies` が必須。次のパスは `/api/policies` を起点とする。各版の `id` はUUIDで、業務上の方針IDとは別に発行される。
+
+| メソッド | 相対パス | 成功 | 操作 |
+|---|---|---|---|
+| GET | 起点 | 200 | 全版の一覧 |
+| POST | 起点 | 202 | multipartの `source`（cms、public、synthetic）と `file`（PDF）を登録 |
+| GET | `/{id}` | 200 | 状態、設定、抽出ページ、履歴 |
+| GET | `/{id}/pdf` | 200 | 原本を表示 |
+| PUT | `/{id}` | 200 | 下書きの `definition` を保存 |
+| POST | `/{id}/retry` | 202 | 失敗した抽出を再試行 |
+| POST | `/{id}/search` | 200 | `query` で当該版のページを検索 |
+| POST | `/{id}/publish` | 200 | 人の確認後に `confirmed: true` で公開・復帰 |
+| POST | `/{id}/retire` | 200 | 公開版を検索対象から除外 |
+
+保存・再試行・公開・退役では直近の `revision` をJSONで送る。競合は409、基準ページや入力の誤りは422。操作例は[Brunoテスト](../backend/tests/bruno/README.md)と[管理手順](rag.md#方針ライブラリの管理)に記載。
+
+版の詳細は `index_status`（inactive / queued / building / retrying / ready）を返す。公開版の保存済み索引を使った検索は `mode` が `Hybrid · saved index` になる。索引作成だけでは管理者の `revision` は変わらない。
 
 ### 業務API
 
@@ -137,7 +158,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 
 Providerの **Request form** は `POST /api/document-requirements` に `{"plan_id":"DEMO-HEALTH","service_code":"SYN-SVC-001"}` を送る。両項目は必須で各64文字以内。会員IDや添付を含む余分な項目は422。受付権限が必要で、照会は監査される。照会はAIを呼ばず、案件の作成・期限の起算・正式な資料依頼を行わない。
 
-審査に使うカタログから、照会時点のUTC日付で有効な最新版を選んでからサービスコードを照合する。Policy Library導入時は公開版だけを参照し、公開版が空でも同梱版に切り替えない。固定カタログのデモでは同梱ポリシーを使う。正式な審査は初回受付日時を基準にするため、再送や版の更新で案内と異なることがある。
+公開済みの版だけを参照し、照会時点のUTC日付で有効な最新版を選んでからサービスコードを照合する。公開版が空の場合も評価用ファイルを参照しない。正式な審査は初回受付日時を基準にするため、再送や版の更新で案内と異なることがある。
 
 | 応答の `status` | 表示と確認 |
 |---|---|
@@ -319,7 +340,7 @@ sequenceDiagram
 |---|---|
 | `policy` | 適用方針のID・版・プラン・名称 |
 | `history` | 案件状態と直近25件までの提出経路・受付時刻 |
-| `code` | サービスコードと合成カタログの照合結果 |
+| `code` | サービスコードと公開済み方針の照合結果 |
 | `eligibility` | 加入資格のシミュレーション。実際の保険者への照会は行わない |
 
 ## 最終判断と監査

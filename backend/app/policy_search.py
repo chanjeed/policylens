@@ -41,6 +41,8 @@ class Policy:
     scope: str
     limitations: str
     criteria: tuple[Criterion, ...]
+    source: str = "synthetic"
+    record_id: str | None = None
 
     def matches_service(self, code: str, service_type: str | None) -> bool:
         return code.upper() in self.service_codes and (
@@ -88,7 +90,14 @@ def load_policies(root: Path | None = None) -> tuple[Policy, ...]:
 
 def demo_titles() -> tuple[str, ...]:
     """Only the bundled service names are trusted exceptions to person-name masking."""
-    return tuple(policy.title for policy in load_policies())
+    # Never treat an uploaded title as trusted or read evaluation answers at runtime.
+    return (
+        "Lumbar MRI", "Cataract Extraction", "Total Knee Arthroplasty", "Epidural Steroid Injection",
+        "Botulinum Toxin Injection", "Positive Airway Pressure Device", "Home Oxygen Equipment",
+        "Wheelchair Seating", "Wound Care", "Outpatient Physical Therapy", "Shoulder MRI", "Spinal Fusion",
+        "Knee Brace", "Home Sleep Apnea Test", "Continuous Glucose Monitor", "Outpatient Occupational Therapy",
+        "Outpatient Speech Therapy", "Home Nebulizer", "Compression Garment", "Low Vision Rehabilitation",
+    )
 
 
 def effective_policies(policies: tuple[Policy, ...], plan_id: str, received_at: str | None) -> list[Policy]:
@@ -205,10 +214,17 @@ def rank_passages(
     mode: str = "fts",
     limit: int = 4,
 ) -> list[list[Passage]]:
+    return rank_with_queries(queries, passages, embed, mode=mode, limit=limit)[0]
+
+
+def rank_with_queries(
+    queries: list[str], passages: list[Passage], embed: Callable[[list[str]], list[list[float]]],
+    *, mode: str, limit: int = 4,
+) -> tuple[list[list[Passage]], list[list[float]]]:
     if mode not in {"fts", "bm25"}:
         raise ValueError("Unknown search mode.")
     if not passages:
-        return [[] for _ in queries]
+        return [[] for _ in queries], []
     texts = [passage.text for passage in passages]
     inputs = [*queries, *texts]
     vectors = []
@@ -216,14 +232,19 @@ def rank_passages(
         vectors.extend(embed(inputs[offset:offset + 48]))
     output = []
     for lexical, semantic in _scores(queries, texts, vectors, mode):
-        ordinal = lambda index: (passages[index].document_id, passages[index].page, passages[index].key)
-        lexical_order = sorted(range(len(texts)), key=lambda index: (-lexical[index], ordinal(index)))
-        semantic_order = sorted(range(len(texts)), key=lambda index: (-semantic[index], ordinal(index)))
-        fused = Counter()
-        for source, ordering in ((lexical, lexical_order), (semantic, semantic_order)):
-            for rank, index in enumerate(ordering, 1):
-                if source[index] > 0:
-                    fused[index] += 1 / (60 + rank)
-        ordering = sorted(fused, key=lambda index: (-fused[index], ordinal(index)))
-        output.append([passages[index] for index in ordering[:limit]])
-    return output
+        output.append(fuse(passages, lexical, semantic, limit))
+    return output, vectors[:len(queries)]
+
+
+def fuse(passages: list[Passage], lexical: list[float], semantic: list[float], limit: int) -> list[Passage]:
+    """Reciprocal rank fusion shared by stored policy and transient case search."""
+    ordinal = lambda index: (passages[index].document_id, passages[index].page, passages[index].key)
+    lexical_order = sorted(range(len(passages)), key=lambda index: (-lexical[index], ordinal(index)))
+    semantic_order = sorted(range(len(passages)), key=lambda index: (-semantic[index], ordinal(index)))
+    fused = Counter()
+    for source, ordering in ((lexical, lexical_order), (semantic, semantic_order)):
+        for rank, index in enumerate(ordering, 1):
+            if source[index] > 0:
+                fused[index] += 1 / (60 + rank)
+    ordering = sorted(fused, key=lambda index: (-fused[index], ordinal(index)))
+    return [passages[index] for index in ordering[:limit]]

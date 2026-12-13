@@ -1,0 +1,167 @@
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
+import Badge from "@/components/atoms/badge";
+import Icon from "@/components/atoms/icon";
+import { Button } from "@/components/ui/button";
+import { errorText } from "@/lib/presentation";
+import { api, post } from "@/services/api";
+import { policySources, processing, type PolicyDefinition, type PolicyRecord } from "@/types/policy";
+import PolicyEditor from "./policy-editor";
+import PolicyPreview from "./policy-preview";
+import "./policy.css";
+
+function PolicyOverview({ definition: d }: { definition: PolicyDefinition }) {
+  return (
+    <>
+      <dl className="field-grid">
+        <div><dt>Policy ID</dt><dd>{d.policy_id}</dd></div>
+        <div><dt>Version</dt><dd>{d.version}</dd></div>
+        <div><dt>Plan</dt><dd>{d.plan_id}</dd></div>
+        <div><dt>Effective date</dt><dd>{d.effective_date}</dd></div>
+        <div><dt>Service type</dt><dd>{d.service_type}</dd></div>
+        <div><dt>Service codes</dt><dd>{d.service_codes.join(", ")}</dd></div>
+      </dl>
+      {d.scope && <p className="mt-4"><strong>Scope</strong> · {d.scope}</p>}
+      {d.limitations && <p><strong>Limitations</strong> · {d.limitations}</p>}
+      <h2 className="mt-6 mb-3">Coverage criteria</h2>
+      <ol className="criterion-list">
+        {d.criteria.map(rule => (
+          <li key={rule.id}>
+            <div className="criterion-heading"><strong>{rule.id}</strong>
+              <span className="muted">p. {[rule.page, ...rule.supporting_pages].join(", ")}</span>
+            </div>
+            <p>{rule.text}</p>
+            {!!rule.required_documents.length && <p className="muted">Required · {rule.required_documents.join(", ")}</p>}
+            {!!rule.any_of.length && <>
+              <p>Any of the following</p>
+              <ul className="missing-list">{rule.any_of.map((text, i) => <li key={i}>{text}</li>)}</ul>
+            </>}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+type Change = "publish" | "retire" | "retry" | PolicyDefinition;
+
+function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => Promise<unknown> }) {
+  const { id, revision, status, definition, error_code } = policy;
+  const [dirty, setDirty] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const missingFields = !definition.title || !definition.policy_id || !definition.plan_id || !definition.version
+    || !definition.effective_date || !definition.service_type || !definition.service_codes.length || !definition.criteria.length;
+  const needsSave = status === "draft" && (dirty || missingFields);
+  const path = `/api/policies/${id}`;
+  const change = useMutation({
+    mutationFn: (action: Change) => {
+      if (typeof action !== "string") {
+        return api(path, { method: "PUT", body: JSON.stringify({ revision, definition: action }) });
+      }
+      return post(`${path}/${action}`, action === "publish" ? { revision, confirmed } : { revision });
+    },
+    onSuccess: async (_, action) => {
+      const messages = { publish: "Policy published", retire: "Policy retired", retry: "Extraction queued" };
+      toast.success(typeof action === "string" ? messages[action] : "Draft saved");
+      await reload();
+      setDirty(false);
+      setConfirmed(false);
+    },
+  });
+
+  return (
+    <section className="panel detail-panel min-w-0">
+      {definition.source === "cms" && (
+        <p className="mb-4 rounded-md bg-amber-50 p-3 text-amber-900">
+          CMS examples use demo service codes. A clinician must review each case.
+        </p>
+      )}
+      {processing(policy) && (
+        <p role="status">Preparing the draft. This page updates automatically. You can return to the library while you wait.</p>
+      )}
+      {status === "published" && (
+        <p role="status" className="mb-4 rounded-md bg-slate-50 p-3 text-sm">
+          {policy.index_status === "ready" ? "Search index ready for this version."
+            : policy.index_status === "retrying" ? "Indexing interrupted. The worker will retry automatically."
+            : "Preparing the search index. Review can continue using the original pages."}
+        </p>
+      )}
+      {status === "draft" && (
+        <>
+          {error_code && <p className="error-panel">AI extraction failed. Enter the details manually or retry extraction.</p>}
+          <PolicyEditor definition={definition} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
+            onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
+        </>
+      )}
+      {status === "failed" && (
+        <p className="error-panel">The PDF could not be read. Check the document and retry or upload a new PDF.</p>
+      )}
+      {(status === "published" || status === "retired") && <PolicyOverview definition={definition} />}
+
+      {error_code && (status === "draft" || status === "failed") && (
+        <Button variant="outline" className="mt-3" disabled={dirty || change.isPending}
+          onClick={() => change.mutate("retry")}>Retry extraction</Button>
+      )}
+      {(status === "draft" || status === "retired") && (
+        <div className="action-form stack">
+          {needsSave ? <p className="muted">Complete and save the draft before publishing.</p> : (
+            <label className="flex items-start gap-2">
+              <input className="policy-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+              I checked the PDF, coverage criteria, required documents and effective date for this version.
+            </label>
+          )}
+          <Button disabled={!confirmed || needsSave || change.isPending} onClick={() => change.mutate("publish")}>
+            {status === "retired" ? "Restore" : "Publish"}
+          </Button>
+        </div>
+      )}
+      {status === "published" && (
+        <div className="action-form">
+          <Button variant="outline" disabled={change.isPending} onClick={() => {
+            if (window.confirm("Retire this version? New analyses will no longer use it. Existing results will remain unchanged.")) {
+              change.mutate("retire");
+            }
+          }}>Retire</Button>
+        </div>
+      )}
+      {change.isError && <p className="error-panel mt-3" role="alert">{errorText(change.error)}</p>}
+    </section>
+  );
+}
+
+export default function PolicyDetail({ id }: { id: string }) {
+  const query = useQuery({
+    queryKey: ["policies", id],
+    queryFn: ({ signal }) => api<PolicyRecord>(`/api/policies/${encodeURIComponent(id)}`, { signal }),
+    refetchInterval: ({ state: { data } }) => data && (processing(data)
+      || (data.status === "published" && data.index_status !== "ready")) ? 3000 : false,
+    refetchOnWindowFocus: false,
+  });
+  const policy = query.data;
+  return (
+    <div className="wrap-anywhere">
+      <Link href="/policies" className="back-link"><Icon name="back" /> Policy library</Link>
+      {query.isError && <div className="error-panel" role="alert">
+        {errorText(query.error)} <Button variant="outline" onClick={() => void query.refetch()}>Reload</Button>
+      </div>}
+      {query.isPending && <p role="status" className="panel blank">Loading policy…</p>}
+      {policy && <>
+        <div className="page-heading case-heading">
+          <div>
+            <h1>{policy.definition.title || policy.filename}</h1>
+            <p>{policySources[policy.definition.source]} · {policy.filename}</p>
+          </div>
+          <Badge value={policy.status} />
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <PolicyReview key={policy.revision} policy={policy} reload={query.refetch} />
+          <PolicyPreview policy={policy} />
+        </div>
+      </>}
+    </div>
+  );
+}

@@ -5,15 +5,16 @@ export const accounts = [
   { id: "second-physician", label: "Second physician" },
   { id: "provider", label: "Provider" },
   { id: "other-provider", label: "Second provider" },
+  { id: "systemadmin", label: "System Admin" },
 ] as const;
 
 export type Account = typeof accounts[number]["id"];
-export type Capability = "intake" | "upload" | "review_documents" | "decide" | "copilot" | "unmask";
+export type Capability = "intake" | "upload" | "review_documents" | "decide" | "copilot" | "unmask" | "manage_policies";
 
 export interface Session {
   account: Account;
-  role: "intake" | "nurse" | "physician" | "provider";
-  capabilities: string[];
+  role: "intake" | "nurse" | "physician" | "provider" | "systemadmin";
+  capabilities: Capability[];
 }
 
 export interface Citation {

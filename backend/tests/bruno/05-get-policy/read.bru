@@ -1,0 +1,39 @@
+meta {
+  name: Read draft
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/policies/{{policyId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const record = res.getBody();
+  if (["pending", "extracting"].includes(record.status)) {
+    const polls = Number(bru.getVar("polls") || 0);
+    if (polls >= 180) throw new Error("Worker did not finish within six minutes");
+    bru.setVar("polls", polls + 1);
+    await bru.sleep(2000);
+    bru.runner.setNextRequest("Read draft");
+  } else {
+    if (record.status !== "draft") throw new Error("Could not read the test PDF");
+    bru.setVar("revision", record.revision);
+    bru.setVar("canRetry", record.error_code ? "yes" : "no");
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The uploaded policy has a history", function () {
+    expect(res.getBody().id).to.equal(bru.getVar("policyId"));
+    expect(res.getBody().history).to.be.an("array");
+    expect(res.getBody().index_status).to.equal("inactive");
+    if (res.getBody().status === "draft") expect(res.getBody().pages).to.have.lengthOf(2);
+  });
+}

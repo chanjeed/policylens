@@ -1,0 +1,20 @@
+meta {
+  name: Reject unknown account
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/session
+  body: json
+  auth: none
+}
+
+body:json {
+  {"account":"missing-account"}
+}
+
+assert {
+  res.status: eq 401
+  res.body.detail: eq account_unavailable
+}

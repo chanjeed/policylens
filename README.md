@@ -1,6 +1,6 @@
 # PolicyLens
 
-PolicyLens is a synthetic-data prototype for a health plan's prior-authorization workbench. Its two screens cover the deadline queue and the case review. FAX and portal submissions feed the same case model. The worker extracts evidence and suggests approval or clinical review. A physician records the final decision in this prototype.
+PolicyLens is a prior-authorization prototype for synthetic cases. Reviewers use a deadline queue and a case workspace. System administrators manage public and synthetic policies in a separate library. FAX and portal submissions feed the same case model. The worker extracts evidence and suggests approval or clinical review. A physician records the final decision.
 
 [Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [API endpoints (日本語)](docs/api-endpoints.md) · [RAG guide (日本語)](docs/rag.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
 
@@ -25,7 +25,17 @@ Run these commands in the same shell. Generate the password only when initializi
 
 The model checks expect the weights to be provisioned on the local Ollama service. The workbench is at http://localhost:3000 and OpenAPI at http://localhost:8000/docs. The database has no host port in Compose. Compose enables passwordless synthetic demo accounts, with the browser and API bound to loopback. Keep this profile local and use only synthetic or public data. The database password is an ephemeral shell variable. The API uses a process-local session signing key unless a sufficiently long signing secret is provided. A restart invalidates those sessions.
 
+## Manage policies
+
+Choose **System Admin** to open **Policy library**. This demo role cannot access cases. Use **Upload policy** for a public or synthetic PDF, check the proposed rules against every relevant page, complete the metadata, and save. **Test search** works on drafts. Confirm the review before **Publish**. The next analysis uses the published catalog. No image rebuild is needed for uploads.
+
+Compose applies Alembic migrations. Outside Compose, run `python -m alembic upgrade head` from `backend/` before starting the API and worker. A fresh database starts empty. Existing editions and case results survive the upgrade. Check the PDF, page references and required records before publishing. The worker builds a separate pgvector index for each published edition, including previously published versions. **Test search** shows **Hybrid · saved index** when it uses the saved embeddings. See the [library guide](docs/rag.md#方針ライブラリの管理).
+
+The policy detail response includes `index_status`. Analysis results record `policy_search` as `indexed` or `on_demand` when policy passages were retrieved. Patient embeddings remain transient.
+
 ## Reproduce the review flow
+
+Only for a disposable evaluation database, run `docker compose run --rm --no-deps migrate python -m app.policy_seed --fixtures` after migration to publish 20 labelled synthetic editions and stage up to 10 matching local Medicare PDFs as drafts. This opt-in command uses the test manifest. Skip it to evaluate extraction from PDFs alone.
 
 1. Prepare the image-only FAX and matching portal JSON from the tracked fixtures. Run once with a fresh output directory.
 

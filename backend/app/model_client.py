@@ -5,6 +5,7 @@ import math
 import os
 from collections.abc import Callable, Iterable
 from hashlib import sha256
+from itertools import batched
 from time import perf_counter
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
@@ -20,6 +21,10 @@ Schema = TypeVar("Schema", bound=BaseModel)
 
 class AnalysisUnavailable(Exception):
     """A local inference or OCR dependency did not return a usable result."""
+
+
+class EmbeddingTooLong(AnalysisUnavailable):
+    """Ollama rejected at least one passage in an embedding batch."""
 
 
 class OllamaClient:
@@ -82,7 +87,13 @@ class OllamaClient:
             return data
         except httpx.TimeoutException:
             raise
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError) as error:
+            if (
+                route == "/api/embed" and isinstance(error, httpx.HTTPStatusError)
+                and error.response.status_code == 400
+                and "input length exceeds maximum context length" in error.response.text.lower()
+            ):
+                raise EmbeddingTooLong("A passage exceeds the embedding context.") from None
             raise AnalysisUnavailable("Local model inference is temporarily unavailable.") from None
         finally:
             callback = audit or self.audit
@@ -145,6 +156,40 @@ class OllamaClient:
             return []
         if len(payload) > 64 or any(len(text) > 4_000 for text in payload):
             raise AnalysisUnavailable("Search passages exceeded the local embedding budget.")
+        try:
+            return self._embed_batch(payload, audit)
+        except EmbeddingTooLong:
+            return self._embed_segments(payload, audit)
+
+    def _embed_segments(self, payload: list[str], audit: Audit | None) -> list[list[float]]:
+        # Ollama rejects a whole batch without identifying the token-dense passage.
+        # Retry once in short, balanced segments of the already masked input.
+        segments = []
+        counts = []
+        for text in payload:
+            count = max(1, math.ceil(len(text) / 192))
+            counts.append(count)
+            for index in range(count):
+                start = len(text) * index // count
+                end = len(text) * (index + 1) // count
+                segments.append(text[start:end])
+
+        vectors = []
+        for batch in batched(segments, 64):
+            vectors.extend(self._embed_batch(list(batch), audit))
+
+        # Mean pooling keeps one vector per passage and retains the original page references.
+        result = []
+        offset = 0
+        for count in counts:
+            group = vectors[offset:offset + count]
+            if any(len(vector) != len(vectors[0]) for vector in group):
+                raise AnalysisUnavailable("Embedding dimensions changed between batches.") from None
+            result.append([sum(values) / count for values in zip(*group, strict=True)])
+            offset += count
+        return result
+
+    def _embed_batch(self, payload: list[str], audit: Audit | None) -> list[list[float]]:
         result = self._post(
             "/api/embed",
             {"model": self.embed_model, "input": payload, "truncate": False},

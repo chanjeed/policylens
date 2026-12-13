@@ -1,0 +1,24 @@
+meta {
+  name: Reject superseded draft
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/publish
+  body: json
+  auth: none
+}
+
+body:json {
+  {"revision":{{previousRevision}},"confirmed":true}
+}
+
+script:pre-request {
+  if (bru.getEnvVar("reviewed") !== "yes") bru.runner.skipRequest();
+}
+
+assert {
+  res.status: eq 409
+  res.body.detail: eq stale_revision
+}

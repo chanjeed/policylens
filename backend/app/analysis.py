@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .ocr import SourcePage, UnreadableDocument, read_pdf
 from .policy_search import (
-    Passage, Policy, demo_titles, effective_policies, load_policies, rank_passages, tokens,
+    Passage, Policy, demo_titles, effective_policies, load_policies, rank_passages, rank_with_queries, tokens,
 )
 from .privacy import as_date, dataset_root, known_identifiers, sanitize_text
 
@@ -361,13 +361,21 @@ def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]])
     return criteria
 
 
+def policy_passages(document_id: str, pages: list[str], selected: set[int] | None = None) -> list[Passage]:
+    return _passages([
+        {"document_id": document_id, "page": number, "text": text}
+        for number, text in enumerate(pages, 1)
+        if selected is None or number in selected
+    ])
+
+
 def _select_policy(case: dict, extracted: dict, effective: tuple[Policy, ...]) -> Policy | None:
     code = case.get("service_code") or _scalar(extracted, "service_code")
     if not code:
         return None
     candidates = [policy for policy in effective if policy.matches_service(code, case.get("service_type"))]
     if requested := case.get("policy_id"):
-        candidates = [policy for policy in candidates if policy.id == requested]
+        candidates = [policy for policy in candidates if policy.id.casefold() == requested.casefold()]
     if selected_version := case.get("policy_version"):
         candidates = [policy for policy in candidates if policy.version == selected_version]
     return candidates[0] if len(candidates) == 1 else None
@@ -409,9 +417,21 @@ def _initial_review(
         return result
     result["policy"] = {
         "id": policy.id, "version": policy.version, "plan_id": policy.plan_id,
-        "path": policy.path, "title": policy.title,
+        "path": policy.path, "title": policy.title, "source": policy.source,
     }
+    if policy.source != "synthetic":
+        # The demo covers selected indications only. A clinician must check the complete source.
+        result["review_flags"].append("public_policy_review_required")
     return result
+
+
+def _load_rules(policy: Policy, read_policy_pages: Callable[[str], list[str]] | None) -> list[Passage]:
+    if not policy.record_id:
+        return list(_policy_passages(dataset_root(), policy))
+    if read_policy_pages is None:
+        raise AnalysisUnavailable("The library reader is unavailable.")
+    numbers = {page for criterion in policy.criteria for page in (criterion.page, *criterion.supporting_pages)}
+    return policy_passages(policy.id, read_policy_pages(policy.record_id), numbers)
 
 
 def _model_input(
@@ -465,6 +485,8 @@ def analyze_case(
     model: OllamaClient | None = None,
     reader: Callable[..., list[SourcePage]] = read_pdf,
     policies: tuple[Policy, ...] | None = None,
+    read_policy_pages: Callable[[str], list[str]] | None = None,
+    read_policy_index: Callable[..., list[list[Passage]] | None] | None = None,
 ) -> dict:
     """Extract locally, rank sanitized evidence, then validate every model citation."""
     source, review_flags = _read_documents(documents, reader)
@@ -502,7 +524,7 @@ def analyze_case(
         return model.embed(batch, identifiers=identifiers, reference_date=reference,
                            recognized_titles=titles, audit=audit)
 
-    evidence = rank_passages(queries, passages, embed, mode=search_mode)
+    evidence, query_vectors = rank_with_queries(queries, passages, embed, mode=search_mode)
     result["retrieval"] = {
         criterion.id: [
             {"document_id": passage.document_id, "page": passage.page} for passage in ranked
@@ -511,8 +533,20 @@ def analyze_case(
     }
 
     if any(evidence):
-        rules = list(_policy_passages(dataset_root(), policy))
-        ranked_rules = rank_passages(queries, rules, embed, mode=search_mode, limit=len(rules))
+        ranked_rules = None
+        if policy.record_id and read_policy_index:
+            allowed = {n for c in policy.criteria for n in (c.page, *c.supporting_pages)}
+            ranked_rules = read_policy_index(
+                policy.record_id, queries, query_vectors, pages=allowed, mode=search_mode, limit=MAX_PASSAGES,
+            )
+        result["policy_search"] = "indexed" if ranked_rules is not None else "on_demand"
+        if ranked_rules is None:
+            rules = _load_rules(policy, read_policy_pages)
+            if not rules or len(rules) > MAX_PASSAGES:
+                result["review_flags"].append("policy_pages_require_manual_review")
+                result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria])
+                return result
+            ranked_rules = rank_passages(queries, rules, embed, mode=search_mode, limit=len(rules))
         payload, sources = _model_input(policy, pages, evidence, ranked_rules)
         selected = model.generate(
             Selections,

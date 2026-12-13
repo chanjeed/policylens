@@ -1,0 +1,15 @@
+meta {
+  name: Reject missing PDF
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/policies/00000000-0000-0000-0000-000000000000/pdf
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}

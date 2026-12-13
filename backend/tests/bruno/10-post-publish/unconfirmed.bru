@@ -1,0 +1,19 @@
+meta {
+  name: Require human confirmation
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/publish
+  body: json
+  auth: none
+}
+
+body:json {
+  {"revision":{{revision}}}
+}
+
+assert {
+  res.status: eq 422
+}

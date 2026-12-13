@@ -2,13 +2,14 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { ShieldCheck, UserRound } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
-import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, ApiError, post } from "@/services/api";
@@ -24,7 +25,8 @@ export function useWorkbenchSession() {
   return session;
 }
 
-export default function Workbench({ children }: { children: ReactNode }) {
+export default function Workbench({ children, library = false }: { children: ReactNode; library?: boolean }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [account, setAccount] = useState<Account>("intake");
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,14 @@ export default function Workbench({ children }: { children: ReactNode }) {
     },
   });
   const session = sessionQuery.data;
+  const managesPolicies = !!session?.capabilities.includes("manage_policies");
+  const home = managesPolicies ? "/policies" : "/";
+  const destination = managesPolicies ? "Policy library" : "Review queue";
+  const switching = !!session && managesPolicies !== library;
+
+  useEffect(() => {
+    if (switching && !busy) router.replace(home);
+  }, [switching, busy, router, home]);
 
   async function change(nextAccount: Account | null) {
     setBusy(true);
@@ -73,14 +83,14 @@ export default function Workbench({ children }: { children: ReactNode }) {
       <Toaster position="bottom-right" />
       <header className="masthead">
         <div className="masthead-content">
-          <Link className="wordmark" href="/" aria-label="PolicyLens review queue">
+          <Link className="wordmark" href={home} aria-label={`PolicyLens ${destination.toLowerCase()}`}>
             <span className="logo-mark"><Icon name="lens" width={22} height={22} /></span>
             <span>PolicyLens</span>
           </Link>
           {session && !busy && (
             <>
               <nav className="primary-nav" aria-label="Workbench">
-                <Link href="/"><Icon name="queue" /> Review queue</Link>
+                <Link href={home}><Icon name={managesPolicies ? "document" : "queue"} /> {destination}</Link>
               </nav>
               <div className="session-controls">
                 <select aria-label="Demo account" value={session.account} onChange={(event) => void change(event.target.value as Account)}>
@@ -105,7 +115,7 @@ export default function Workbench({ children }: { children: ReactNode }) {
       </header>
       <main id="main-content" className="workspace">
         {notice && <p className="error-panel" role="alert">{notice}</p>}
-        {busy || sessionQuery.isPending ? <p className="panel blank" role="status">Loading workbench…</p> : sessionQuery.isError ? (
+        {busy || switching || sessionQuery.isPending ? <p className="panel blank" role="status">Loading workbench…</p> : sessionQuery.isError ? (
           <section className="panel sign-in">
             <h1>Workbench unavailable</h1>
             <p>{errorText(sessionQuery.error)}</p>

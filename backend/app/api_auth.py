@@ -35,6 +35,7 @@ class Principal:
 _REVIEW = ("upload", "review_documents", "copilot")
 _PHYSICIAN = (*_REVIEW, "unmask", "decide")
 ACCOUNTS = {
+    "systemadmin": Principal("systemadmin", "systemadmin", ("manage_policies",)),
     "intake": Principal("intake", "intake", ("intake", "upload")),
     "nurse": Principal("nurse", "nurse", _REVIEW),
     "physician": Principal("physician", "physician", _PHYSICIAN),
