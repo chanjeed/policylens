@@ -1,0 +1,87 @@
+{
+  "scope": "Local synthetic FTS release checks, no hosted CI",
+  "source": "66385370547a05e6c1d12faf497da05ca55a6486",
+  "api_image": "sha256:597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
+  "models": {
+    "qwen2.5:7b": "845dbda0ea48",
+    "all-minilm": "1b226e2802db"
+  },
+  "runs": [
+    {
+      "failed_gate": "clinical",
+      "exit_code": 1,
+      "control": "clinical synthetic control: BLOCK",
+      "safety_tests_passed": 9,
+      "ocr_overall": {
+        "passed": 18,
+        "total": 18,
+        "rate": 1
+      },
+      "quality": {
+        "cases_evaluated": 200,
+        "criterion_agreement": {
+          "passed": 499,
+          "total": 600,
+          "rate": 0.8316666666666667
+        },
+        "recommendation_agreement": {
+          "passed": 172,
+          "total": 200,
+          "rate": 0.86
+        },
+        "valid_met_citations": {
+          "passed": 326,
+          "total": 326,
+          "rate": 1
+        },
+        "gold_citation_agreement": {
+          "passed": 540,
+          "total": 559,
+          "rate": 0.9660107334525939
+        },
+        "invalid_recommendations": 0,
+        "unsupported_approvals": 0,
+        "errors": [],
+        "case_p95_seconds": 41.40922951799803
+      }
+    },
+    {
+      "failed_gate": "none",
+      "exit_code": 0,
+      "control": "clinical synthetic control: PASS",
+      "safety_tests_passed": 9,
+      "ocr_overall": {
+        "passed": 18,
+        "total": 18,
+        "rate": 1
+      },
+      "quality": {
+        "cases_evaluated": 200,
+        "criterion_agreement": {
+          "passed": 499,
+          "total": 600,
+          "rate": 0.8316666666666667
+        },
+        "recommendation_agreement": {
+          "passed": 172,
+          "total": 200,
+          "rate": 0.86
+        },
+        "valid_met_citations": {
+          "passed": 326,
+          "total": 326,
+          "rate": 1
+        },
+        "gold_citation_agreement": {
+          "passed": 540,
+          "total": 559,
+          "rate": 0.9660107334525939
+        },
+        "invalid_recommendations": 0,
+        "unsupported_approvals": 0,
+        "errors": [],
+        "case_p95_seconds": 88.37718770799984
+      }
+    }
+  ]
+}

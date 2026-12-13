@@ -9,6 +9,12 @@ case "$gate" in
 esac
 
 evidence=".artifacts/evidence/$gate"
+# A stopped Docker daemon can leave partial reports. Keep previous runs outside
+# the directory uploaded by the workflow, including their old control markers.
+if [[ -d "$evidence" ]]; then
+  previous=$(mktemp -d ".artifacts/evidence/previous-$gate.XXXXXX")
+  mv "$evidence" "$previous/"
+fi
 mkdir -p "$evidence"
 finish() {
   local result=$?
@@ -74,15 +80,14 @@ case "$gate" in
     python3 ops/smoke.py | tee "$evidence/health.txt"
     docker compose exec -T ollama ollama show "${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}" > /dev/null
     docker compose exec -T ollama ollama show "${POLICYLENS_EMBED_MODEL:-all-minilm}" > /dev/null
-    docker compose exec -T api python -m pytest -q \
+    docker compose exec -T api python -m pytest -q -p no:cacheprovider \
       tests/test_quality_report.py tests/test_core.py | tee "$evidence/decision-safety.txt"
     docker compose exec -T api python -m evals.run_extraction \
       --enforce | tee "$evidence/extraction.json"
-    evaluation_status=0
+    # run_quality writes the same JSON to stdout, including failed evaluations.
+    # pipefail propagates both inference errors and an interrupted Docker exec.
     docker compose exec -T api python -m evals.run_quality --search-mode fts \
-      --output /tmp/policylens-quality.json --enforce || evaluation_status=$?
-    docker compose cp api:/tmp/policylens-quality.json "$evidence/quality.json"
-    test "$evaluation_status" -eq 0
+      --enforce | tee "$evidence/quality.json"
     ;;
 esac
 

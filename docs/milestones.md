@@ -103,7 +103,9 @@ ComposeのAPIに合成Eの画像PDFを送信し、202応答とPostgreSQL保存�
 
 ## 21 ローカル臨床安全ゲート
 
-`bash ops/check_release.sh clinical` が終了0。審査・採点テスト9件、OCR 18/18、200件で基準499/600・正解引用540/559・誤承認推奨0・エラー0を再確認。`FAILED_GATE=clinical python3 ops/verify_gate_control.py clinical` はBLOCK、終了1。GitHub Actionsでの失敗実行と昇格停止は未検証。
+M20で検証した `6638537` の `m20b2` イメージで `FAILED_GATE=clinical bash ops/check_release.sh clinical` を実行し、全件評価後のBLOCKと終了1を確認した。`FAILED_GATE=none` で同じゲートがPASS、終了0。[両実行の記録](evidence/m21-clinical.json) はそれぞれ審査テスト9件、OCR 18/18、合成200件で基準499/600、正解引用540/559、誤承認推奨・不正な推奨・エラー各0。実CIと後続ビルドの合否は含まない。
+
+途中で199件と198件しか完走しなかった実行と、Docker切断で中断した実行があった。いずれも不合格。再実行では別環境のモデル常駐が解消したことを確認してから開始した。判定しきい値は変更していない。古い結果の混入を防ぐため、直前の証跡を別ディレクトリに退避し、評価の標準出力から当回のJSONを保存する。接続失敗を模擬し、古い合格表示と評価ファイルが当回に残らないことも確認した。
 
 ## 24 障害復旧の事後記録
 
