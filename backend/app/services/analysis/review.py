@@ -13,6 +13,55 @@ UNRESOLVED_CONFLICT = re.compile(
 )
 OTHER_EPISODE = re.compile(r"\b(?:prior|previous|different|separate|unrelated) (?:episode|encounter)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:no|not|never|without|only|excludes?|denies|absent)\b", re.I)
+NUMBER_WORDS = "zero one two three four five six seven eight nine ten".split()
+NUMBER = r"(?:\d{1,4}|" + "|".join(NUMBER_WORDS) + ")"
+COUNT = re.compile(
+    rf"(?<![\w.\-])(?P<number>{NUMBER})"
+    r"[ -]+(?:(?:completed|qualifying|consecutive|separate) )?"
+    r"(?P<unit>week|day|month|visit|measurement|session)s?\b", re.I,
+)
+VISIT_PAIR = re.compile(
+    r"\b(?:initial|first) visit and (?:at |during )?(?:the |a )?(?:follow[ -]?up|second) visit\b", re.I,
+)
+VISIT_DAY = re.compile(r"\bday (\d+) (?:visit|review|appointment)\b", re.I)
+UNCERTAIN_COUNT = re.compile(
+    r"\b(?:less than|fewer than|under|planned|scheduled|pending|will be|up to|at most|nearly|almost)\b"
+    rf"|\b{NUMBER}\s*(?:-|–|to\b)\s*{NUMBER}\b",
+    re.I,
+)
+
+
+def _count_supported(rule: str, quote: str) -> bool:
+    """Check comparable counts on this path only. Do not infer elapsed time from dates."""
+    def value(match):
+        number = match["number"].casefold()
+        return int(number) if number.isdigit() else NUMBER_WORDS.index(number)
+
+    # Retain corroboration for quantities outside the supported units.
+    remaining = set(tokens(COUNT.sub(" ", rule)))
+    other_numbers = {term for term in remaining if term.isdigit() or term in NUMBER_WORDS}
+    if other_numbers and not other_numbers.issubset(tokens(quote)):
+        return False
+    for target in COUNT.finditer(rule):
+        unit = target["unit"].casefold()
+        required = value(target)
+        # In "day 0 visit", zero is the day index, not a count of visits.
+        evidence = VISIT_DAY.sub(" ", quote) if unit == "visit" else quote
+        if unit == "measurement" and re.search(r"\bmeasurements?\b", quote, re.I):
+            evidence = re.sub(r"\bresting observations?\b", "measurements", quote, flags=re.I)
+        counts = [value(m) for m in COUNT.finditer(evidence) if m["unit"].casefold() == unit]
+        if unit == "visit":
+            if VISIT_PAIR.search(quote):
+                counts.append(2)
+            days = {int(day) for day in VISIT_DAY.findall(quote)}
+            if days:
+                counts.append(len(days))
+        minimum = rule[:target.start()].casefold().endswith(("at least ", "minimum of "))
+        if not counts or any(n < required if minimum else n != required for n in counts):
+            return False
+        if UNCERTAIN_COUNT.search(quote):
+            return False
+    return True
 
 
 def _match_excerpt(passage: Passage, value: str | None) -> str | None:
@@ -67,12 +116,12 @@ def _needs_corroboration(policy, criteria):
                 for path in rule.any_of for sentence in sentences
             ):
                 return True
-        numbers = set(re.findall(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b",
-                                 rule.text.casefold()))
-        if numbers and not rule.any_of and not numbers.intersection(tokens(quote)):
-            return True
-        terms = set(tokens(item["criterion_text"])) - {"note", "documents", "records", "clinician", "documented"}
-        if len(terms & set(tokens(quote))) < 2:
+        terms = set(tokens(item["criterion_text"])) - {
+            "note", "documents", "records", "clinician", "documented", "least", "completed",
+            "current", "episode", "week", "weeks", "visit", "visits", "days", "months",
+        }
+        overlap = terms.intersection(tokens(quote))
+        if not any(term not in NUMBER_WORDS and not term.isdigit() for term in overlap):
             return True
     return False
 
@@ -84,7 +133,7 @@ def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]])
     criteria = []
     for criterion, passages in zip(policy.criteria, evidence, strict=True):
         outcomes = []
-        for path_id, _ in _paths(criterion):
+        for path_id, path_text in _paths(criterion):
             finding = resolved.get(path_id)
             passage = next((p for p in passages if finding and p.key == finding.passage), None)
             excerpt = _match_excerpt(passage, finding.excerpt) if passage and finding else None
@@ -92,6 +141,8 @@ def _validate(policy: Policy, findings: Findings, evidence: list[list[Passage]])
                 outcomes.append(("unclear", None))
             else:
                 status = _check_evidence(policy, criterion, excerpt, finding.result)
+                if status == "met" and not _count_supported(path_text, excerpt):
+                    status = "unclear"
                 outcomes.append((status, {"document_id": passage.document_id,
                                                  "page": passage.page, "excerpt": excerpt}))
         # Any verified path suffices. A negative requires evidence against every path.

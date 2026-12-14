@@ -5,11 +5,75 @@ from datetime import date
 from app.core.paths import ROOT
 from unittest.mock import patch
 
+import pytest
+
+from app.services.analysis.review import _finalize_review
 from app.services.analysis.pipeline import Finding, Findings, Selections, _check_evidence, _resolve, _sources, _validate, analyze_case
 from app.services.policies.search import Passage, load_policies, rank_passages
 
 DATASET = ROOT / "dataset" / "synthetic_policies"
 POLICY = next(policy for policy in load_policies() if policy.id == "SYN-001")
+
+
+def review_met_quote(rule, quote, alternatives=()):
+    criterion = replace(POLICY.criteria[1], text=rule, any_of=alternatives)
+    policy = replace(POLICY, criteria=(criterion,))
+    source = Passage("P1", "doc", 1, quote)
+    finding = Finding(criterion_id=criterion.id + ("-1" if alternatives else ""), result="met",
+                      passage="P1", excerpt=quote)
+    result = {"review_flags": [], "missing_fields": [], "recommendation": "manual_review"}
+    return _finalize_review(result, policy, Findings(findings=[finding]), [[source]])
+
+
+@pytest.mark.parametrize("quote", [
+    "The wound was measured at the initial visit and at the follow-up visit.",
+    "The wound was measured at 2 visits.",
+    "Wound dimensions were recorded at two separate visits.",
+    "Wound dimensions were recorded at the day 0 visit and again at the day 14 review.",
+])
+def test_equivalent_visit_counts(quote):
+    result = review_met_quote("The note documents that the wound was measured at two visits.", quote)
+    assert result["recommendation"] == "approve"
+    assert result["criteria"][0]["citation"]["excerpt"] == quote
+
+
+@pytest.mark.parametrize("quote", [
+    "The wound was measured at one visit.",
+    "The wound was measured at the initial visit only.",
+    "The wound was measured once. The follow-up visit is scheduled.",
+    "The wound was not measured at two visits.",
+    "The wound was measured at two visits during a prior episode.",
+    "Two measurements of the wound were recorded at one visit.",
+    "The wound was measured at the day 1 visit and at the day 1 review.",
+])
+def test_visit_count_requires_support_despite_positive_model_result(quote):
+    outcome = review_met_quote("Wound measured at two visits.", quote)
+    assert outcome["recommendation"] == "manual_review"
+
+
+@pytest.mark.parametrize("duration,expected", [
+    ("five weeks", "manual_review"), ("5 completed weeks", "manual_review"),
+    ("5 to 6 weeks", "manual_review"), ("less than six weeks", "manual_review"),
+    ("six days", "manual_review"), ("6 weeks", "approve"), ("eight weeks", "approve"),
+])
+def test_duration_on_standalone_and_alternative_paths(duration, expected):
+    rule = "At least six completed weeks of conservative care."
+    quote = f"Conservative care continued for {duration}."
+    for alternatives in ((), (rule, "A new motor deficit.")):
+        assert review_met_quote(rule, quote, alternatives)["recommendation"] == expected
+
+
+def test_one_meaningful_shared_word_is_sufficient_but_an_unrelated_quote_is_not():
+    rule = "The note specifies a measurable mobility goal."
+    assert review_met_quote(rule, "The goal is to walk 100 meters independently.")["recommendation"] == "approve"
+    assert review_met_quote(rule, "The note includes a phone number.")["recommendation"] == "manual_review"
+
+
+def test_resting_measurement_count_is_not_a_visit_count():
+    rule = "Two qualifying measurements obtained at rest."
+    quote = "The two resting observations from initial and repeat measurements were qualifying."
+    assert review_met_quote(rule, quote)["recommendation"] == "approve"
+    assert review_met_quote(rule, "Two visits and one qualifying measurement.")["recommendation"] == "manual_review"
 
 
 def test_grounded_quote_alone_does_not_establish_current_request():
