@@ -1,0 +1,71 @@
+# Repository structure
+
+## Purpose
+
+PolicyLens contains the capstone brief and the source and synthetic policy datasets.
+
+## Directory structure
+
+```text
+docs/
+├── architecture.md
+├── business-design.md
+├── milestones.md
+├── PolicyLens_User_Manual_EN.pdf
+└── user-manual/
+    └── screens/
+backend/
+├── alembic/
+├── app/
+├── evals/
+└── tests/
+    ├── bruno/
+    ├── bruno-documents/
+    ├── bruno-fhir/
+    └── bruno-requests/
+frontend/
+├── app/
+│   ├── cases/
+│   └── policies/
+├── components/
+│   ├── atoms/
+│   ├── organisms/
+│   ├── providers/
+│   └── ui/
+├── lib/
+├── services/
+├── tests/
+└── types/
+ops/
+scripts/
+dataset/
+├── fax_packets/
+│   ├── packets/
+│   └── pilot/
+├── current_lcd/
+│   └── current_lcd_csv/
+├── historical_decisions/
+├── lcd_pdf/
+├── member_history/
+│   ├── csv/
+│   └── fhir/
+├── pa_requests/
+│   └── generated/
+└── synthetic_policies/
+    ├── evaluation/
+    └── pdf/
+```
+
+## Notes
+
+The proposed application and production architecture is documented in [docs/architecture.md](../../docs/architecture.md). Business workflows, roles, stories, and screens are documented in [docs/business-design.md](../../docs/business-design.md).
+
+The synthetic dataset includes the editable policy source, PDF builder, and indexing manifest. The evaluation directory stores labelled cases and clinical attachments.
+
+The fax dataset contains a deterministic image-only PDF builder, a Vision OCR checker, and the pilot and full packet batches.
+
+The synthetic PA dataset joins local Synthea, policy, and fax inputs and exports portal and FHIR R4 intake payloads, a shared verification manifest, and clinical intake PDFs.
+
+The historical decisions folder contains the deterministic CSV generator and the synthetic decision history.
+
+The member history dataset contains a 2,000-member Synthea cohort with matching CSV and FHIR R4 exports. The fax packets, PA fixtures, and historical decisions now reference this shared cohort.

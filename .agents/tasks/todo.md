@@ -1,0 +1,849 @@
+# PolicyLens の実装
+
+## ポリシー抽出の進捗 ExecPlan
+
+管理者が一覧・詳細で処理段階、経過、予測の有無、再試行、失敗理由を確認できるようにする。
+
+### Progress
+
+- [x] Ollama の150秒の応答待ちと自動再試行を確認。
+- [x] backend/app の抽出イベントから段階と時刻を返し、frontend のポリシー画面で完了を通知する。
+- [x] 隔離テスト、ビルド、模擬APIでの画面確認を実施。
+
+### Review
+
+隔離pytest 46件、型検査、Next.jsビルド、模擬APIのモバイル画面テスト、差分検査に合格。3000番に反映し、画面・API・DBの疎通と既存下書きの保持を確認。実モデルでの再抽出は未実施。
+
+### Decisions and validation
+
+DB構造と推論制限は維持する。成功実績が不足する場合は予測せず、試行の待機上限を明示する。backend でポリシー関連の pytest を実行し、frontend で Next.js をビルドして一覧・詳細の更新を確認する。処理中のレコードは変更しない。
+
+## Copilot の質問時検索 ExecPlan
+- [x] 既存の権限・回答形式・マスク・ローカル推論を確認。
+- [x] Ollama Function Calling、現行版の診療記録とポリシーの質問時検索、出典検証、障害時の従来回答を実装。
+- [x] 権限、他案件隔離、不正呼び出し、引用、実モデル、回帰を検証。DB変更なし。
+### Review
+隔離DBの全pytestで157件合格、2件スキップ（任意CMS資料と実モデル）。別途 LIVE_COPILOT=1 で Qwen2.5 7B と all-minilm を使用し、合成資料の6週間と2ページ目を確認。実モデル1件45.78秒、P95未測定。画面操作と実データは未検証。
+
+## 申請内容による重複照合 ExecPlan
+目的は手入力の外部番号なしで同一申請を一件として扱い、別患者の資料混在を防ぐこと。
+### Progress
+- [x] 受付経路と非同期 OCR、権限境界を調査。
+- [x] backend/app の受付と解析完了時に同じ照合を行う。元の受付時刻、期限、資料、再送先を保持する。
+- [x] 受付専用の候補確認と統合・別件処理、Provider フォームの更新。
+- [x] 隔離 DB で pytest、フロント型検査、差分確認。結果を Review に記載する。
+### Review
+pytest 153件合格、任意の Medicare PDF がないため1件スキップ。合成FAXの実OCR、別件・統合・再送、SQLiteの移行・切り戻し・再移行、型検査、模擬APIのPlaywrightを確認。稼働DBは未変更。PostgreSQL並行負荷と実API接続の通し画面テストは未実施。
+### Decisions
+FAX の受付は OCR 待ちにしない。統合元は参照用に残し、キューから除く。別件判定を保存する。既存DBへの適用は行わず、移行前にバックアップし、復旧は同一時点のDBとアプリを使う。
+
+## Policy PDF の審査基準抽出
+- [x] 既存の下書き形式で原文に合致する OR 分岐と引用付き補足ページを抽出し、不確実な候補は空欄にする。
+- [x] 医学的承認の分離を将来案として業務設計に記載する。現行権限は維持する。
+- [x] 抽出の正常系・誤引用・従来形式を pytest で確認し、関連テストと差分を確認する。
+
+### Review
+隔離コンテナ内の pytest で抽出13件合格、バックエンド全体142件合格・1件スキップ。対象の git diff --check は問題なし。モデル応答は模擬し、実モデルの精度は未検証。
+
+## AI分析の再実行 ExecPlan
+受付・看護師・医師が現行版の失敗ジョブのみ再投入できる。新規ジョブ・資料版・閲覧権限は増やさない。期限と手動審査を維持する。
+- [x] ジョブ状態を案件詳細に表示し、版・権限・進行状態の確認と監査を同一トランザクションで行う。
+- [x] 失敗→再投入→完了、重複、権限、旧版、終了案件をAPIと画面で検証する。
+
+### Review
+pytest 139件、型検査、差分確認、英語PDF生成に合格。隔離環境で合成失敗ジョブの受付ボタン→202→queued→ワーカー完了→自動表示を確認。デモAPI再起動後、直近案件で3ロールの再実行可否を確認。既存案件の再投入やLLM障害の復旧は未実施。
+
+## 受付用FAXの最小開示 ExecPlan
+旧ページ取得を廃止する。受付・未確定・デモ明示有効・現行版・出典一致の条件で、検証済みのコードまたは緊急度だけをPNGで返す。識別子と曖昧な領域は拒否。停止はプレビュー設定を0に戻す。
+- [x] OCR抽出元の記録、限定画像API、UI、説明を更新する。
+- [x] 合成PDF、権限、旧URL、複数資料、ブラウザ、型検査と全pytestを検証し、対象差分だけコミット・pushする。
+
+### Review
+572184d。対象版99件、作業版125件のpytest、両方の型検査、Playwrightの限定表示・訂正・モバイル・ロール変更に合格。デモAPIとワーカーを再起動し旧経路廃止を確認。英語PDF 18ページを更新。OCR画像検証は合成データのみ。
+
+## Case Copilot 案件概要 ExecPlan
+既存の案件表示と同じ権限・マスクで、現在の案件を英日質問から確認する。DB移行や外部推論は不要。従来の期限一覧と根拠照会を維持する。
+- [x] case_infoをAPI、履歴、画面の質問例に追加。個人識別子、旧版、他案件の混入を防ぐ。
+- [x] 対象テスト、全pytest、型検査、隔離APIでの画面表示と履歴を確認。
+
+### Review
+pytest 124件合格、pnpm typecheck、git diff --check、node --check合格。検証APIとPlaywrightで看護師の案件概要、サービス名、マスク、未確定ポリシー、根拠と期限一覧を含む3意図の履歴を確認。既存デモAPIの入替は未実施。
+
+## MedCPT 審査統合 ExecPlan
+臨床根拠だけを6件から4件へ再順位付け。明示設定で有効化し、設定解除で戻す。権限、公開ポリシー、原本、既存デモは維持。
+- [x] 評価コードを共通化し、障害時と順位・引用をテスト。
+- [x] 合成案件で画面の根拠とAI下書きを検証し、判断と限界をADRに記録。
+
+### Review
+118 passed。合成MRIで引用、マスク済みPDF、AI下書きと承認制御を確認。実行条件と未検証範囲はADR 8を参照。
+
+## 検索モデル比較 ExecPlan
+
+目的は合成案件で根拠ページ検索の品質と負荷を比較すること。既定のOllamaとDBを維持し、環境変数を戻して復旧可能にする。
+- [x] 1. ローカルモデル切替と索引分離を実装しテストする。
+- [x] 2. 合成根拠と正解位置を拡充し検証する。
+- [x] 3. 同じ候補で3モデルの検索精度を測る。
+- [x] 4. 再順位付けの差分を測る。
+- [x] 5. 精度、時間、メモリを記録し採用を判断する。
+
+### Review
+116 passed（既存のStarlette警告1件）。合成72問で全6構成を実測。詳細はdocs/retrieval-evaluation.md。検索順位を重視する次期候補はMedCPTと再順位付け。実環境の既定値は維持。
+
+## AIによる追加資料依頼文の作成 ExecPlan
+
+目的：選択した不足候補と該当する公開基準から1通の英文をプレビューする。ローカル推論のみ。臨床担当者が編集して明示承認するまで発行しない。
+- [x] 1. 案件詳細の候補IDとPOST composeを追加し、権限・版・選択内容を生成前後に確認する。
+- [x] 2. 現行のRAG結果と公開基準を使用し、モデル停止時は重複しない定型文に切り替える。画面で出典と生成状態を表示。
+- [x] 3. pytest、ブラウザ、型検査、ビルドで不正選択・再生成・承認と実際の英文を検証し、手順書を更新する。
+
+判断：選択だけでは推論せず、明示操作で生成。原文・個人識別子・自由記述を送らない。DB移行なし。生成停止時も通常の手動編集を利用できる。
+
+### Review
+
+pytest 107件、型検査・ビルド、依頼・回答・再審査、選択変更・競合・定型文への復帰を確認。隔離した合成案件のFastAPIと実機Ollamaをブラウザにつないで生成・編集・承認必須を確認。通常デモでは別デモのモデル稼働によりメモリ不足で再試行もtemplateとなり、AI出力を要求するテストは未通過。他デモの停止・設定変更なし。PDF全47ページの寸法と26・27ページの注釈を確認。
+
+## 受付の抽出項目を直接編集する ExecPlan
+
+- [x] 表示を一つに集約し、修正可能な項目だけ選択して開けるようにする。未入力・マスク・信頼度を区別し、既存の保存APIと権限を維持する。
+- [x] 型検査、ビルド、ブラウザで複数編集、破棄、再試行、保存、FAXと他ロールを確認する。
+- [x] 英語版の操作説明と画像を更新してPDFを検査する。
+
+DB移行なし。問題時は表示コンポーネントを従来のフォームに戻せる。
+
+### Review
+
+型検査・本番ビルド、provider-portal、fax-preview、browser-smoke、information-requests 合格。単独取消、破棄、マスク、複数項目PATCH、保存失敗後の再試行と再読込を確認。共有ワーカーの処理待ちでFAXテストが時間切れとなり、待機上限を他の解析テストと合わせて単独で再確認した。PDF全47ページのA4確認と18・20ページの画像確認を実施。
+
+## 照合理由と依頼プレビュー ExecPlan
+
+目的は受付で不足の理由と次の作業を判断でき、臨床担当者が依頼候補の文面を作成前に読めること。閲覧・承認権限は維持する。
+- [x] DB照合条件を案件詳細に反映し再解析時の古い警告を解消
+- [x] 内部確認、事務不足、臨床資料を区別し、候補がない理由と文面を表示
+- [x] API・ブラウザで権限、訂正、下書きと発行を検証し英語版手順を更新
+既存APIへの追加のみ。問題時は表示変更を戻して既存の手動確認に切り替える。
+
+### Review
+
+pytest 98件、Bruno 14件、型検査・ビルド、FAX訂正と依頼回答のE2E合格。AI解析済み合成案件で臨床候補表示と受付・Provider非表示を確認。英語版PDF 47ページのA4検査と追加ページの表示を確認。デモプランは仮の値で送信前に内部確認が必要。
+
+## 追加資料依頼（2026-12-13）ExecPlan
+
+目的は受付下書きを任意にし、臨床承認を維持して同一案件で再審査すること。外部送信なし。既存の解析と公開済み要件から根拠付き候補を作り、内部エラーは依頼対象外とする。
+- [x] 1. APIで臨床直接作成、確認必須、版競合と閲覧制御を検証。臨床下書きの識別列を追加。
+- [x] 2. 候補生成と編集画面を接続。編集時は確認を解除。
+- [x] 3. pytest、型検査、Bruno、ブラウザで受付経由と直接発行、回答後の再解析と期限維持を確認し文書に反映。
+復旧時は発行を停止し、追加列を保持したまま閲覧制御を確認してから再開する。
+
+### Review
+
+0007 適用済み。pytest 86件、Bruno 14件（17 assertions）、型検査、ビルド、Playwright 依頼・FAX 合格。合成データで臨床直接発行と受付経由の再審査を確認。依頼文は既存解析とテンプレートから作成し、自由記述は人が確認する。
+
+## 受付の複数項目修正（2026-12-13）ExecPlan
+
+### Purpose / Context and Orientation
+
+Overview の受付訂正でフィールド選択をなくし、現在値を見ながら変更分をまとめて保存する。権限と既存のPATCH契約は保持する。
+
+### Progress
+
+- [x] 受付に提供される値・マスクと保存時の制約を確認。
+- [x] フォーム、表示説明、複数変更と保存失敗時のブラウザ試験を更新。
+- [x] 実画面・型・ビルドの検証。
+
+### Plan of Work / Interfaces and Dependencies
+
+frontend の case-detail.tsx から case-actions.tsx へ案件詳細を渡す。編集した値のみを案件ごとに保持し、変更を1回のPATCHで送信する。受付の既存権限とマスクを保持。
+
+### Concrete Steps / Validation and Acceptance
+
+pnpm typecheck、PlaywrightでPortal・FAXの初期表示、複数変更、再読込、エラー時の再試行、非表示項目の保持、モバイル、他ロールを確認。pnpm build、差分確認。
+
+### Surprises & Discoveries / Decision Log / Idempotence and Recovery
+
+識別子は伏字、診療日は相対表示のため登録済みと示し、変更時のみ入力する方針を利用者が選択した。期限延長や空値での削除は不可。サーバーやDBへの変更なし。
+
+### Review / Outcomes & Retrospective
+
+2026-12-13 pnpm typecheck、pnpm build、provider-portal、fax-preview、information-requests、browser-smoke、git diff --check 成功。合成申請でマスク3項目を保持・置換し、保存後の再マスク、変更項目のみの一括PATCH、通信エラー時の入力保持、緊急化時の期限更新、390px表示を確認。英語マニュアルの18〜19ページの手順と画像3点を差し替え、全44ページのA4生成と該当2ページの表示を確認。権限・API変更、コミットなし。
+
+## PDFから公開版の検索用ベクトルを作成（2026-12-13）ExecPlan
+
+### Purpose / Context and Orientation
+
+原本PDFから下書きを抽出し、管理者が確認した公開版の本文だけを永続化して検索に使う。患者資料は案件別に扱う。現行ツリーのライブラリ機能を含め、別件のFAXプレビュー・追加資料依頼は対象から分離する。
+
+### Progress
+
+- [x] 公開、審査、現在のDB・モデル・履歴の調査。
+- [x] 版ごとの索引、登録、再試行、検索経路、画面、テストと運用資料を実装。
+- [x] 単体・DB・実モデル・ブラウザ、独立した対象差分の検証とpush確認。
+
+### Plan of Work / Interfaces and Dependencies
+
+既存のAlembic、pgvectorとOllamaを使う。起動時の正解データ自動登録を外す。公開版のPDFページを分割し、版・モデル・分割方式別にワーカーで保存。既存公開版も対象。審査では指定ページに限定して検索し検索語だけベクトル化。未完成時は従来経路を維持。承認と退役は管理者が実行。
+
+### Concrete Steps / Validation and Acceptance
+
+pytest、Bruno、型検査、ビルド、Playwright。隔離DBにalembic upgrade head、合成PDFの抽出、確認・公開、索引再利用、ページと版の分離、失敗復旧、providerへの反映。作業中の他差分なしで検証しgit diff --cached --check、リモート照合。
+
+### Surprises & Discoveries / Decision Log / Idempotence and Recovery
+
+別作業の0004は既存ローカルDBに適用済み。履歴を書き換えず0003から分岐しローカルで合流。既存の公開・退役・案件記録を維持する加算移行とし、旧アプリへの切戻しは追加列・表を残して行える。テスト専用DBで事前確認する。
+
+### Review / Outcomes & Retrospective
+
+2026-12-13 作業ツリー74件、独立差分60件、実PostgreSQLの版・ページ別検索、SQLiteとPostgreSQLの新規移行、Brunoの権限・下書き、Playwrightの管理者・申請者、型検査・本番ビルド成功。隔離DBで白内障PDFから実機で3基準を抽出。ページ内の書類名が別基準に付いたため引用文と再照合して回帰試験追加。人の確認を模したテスト用の補完・公開から審査まで確認。デモ環境で20公開版・58文章・384次元の索引、重複ロードによる失敗後の再解析、腰椎MRI案件の indexed・2呼出・3基準met を確認。別環境との7Bモデルのメモリ競合は再発しうる。テスト下書きはデモに残し、業務判断・公開は行わない。別作業の0004とローカル合流0006は未追跡で維持。対象69ファイルを ceddd64 でコミットし origin/codex/policylens と一致。
+
+## Provider の必要書類案内（2026-12-13）ExecPlan
+
+### Purpose / Context and Orientation
+
+Request formでPlan IDとService codeを入力すると、適用ポリシーに設定された資料の種類と未選択分が分かるようにする。書類の内容は受付後に既存のワーカーが確認する。案内は受付、AI判断、正式な追加依頼を発生させない。
+
+### Progress
+
+- [x] 2026-12-13 受付・ポリシー検索と審査、未コミット変更を確認。
+- [x] 2026-12-13 公開版の必要書類に限定した照会APIと権限・版選択・監査試験を追加。
+- [x] 2026-12-13 PDFとの対応付け、未確認時の明示的な送信、入力変更時の再確認を実装。
+- [x] 2026-12-13 実ブラウザと回帰テスト。追加資料の回答・再分析・医師の決裁まで確認。
+- [x] 2026-12-13 資料更新、対象差分の独立検証、commitとpushを確認。
+
+### Plan of Work / Interfaces and Dependencies
+
+backend/app の policy_candidates を再利用しサーバー時刻で有効版を選択。照会は2項目のみでケース作成やAI呼出しなし。frontend/components/organisms/intake.tsx のフォームだけに追加し、同じPDFの複数用途を許可する。対応付けは画面内の申告に限定し既存の添付データを送る。
+
+### Concrete Steps / Validation and Acceptance
+
+backend で python -m pytest -q tests/test_api.py、全テスト、Bruno、frontend で pnpm typecheck、pnpm build、node tests/provider-portal.mjs と新規試験を実行。DEMO-HEALTH / SYN-SVC-001 の2種類、未設定・複数候補・通信失敗、警告後の送信、期限、キュー、他チャネルと資料依頼の回帰を合成データで確認。git diff --cached --check と追跡先を確認する。
+
+### Surprises & Discoveries / Decision Log / Idempotence and Recovery
+
+2026-12-13 作業ツリーには公開版DBと正式依頼の未コミット実装あり。リポジトリの同梱版と両方で検証する。照会は安全に再試行でき、照会不可でも送信できる。DB移行不要。切り戻しは旧画面とAPIに戻せばよい。
+
+### Review / Outcomes & Retrospective
+
+2026-12-13 作業ツリーでバックエンド70件、Bruno 4リクエスト・8アサーション、型検査、本番ビルドが成功。実ブラウザで未選択時の確認・取消、期限、1ファイルの複数指定、入力変更、390px表示、照会失敗時の受付、既存チャネル、追加資料の依頼・回答と再審査を確認。英語版マニュアルの10〜11ページをローカル更新。コミット対象だけの別ディレクトリでバックエンド40件と型検査が成功。合成PDFでテストモデルの根拠が欠けると unclear / manual_review になることを両環境で確認。実機の7BモデルはDockerのメモリ不足で生成できず、添付案件は Needs review に残った。実モデルでの生成成功は未確認。対象15ファイルのみ c0d9a0b でコミットし、origin/codex/policylens と一致。作業中の他機能・マニュアル一式はコミット対象外。
+
+## FHIR R4 / Da Vinci PAS 申請の取込（2026-12-13）ExecPlan
+
+### Purpose / Context and Orientation
+
+電子カルテ相当の合成申請を既存の受付権限で受け、通常の案件として審査できるようにする。dataset/pa_requests/fhir.py は R4 collection、backend/app/workflow.py は提供者と受付番号で案件を照合する。既存の作業中の変更は分離する。
+
+### Progress
+
+- [x] 2026-12-13 受付、合成Bundle、権限、再送条件を確認。
+- [x] 2026-12-13 R4の単一サービス、参照整合性、添付、受付応答と誤投入防止を実装。
+- [x] 2026-12-13 入力画面と合成例、操作手順と設計を更新。
+- [x] 2026-12-13 API・ブラウザ・回帰とコミット対象単独で検証し、対象だけをcommit、push。
+
+### Plan of Work / Interfaces and Dependencies
+
+backend/app/fhir.py で外部取得なしに解決し、main.py の Claim/$submit から workflow.intake_json を fhir チャネルで呼ぶ。ClaimResponse は受付のみ。frontend/components/organisms/intake.tsx でファイルと貼り付けを扱う。既存のPydantic、DB、ジョブを使用する。
+
+### Concrete Steps / Validation and Acceptance
+
+backend で python -m pytest -q tests/test_api.py、全体のpytest、Bruno、frontend で pnpm typecheck、pnpm build、node tests/fhir.mjs。合成申請の表示、追跡、同一再送、他Provider拒否、不正参照・形式で案件なしを確認する。git diff --cached --check と追跡先の確認を行う。
+
+### Surprises & Discoveries / Decision Log / Idempotence and Recovery
+
+Portalは未知の項目を無視するためresourceTypeの誤送信を拒否する。2026-12-13 既存の再送制御とデモ認証を維持。外部URLのみのPDFは取込を中止しインライン化して再試行。移行なしで切り戻せる。実環境やPAS全体の適合認証は範囲外。
+
+### Review / Outcomes & Retrospective
+
+2026-12-13 合成申請2,500件を検証用に変換し、うち相対パスのPDF 2,431件は検証側で埋め込んだ。重複250組の共通項目とPDFハッシュが一致。作業ツリーのpytest全69件、Bruno 4件、型チェック、実ブラウザのFHIR・Provider・既存スモーク・FAXが成功。合成方針20版と評価200件を確認。追跡対象のみの隔離環境でpytest全39件、型とWebpack本番ビルド成功。共有node_modulesが検証ディレクトリ外でstandalone出力に27件の警告あり。未登録のローカル英語版は11ページに実画面を追加し、A4全43ページとリンク52件を検査。FHIR変更18ファイルをf8d6ef2としてpushしorigin/codex/policylensと照合済み。
+
+## Providerの申請フォーム（2026-12-13）
+
+### 目的・範囲
+
+Providerは画面入力とPDF添付から既存のポータル受付APIへ申請する。所属先は現在の認証情報から確定し、受付権限とFAXの既存操作を維持する。JSONの取込はデモ・連携試験用に残す。
+
+### 完了条件と検証
+
+- [x] Providerの入口と入力フォームを実装し、入力値、診断コード、添付の検証と送信を確認する。
+- [x] 実デモで合成データの登録、追跡、ロール境界、JSON・FAX回帰、モバイル幅と型・ビルドを確認する。
+- [x] 英語版マニュアルの案内を実画面に合わせ、以前からの未コミット作業と今回の変更を分離する。
+- [x] 今回の変更だけで成立することを検証し、承認されたコミットと現在の追跡ブランチへのpushを確認する。
+
+### Review
+
+2026-12-13　Providerの通常・迅速申請、任意項目なし、診断コードとPDF検証、添付の復元、390px表示、同内容JSON再送の重複防止、別Providerからの閲覧拒否を確認。既存のfax-preview.mjs、browser-smoke.mjs、pnpm typecheck、pnpm build、git diff --cached --checkに合格。コミット対象だけの書き出しでも型・Webpackビルドと専用SQLite上での実ブラウザ試験に合格。分離環境は既存node_modulesを参照したため単独配布用ファイルの追跡に警告があり、通常環境の本番ビルドは正常。フォーム・入口・Playwright試験・frontend READMEのみを4788feeとしてpushし、origin/codex/policylensの先頭と一致。未登録だったマニュアルはローカルで9・10・15・41ページを更新し、全42ページ・リンク51件と図中番号を検査した。
+
+## 追加情報依頼・回答・再審査（2026-12-13）ExecPlan
+
+### Purpose / Context
+
+既存の案件概要から依頼内容と回答期限を確認し、割当ProviderへPolicyLens内で発行する。回答・追送の後は同じ案件の最新版を再分析し、担当者が再審査する。外部通知や自動決裁は行わない。
+
+### Progress
+
+- [x] Alembic 0004、案件別の依頼履歴、発行・回答API、監査、競合防止を実装し、ロールと版を検証する。
+- [x] 受付・臨床担当・Providerの画面、受信一覧、回答履歴をつなぎ、型と本番ビルドを確認する。
+- [x] 専用デモで合成案件を使い、依頼、回答、再分析、再審査、期限維持、アクセス境界を確認する。
+- [x] API仕様・テスト・ローカルmemoryを更新し、検証結果と制限を記録する。
+
+### Plan of Work / Validation
+
+backend/app で案件をロックし、依頼は案件・文書版単位で一意にする。回答の保存、PDF追加、版更新と再分析ジョブを同時に確定する。pended_info の間は旧ジョブや決裁が状態を変更できない。Providerには割当済みの正式依頼だけを返す。個人識別子のマスクを適用し監査に本文を残さない。
+
+frontend では既存の案件一覧とOverview、Historyに統合する。pytest、pnpm typecheck、pnpm build、Playwrightを実行する。DBは専用デモでのみ既存データを維持してupgradeする。切り戻し時は依頼履歴を保持して旧アプリへ戻し、未回答案件を先に解消する。downgradeは依頼履歴を削除するため実データには行わない。
+
+### Surprises & Discoveries / Decision Log
+
+利用者確認済み。受付が下書きを保存し、看護師か医師が内容を確認して発行する。回答期限は決裁期限と独立し、自動否認しない。
+
+### Outcomes & Retrospective / Review
+
+2026-12-13　空のテストDBと確認用デモのPostgreSQLで0004を適用。pytestは65件合格、任意のMedicare PDFセットが必要な1件はスキップ。Brunoは13件・15アサーション合格。pnpm typecheck、pnpm build、git diff --check合格。既存のFAXとポータルの回帰テストに合格した。既存案件は読み取りのみで受付のRequest information表示と直接発行不可を確認。
+
+Playwrightで合成案件の受付保存、看護師の署名、Provider受信箱、PDFと回答、履歴、ワーカー再分析、医師の第2版決裁を確認。撮影時に一度先行ジョブ待ちで65秒を超えたが、DBで旧版の無効化と新版完了を確認し、待機上限を調整した再実行でも完走。テスト用プランは該当方針なしで人の審査に回す構成。モデル推論による判定精度は検証範囲外。本文のみの回答と医師による発行はAPIで検証。英語版PDFの11・18・23ページを目視し、全42ページ、画面58枚、リンク51件、手順119件を確認。ローカルmemoryを更新し、共通化対象はなし。
+
+## 受付確認と追加情報依頼の分離（2026-12-13）ExecPlan
+
+### Purpose / Context
+
+申請側へ方針の特定やOCR未確認項目の提出を求めないように、案件概要で内部確認と追加依頼を分離する。
+
+### Progress
+
+- [x] APIで受付確認・提供者向け依頼を分類し、提供者へ内部項目を返さないことをテストする。
+- [x] Overviewで該当する欄だけを表示し、訂正と追送後に再判定する。
+- [x] 専用デモでロール・資料有無・訂正後の挙動を確認し、操作資料と検証結果を更新する。
+
+### Plan of Work / Validation
+
+backend/app/api_presenters.py に分類を集約し、案件詳細画面で表示する。既存DBの版や審査結果を変更せず、専用デモで合成申請を作成する。pytest、pnpm typecheck、Playwrightで検証する。
+
+### Surprises & Discoveries / Decision Log
+
+資料が存在してもOCR失敗時にはattachmentsが不足扱いになる。実際の資料有無を確認する。依頼の送信は行わない。
+
+### Outcomes & Retrospective / Review
+
+2026-12-13　未提出の添付だけを依頼候補に限定。受付項目と適用ポリシーの内部確認を分離し、ProviderのAPI応答も制限した。既存案件の確認は読み取りのみ。受付の確認項目2件とFAXプレビュー、Providerの内部項目非表示、両ロールの下書き非表示を確認した。
+
+API 9件合格。バックエンド全体60件合格、任意のMedicare PDFが必要な1件はスキップ。pnpm typecheck、pnpm build、git diff --check合格。ホスト容量不足で初回ビルドとブラウザ検証が中断。許可済みのTrivyキャッシュ2ファイル削除とDocker再起動後、専用デモでfax-preview.mjsとbrowser-smoke.mjsが合格。合成FAXで訂正と再読込、ロール切替を確認。ポータルの資料未提出時だけ下書きに添付を表示し、追送後の消去を確認した。英語マニュアル11・16ページとAPI仕様を更新し、メモリ上でPDF全40ページの描画、内部リンク49件、画面54枚、手順111件を検査した。
+
+## FAX受付プレビューと訂正（2026-12-13）ExecPlan
+
+### Purpose / Context
+
+受付担当者が未確定案件でFAXと抽出結果を照合し、Overviewから訂正できるようにする。既存の医師専用原本取得APIは維持。受付用の閲覧と拒否は監査する。
+
+### Progress
+
+- [x] 案件・文書種別・ロールを確認する閲覧APIを作成し、権限と監査をAPI試験で確認する。
+- [x] 左にFAXのページ切替・拡縮、右に抽出結果と訂正欄を配置する。未特定と処理中を区別する。
+- [x] 分離環境で合成FAXを使い、表示・訂正・画面幅・ロール変更を検証する。
+- [x] API仕様と操作資料を更新し、検証結果を記録する。
+
+### Plan of Work / Validation
+
+backend/app で既存の原本とPopplerを利用し、frontend/components/organisms の案件画面から参照する。backend で python -m pytest -q、frontend で pnpm typecheck とPlaywrightを実施。既存のDBと申請は変更せず、テストは分離したDBで再実行する。
+
+### Surprises & Discoveries / Decision Log
+
+依頼者の指定で動作確認用に全ページを表示。未マスクのため、合成デモで明示的に有効化した未確定案件のFAXに限定。既存ファイルの作業差分を保つ。
+
+### Outcomes & Retrospective / Review
+
+2026-12-13　新規API試験7件に合格。全体は58件合格、任意のMedicare PDFセットを使う1件はスキップ。pnpm typecheck、標準のpnpm build、git diff --checkに合格。作業用コピーのWebpackビルドは停止し標準手順で再検証。Playwrightで2ページの合成FAX、複数文書切替、拡縮、訂正保存と再読み込み、390pxと1440px、看護師への切替を確認。監査13件。英語版マニュアル16ページ更新後、40ページ・リンク49件を再検査した。既存環境は変更せず、検証用UIポート33281とAPIポート33282を使用。受付プレビューはデモ専用のため本番環境では使用しない。
+
+## 英語版操作マニュアル ExecPlan（2026-12-13）
+
+### Purpose / Context
+
+全5ロールが実画面と照合しながら操作できるA4縦の英語版を docs/PolicyLens_User_Manual_EN.pdf に出力する。frontend/tests の手順と合成資料を使い、既存案件を変更しない。
+
+### Progress
+
+- [x] 専用Composeプロジェクトで新規DBとローカルモデルを確認。
+- [x] 7アカウントで申請、訂正、審査、第二署名、管理の実画面と操作結果を確認し撮影。
+- [x] docs/user-manual/ に原稿・画像と再生成手順を保存。
+- [x] 全ページ・目次・印刷サイズ・画像・機密情報を検査。
+
+### Plan of Work / Validation
+
+ルートから .artifacts/manual-en/compose.manual.yaml を重ねた専用環境を起動し、Playwrightで画面表示を待ち docs/user-manual/screens/ に保存。再試行は既存の撮影用案件を選び、共有DBは扱わない。node docs/user-manual/build.cjs でChromiumから出力し、pdfinfo・pypdf・PDFium でA4と全ページの体裁を確認する。
+
+### Surprises & Discoveries / Decision Log
+
+同期スクリプトが存在しない。提示された規約に従う。WeasyPrintが未導入のため既存のChromiumを使う。Docker空きメモリが7Bモデルの必要量を下回ったため、審査例はtest_analysis.pyのStubClinicalModelに基づく合成入力で実ワーカー処理を実施し、誌面で明示。
+
+### Outcomes & Retrospective / Review
+
+2026-12-13　A4縦40ページ、実画面54枚、番号付き手順108件。初回の画像縮小と日本語のファイル選択表示を修正し、全40ページをレンダリングして目視確認。全章のリンク先・戻りリンク計49件、版面・見出し・ページ番号、機密情報パターンの検査で異常なし。実機での紙出力は未検証。専用コンテナは停止済み。専用DBは保持。構成メモに docs/user-manual/screens を追加。アーキテクチャ変更なし。共通 memory は存在せず更新対象なし。
+
+## M21–28 ローカルの未検証項目（2026-12-13）ExecPlan
+
+### Purpose / Context
+
+課題PDFのp.3・5–7に従い、6638537の追跡ファイルとM20のm20b2実体を使って不足分を検証する。docs/milestones.md と docs/evidence/ に再現手順・数値・限界を追記する。各段階のローカル合格後、その段階の差分だけをコミットしてpushしリモート照合する。
+
+### Progress
+
+- [x] M21 200件・OCR・審査テストを含む臨床安全ゲート全体で失敗指定と通常を検証。 200件を2回完走。切断時の旧証跡混入も修正。12b0cd8 push照合済み。
+- [x] M22 3ゲート、失敗による停止と同一イメージでの起動・疎通をローカルで確認。 3失敗と全合格、起動イメージ一致。54f56e9 push照合済み。
+- [x] M23 隔離した実ワーカーでOCR障害時の2件の受付・失敗・期限を記録。 2件各4試行で失敗、期限維持。57e6c76 push照合済み。
+- [x] M24 同一2件を再処理し順序・版・期限・失敗残数、復旧後の安全性を確認。 同じ2件を再投入し120.645秒で完了。200件再検証合格。3841382 push照合済み。
+- [x] M25 受付負荷と、待機・抽出・分析・対話のP95、利用量を実測。 合成40件＋添付なし36件。087e985 push照合済み。
+- [x] M26 追跡ファイルのみでREADMEをたどり、新規DBと既存モデルで再現。 新規DBと実モデル、113件合格＋省略分を別途確認、重複統合も確認。32f167c push照合済み。
+- [x] M27 追加実測に沿って設計・リリース資料の記載と証跡を照合。 ADR 7件と各証跡の整合を確認。新ビルドは昇格不可。1306cc5 push照合済み。
+- [x] M28 2問から医師役の判断・監査までブラウザで確認し、PDFの提出要件を照合。 2問・医師役の理由付き確定・監査1件・拒否・証跡リンク合格。5853296 push照合済み。
+
+### Plan of Work / Validation
+
+隔離した .artifacts 内で bash ops/check_release.sh の各ゲートを実行。専用DB・既存モデルのみを使い、機密を含まない集計値だけを保存する。意図した失敗は終了1かつBLOCK、通常は終了0かつPASSを要求。復旧・計測・デモは対象ID、件数と実測値が一致した場合のみローカル合格。各段階で git diff --cached --check と対象ファイルを検査する。
+
+### Surprises & Discoveries / Decision Log
+
+M21の失敗はコントロール単体、M23とM24の案件は別、M25の抽出時間は推定だったため実測で補う。実CI・実昇格は保留。M16は配布待ち、M29は別作業で採用未決定。並行編集は含めない。
+
+### Outcomes & Retrospective / Review
+
+2026-12-14。各段階のローカル確認後に8件を個別にpushし、全コミットが origin/codex/policylens に含まれることと先頭 5853296 を照合。実CI・実昇格は保留。M16は配布待ち。M29は別の作業中の提案。
+
+M21で実評価の未完走とDocker切断を検知し、検査の証跡を実行別に分離した。M21〜M25の対象は6638537のm20b2。M26〜M28は087e985の検証ビルドを使用。新ビルドは構成とイメージIDが変わり、37種類90行はVEX未適用。専用ネットワークで検査スクリプトを実行した際のDB接続中断は復旧し、個別のアクセス・PHI試験20件が合格。セキュリティゲートとリリースは保留。
+
+M26の任意のCMS試験は別途実資料で合格。M28は実ワーカーとChromiumで2問と医師役の判断、理由・版・引用を照合。並行編集は除外。専用サービスは停止し、結果とデータは保持した。アプリの構成変更なし。
+
+## 終了状態・監査・演出・信頼度の整理 ExecPlan（2026-12-13）
+
+```md
+## Purpose and context
+
+案件一覧と詳細で同じ終了状態を参照する。ログイン後の演出を標準CSSで表現する。ワーカーの解析と監査の境界を明示し、抽出値を採用する条件を一か所に置く。
+
+## Progress
+
+- [x] 2026-12-13 既存差分、フロントの利用箇所、監査項目と信頼度の条件を確認。
+- [x] 監査項目と信頼度の境界テストを追加し、分離前後で確認。5件合格。
+- [x] 終了状態の共有と Motion の除去、ロックファイル・技術メモの更新。オフライン同期と型検査も合格。
+- [x] テスト、型検査、ビルド、ブラウザ検証、最終差分レビュー。
+
+## Surprises & Discoveries
+
+一般項目は0.82以上で採用し、期限短縮には0.85以上が必要。Motion を使うのは workbench.tsx の表示時のみ。
+
+## Decision Log
+
+2026-12-13 Codex。閾値は別々に命名し、監査の許可項目と独立した記録処理を保つ。詳細画面の最終判定チェックも維持する。既存の未コミット分に触れるため、今回の差分のみを確認しステージしない。
+
+## Plan of Work and Validation
+
+backend/app/worker.py のモデル監査を関数に分離し、backend/app/analysis.py と採用閾値を共有する。backend/tests/test_core.py に失敗時の監査と境界値の検証を追加し、backend で python -m pytest -q を実行する。依存は既存APIイメージを利用できる。
+
+frontend/lib/presentation.ts で終了判定を共有し、frontend/components/organisms/ の queue.tsx と case-detail.tsx で使う。workbench.tsx の演出を frontend/app/globals.css へ移し、frontend で pnpm install --lockfile-only --offline --ignore-scripts、pnpm typecheck、pnpm build を行う。ローカル検証用APIと画面で node tests/browser-smoke.mjs を実行し、動きを減らす設定も確認する。既存DBには書き込まない。追加依存や移行は不要。再実行時も既存差分を保持し、戻す場合は今回の差分のみを反転する。
+
+## Outcomes & Retrospective
+
+終了状態5種の定義を共有し、通常時の180msの表示演出をCSS化。動きを減らす設定時はフェードも停止する。監査項目と信頼度の境界は維持した。旧データ互換処理は変更していない。
+
+## Review
+
+pytest 52件合格。Starlette 非推奨警告1件。pnpm のオフライン同期、型検査、ビルド、git diff --check が成功。ローカル一時DBで受付・一覧・詳細・ロール切替の画面試験に合格。Next.js の起動方法の警告を受け、Dockerfile と同じ配置で node .next/standalone/server.js も起動。合成データで終了5状態、未完了、最終判定あり、通常表示・動きを減らす表示を Playwright で確認。検証用サーバーは停止済み。
+
+未コミット差分は終了状態の共有、CSSと依存整理、監査と閾値の変更に分類した。queue.tsx、presentation.ts、workbench.tsx、analysis.py、worker.py には受付や方針ライブラリ等の既存変更もあるため、コミット時は差分単位で選択する。ステージ・コミットなし。構成メモの Motion 記載を更新。ディレクトリ変更はなく共通メモリへの反映は不要。
+```
+
+## M20 承認済み11種類の反映（2026-12-13）
+
+- [x] OpenVEXを更新し、既存26種類・2構成のID・パッケージ範囲を維持する。
+- [x] イメージの組違い、別版、未判定、新規CVE、読取異常を含む単体検証と、専用DBで両構成のBLOCK・PASSを確認する。
+- [x] M20の証跡を更新して関連差分だけをcommit・pushしリモート照合する。実CIは保留。
+
+### Review
+
+- OpenVEX v3の単体8件が合格。両構成でTrivy原本90行（37種類）を再照合し、判定後の保留0行を確認。Bandit、Gitleaks、ロックファイル、アクセス・個人情報（12件、14件）が合格。失敗指定は終了1、通常は終了0。
+- 検証時とステージ済みの実装ファイルの一致と差分を確認。M20のみをコミットし、origin/codex/policylens の先頭が 6638537 に一致した。実CI・昇格は保留。詳細は docs/evidence/m20-security.md に記録。
+
+## 受付と検索の重複を減らす ExecPlan（2026-12-13）
+
+```md
+## Purpose and context
+
+JSON・FAX受付後に同じ案件リンクを表示し、検索順位と受付日時点の適用版を維持して余分な処理を省く。
+
+## Progress
+
+- [x] 2026-12-13 両受付APIが id を返すことと、検索・版決定の重複を確認。
+- [x] 変更前の順位と版を記録し、受付通知を必須の id に統一。
+- [x] BM25 の余分な単語検索を除き、解析での版決定を1回に集約。
+- [x] 検索順位と版の比較、全体テスト、受付リンクと差分の確認。
+
+## Surprises & Discoveries
+
+PostgreSQL では単語検索とベクトル類似度を同じSQLで計算する。BM25 は単語頻度による別の検索方式で、類似度は引き続き必要。
+
+## Decision Log
+
+2026-12-13 Codex。既存のAPI応答とランキング方法は維持。文書からサービスコードを抽出する前に有効な版を決め、抽出後はその集合内で照合する。
+
+## Plan of Work and Validation
+
+frontend/components/organisms/intake.tsx と queue.tsx で id を文字列として渡す。frontend で ./node_modules/.bin/tsc --noEmit --incremental false を実行し、両経路で View case が受付IDを指すことを確認する。
+
+backend/app/policy_search.py の検索方式別に必要なスコアだけ計算する。backend/app/analysis.py では既に選んだ版を再利用する。backend で python -m pytest -q を実行し、旧版のコードが復活せず、検索結果が変わらないことを確認する。ローカルの依存が不足する場合は既存APIイメージで app と tests を読み取り専用でマウントする。DB変更や追加依存はなく、再実行できる。戻すときは今回の差分だけを反転する。
+
+## Outcomes & Retrospective
+
+変更前後で検索順位16通りと適用版6通りが一致。PostgreSQL で BM25 の4クエリに含まれる全文検索は4回から0回になり、ベクトル計算は4回を維持。所要時間は未計測。API・DB・依存関係・構成の変更なし。
+
+## Review
+
+隔離した Docker で pytest 47件合格、Starlette の非推奨警告1件。TypeScript 型検査と git diff --check 合格。一時 SQLite を使い frontend で POLICYLENS_UI_URL=http://127.0.0.1:33189 node tests/browser-smoke.mjs が成功。別途 Playwright で合成 PDF のFAX受付から応答ID、通知、一覧、詳細画面の一致を確認し、テスト用のサーバーを停止。
+```
+
+## analyze_case の分割（2026-12-13）
+
+- [x] 現在の作業ツリーで解析・プライバシー関連の14テストが通ることを確認。
+- [x] 代替条件ごとの入力と添付なしの早期終了をテストで確認する。
+- [x] 公開引数・戻り値・判定条件を維持し、文書処理、方針選択、モデル入力、結果確定を同じモジュールで分ける。
+- [x] 関連テスト、バックエンド全体のテスト、差分を確認する。
+
+### Review
+
+既存の Docker イメージでネットワークを無効化し、現在の app と tests を読み取り専用で使用。分割前後の関連テストは各15件合格。手元の Medicare PDF も含めたバックエンド全体は45件合格、Starlette の非推奨警告1件。公開シグネチャと、合成データ10ケースの戻り値・スタブモデルへの入力の一致を確認。git diff --check 合格。API、DB、構成の変更なし。
+
+## M20 VEX ExecPlan（2026-12-13）
+
+### Purpose and context
+
+既知の26種類の非該当判定をOpenVEXで保持し、追加調査11種類と区別する。VEXは配布物と脆弱性ごとの影響判定。ops/check_release.sh は元の検査JSONを残し、検証済みの配布物・パッケージ・CVEに完全一致した判定だけを参照する。
+
+### Progress
+
+- [x] m20b2の保存済み2レポートと現在の別作業を識別。
+- [x] 26種類の根拠、11種類の調査状態を記録。照合条件を実装・単体検証。
+- [x] 合成PDFの正常処理でXML関連の参照経路を確認し、11種類別に残る不確実性を残す。
+- [x] 専用Compose環境でM20を検査。両版で終了1。
+- [ ] 追加11件の影響判断のレビュー後に再検査。合格時だけ対象差分をcommit・push。
+
+### Surprises & Discoveries
+
+現行の方針管理用Composeは旧イメージと互換性がない。m20b2は674cbbbの構成で、現行版は別IDで個別検証する。
+
+### Decision Log
+
+通常の申請PDFで経路を観測できないことのみを理由に非該当を増やさない。オンラインCI・外部リリースは保留。ローカルの別作業を変更しない。
+
+### Plan of Work and Validation
+
+リポジトリ直下のopsにVEXと照合処理を追加し、python3 -m unittest discover -s ops -p test_vex.py で別ID・別パッケージ・未判定・異常なレポートの拒否を確認する。既存のDocker・Bandit・Trivy・Gitleaksを用い、専用タグと新しいDBで bash ops/check_release.sh security を実行する。m20b2は旧DB時点で90行中79行のみが対象。未解決があれば終了1を期待。再試行は別のComposeプロジェクトに分け、検証後は専用環境だけ停止する。
+
+### Outcomes & Retrospective
+
+### Review
+
+m20b2とlibrary-20261213の2版を別々に評価。両版でTrivy 90行、非該当26種類79行、調査中11行、残りはCRITICAL 1件とHIGH 10件。7件のVEXテスト、アクセス・個人情報12件／14件、OCR各18項目合格。Debian公式情報で11件はopen。辞書とフォント設定への業務入力経路が見当たらないことを確認し非該当候補とした。上限でネットワーク新設に失敗したため、専用DBを再利用して再検査した。5つの検証ネットワークを保持、検証コンテナ停止。docs/evidence/m20-security.md と .artifacts/m20-vex/ に記録。合格条件未達のためcommit・pushなし。
+
+## 既存デモへの方針ライブラリ反映（2026-12-13）
+
+- [x] ローカルの稼働対象 policylens-drill-m02 を特定。画面33127、API38127、DB 0002_auth、案件57、資料11、解析56、判断2。処理中ジョブなし。
+- [x] 旧API・画面に復旧タグを付与。旧ワーカーは旧APIとアプリコードが同一。新規タグでビルド、テスト42件成功。
+- [x] 既存DBとOllamaを維持して 0003_policy_versions に更新。合成20件とCMS10件を投入し、API・ワーカー・画面を更新。
+- [x] 33127でロール切替、管理者の案件アクセス拒否、看護師の管理API拒否、CMS原本表示と未確認時の公開抑止を確認。
+- [x] 実モデルの入力長超過時だけマスク済みの入力を再分割。バッチで再送し、原文とページを保持する処理を反映。
+- [x] 既存データ、公開状態、管理画面と審査画面を同一URLで照合。
+
+### Review
+
+既存の Compose プロジェクト policylens-drill-m02 で POLICYLENS_IMAGE_TAG=library-20261213、画面33127、API38127を使用。DBとOllamaは継続稼働。DBは0003_policy_versionsで案件57、資料11、解析56、判断2を維持。CMS10件は下書き、合成20件は公開。新規イメージのpytestは44件合格。実OllamaとPostgreSQLでCMS10件すべてが4件ずつ取得でき、単体検索時間は1.5〜22.7秒。Chromiumで看護師→管理者→看護師の切替、相互のアクセス制限、腰椎MRI原本の表示、Hybrid検索4件を確認。旧API・ワーカーには policylens-api:drill-before-library-2ef58f0、旧画面には policylens-frontend:drill-before-library-b147fc4 を保持。検証専用の33156は独立した一時DB。
+
+## RAG方針管理 ExecPlan（2026-12-13）
+
+### Purpose and context
+
+System Admin が共通方針の原本を確認し、PDFを登録してAIの抽出案を修正し、確認した版だけを新しい解析に反映できるようにする。案件閲覧権限は付与しない。既存の評価20件とローカルのCMS原本10件を区別して扱う。対象は合成・公開方針に限定する。
+
+### Progress
+
+- [x] 2026-12-13 受付、権限、ワーカー、方針の読込経路を確認。
+- [x] 2026-12-13 Alembicで1テーブル追加し、初期投入の再実行で変更済みの版が戻らないことを確認。
+- [x] 2026-12-13 管理API、抽出、画面を実装。確認前の公開と権限外アクセスを拒否する。
+- [x] 2026-12-13 検索を公開版に接続し、プランと受付日の選択、無効化、履歴の保持を確認。
+- [x] 2026-12-13 テスト、画面検証と手順書、memoryの更新を完了。
+
+### Plan of work and decisions
+
+2026-12-13。既存FastAPIとSQLAlchemyを維持し、backend/app/models.py にPDF、ページ本文、審査条件、公開状態を持つ版を追加する。backend/app/policy_seed.py から初期投入し、ComposeのmigrateでローカルCMSを読み取り専用で参照。新サービスは増やさない。既存ワーカーがOllamaで下書き案を生成し、失敗時も手動入力を許す。backend/app/main.py で案件と管理を分離し /api/policies で一覧、PDF、登録、編集、公開、退役、検索と履歴を提供。frontend/components/organisms/workbench.tsx で管理者に専用画面を表示する。backend/app/analysis.py は解析時点の公開版を使い、同一方針は受付日に有効な最新の発効日を選ぶ。過去の解析は更新しない。
+
+### Validation and recovery
+
+backend で新規テストを先に行い python -m pytest -q を実行。隔離DBで python -m alembic upgrade head と python -m app.policy_seed を繰り返し、原本ありで30件、なしで20件を確認。frontend で pnpm typecheck と pnpm build、ローカルでSystem Adminの一覧・登録・権限分離を確認。既存デモDBに変更を加えず、旧版への復帰には該当版を再有効化する。データを保持したまま旧コードに戻せる追加変更とする。
+
+### Surprises & Discoveries
+
+CMS PDF はGit対象外。配布イメージに埋め込まずローカルファイルから初期化する。方針名とPDF本文の既存キャッシュは新規登録の反映に利用できない。
+
+### Decision Log
+
+2026-12-13。初期移行で従来利用中の合成20件を維持。CMSは原本を照合した上で下書きとして投入し、管理者の明示確認があって初めて案件に適用する。既存4ロールは変更せず、System Admin の案件アクセスをAPI側で拒否する。審査時のマスキングは既存の合成サービス名のみ例外とし、管理画面から入力された名称を例外に含めない。
+
+### Outcomes & Retrospective
+
+同じワーカーとDBに統合し、追加サービス・依存パッケージは不要。AIは基準の候補を提示する。適用地域、例外、完全性は人による確認が必要。共通memoryは存在せず、リポジトリ固有の構成と設計だけを更新。既存のデモDBに変更なし。
+
+### Review
+
+2026-12-13。隔離SQLiteとPostgreSQLで Alembic upgrade head と check、初期投入30件と再実行0件、CMS原本を外した起動は20件。PostgreSQLの全文検索とpgvectorの組合せを固定ベクトルで検証。pytest 42件合格。Brunoは看護師4件、管理者25件成功。再試行や公開操作等の条件付き4件は省略し、pytestで状態遷移を確認。pnpm typecheck、pnpm build、Compose構文、git diff --check 合格。Playwrightで既存審査と管理画面（幅375px含む）、ローカルOllamaで合成白内障の基準3件を原文照合。プレビュー http://127.0.0.1:33156/policies は一時DBで合成20件公開、CMS10件下書き、確認前は公開ボタン無効。今回のプレビュー専用コンテナは policylens-library-preview、停止時にプレビューDBは消える。
+
+## M20 B案 / ExecPlan
+
+### Purpose and context
+Debianを維持し、HIGH・CRITICALを除外せず、修正版の適用と不要な実行時依存の削減でセキュリティゲートの合格を目指す。既存のM29差分と実行中のデモは作業対象外。
+
+### Progress
+- [x] 現行検査を保存。Next.js 16.4.6、sharp 0.35.6に更新。型検査合格、ロックの指摘ゼロ。
+- [x] Debianの更新と実行時依存の整理。専用タグで両イメージをビルド。
+- [x] 静的解析、イメージ2件、lockfile、秘密情報、PHI・権限の全検査と回帰確認。失敗時は検査別に原因と残件を記録。
+- [ ] M20・回帰合格時のみ個別commit・pushしリモート照合。実CIは保留。
+
+### Decision log and validation
+公式の修正版だけを使用。例外や閾値変更を行わない。旧イメージと検証データを保持し、失敗時には新タグを昇格させない。検証は ops/check_release.sh security、pytest、型・ビルド、OCR・画面と実モデルで行う。
+
+### Surprises & discoveries
+画面イメージとlockfileの検査が同じファイルへ書き込まれ、APIでの検出後は後続検査が実行されなかった。各結果を保持し、Trivyのいずれかの終了値が非ゼロなら昇格を拒否する。Bashでの模擬単体テスト6通りと合成コントロール2通りの期待値を確認。実検査の合否は別途判定。
+
+### Review
+M20 は実検査で終了1。m20b2 は API 81件・画面9件・lock 0件、各イメージCRITICAL 1件。修正版記載なし。独立DBの起動を修正し、PHI・権限12件、全28件、OCR18項目、Chromiumと7B 4症例が合格。証跡は docs/evidence/m20-security.md と .artifacts/evidence/security/ に記録。未合格のため commit・push なし。
+
+## UI renewal ExecPlan
+### Purpose and context
+Frontend only. Keep the FastAPI contract, demo roles and physician decisions. Make deadlines easier to scan and evidence easier to compare.
+### Progress
+- [x] Add UI dependencies with pnpm, verify login with WebGL and reduced-motion SVG fallback.
+- [x] Verify queue filtering, sorting, case navigation and responsive review panels.
+- [x] Run typecheck, production build and local browser checks.
+### Decision Log
+Use a compact top bar for one destination. Load Three only on sign-in. Use existing evidence preview and real case fields.
+### Milestones and validation
+In frontend, edit workbench and theme first, then queue and case-detail. Run pnpm typecheck and pnpm build with POLICYLENS_API_ORIGIN pointing to the local API. Start Next on loopback, verify login, queue and case at desktop and phone widths. Retry after fixes without resetting the database.
+### Surprises & Discoveries
+Existing local API uses port 38127. Preserve unrelated backend changes.
+### Outcomes & Retrospective
+### Review
+pnpm typecheck, pnpm build, git diff --check and POLICYLENS_UI_URL=http://127.0.0.1:33127 pnpm browser:smoke passed. One synthetic case was created. Physician panel keyboard resize moved the divider by 64px. At 375px the body stayed at 375px. Skip link bottom was -6.5px before focus. WebGL-off hardware was not tested separately.
+
+The API rejected 33128 (403), so local Next now serves the allowed port 33127 with the previous frontend container stopped. To roll back the preview, stop the local Next process on 33127 and run docker start policylens-drill-m02-frontend-1. No origin policy or API changes.
+
+## M29 監視の導入案
+
+- [x] 導入候補、実施順、合格条件を実装マイルストーンに追記し、既存の番号と進捗が維持されていることを確認する。
+- [ ] 採用判断後、合成データでPhoenixのトレースとGrafanaの指標を確認し、機密情報の除外と監視停止時の業務継続を検証する。
+
+## 既存の検証タスク
+
+- [x] M02 全Composeと実モデル疎通を確認。通常コンテキストでの生成はM11で確認。
+- [x] M04 実Tesseractのページと認識結果を確認。
+- [x] M10 方針20件、条件外80通り、60基準のページ検索を確認。
+- [x] M11 7Bの通常設定で充足・不足・矛盾・代替経路と引用を検証する。
+- [x] M12 実モデルによる案件詳細、引用、原本、期限、履歴をChromiumで確認する。
+- [x] M13 実分析案件に対して腰椎MRI・迅速期限の2問を確認する。
+- [x] M14 再検証後、M15 拒否境界と実モデル入力を確認する。
+- [ ] M16 配布シード入手後、修正と独立検証。
+- [x] M17 全件評価、M18 検索比較、M19・21 ローカル合格を記録。
+- [ ] M20 依存・ベースイメージの対応方針確定後に再検査。M22 実CIは保留。
+- [x] M24 復旧・再検査、M25 小規模負荷、M26 起動、M27 設計資料を検証。
+- [ ] M28 デモ・提出証跡の全要件照合。M16・20・実CIの証跡が未取得。
+- [x] M28 部分検証。隔離DBの合成案件 REVIEW-80d9da5c にて live-review.mjs の2問に続き、医師役で理由付き判断を送信する一時テストを実行。送信前の判断なし、送信後の denied と decision 履歴を確認。臨床判断の検証は含まない。検証プロジェクト停止、origin と HEAD が 674cbbb で一致。
+- [x] M07 ブラウザで依頼案、追送前後の案件と版を確認。
+- [x] M23 OCR停止下の受付継続・滞留・期限順を実ワーカーで確認。
+- [ ] M10以降は docs/milestones.md の未検証項目順に確認。合格ごとに個別commit・push。
+
+- [ ] [実装マイルストーン](../../docs/milestones.md)を順に検証し、テスト合格ごとにコミット・pushの結果を記録する。
+- [x] 初期機能と証跡収集コードを実装する。
+- [x] OCR・モデル・Composeを組み合わせた通常経路を実行確認する。
+- [ ] CI、復旧、品質、負荷、配布シードの証跡を集め、未検証項目を明示する。
+
+## Review
+
+- M17 faacf45・M18 db68ce8 各200件。M19 bc35e63・M21 d740cdc はローカル合格。M20 Trivy終了1、M22昇格不可。M24 64ee5da 復旧、M25 fcfd0da 負荷、M26 a4da675 新規DB・pytest28件・Chromium、M27 674cbbb ADRと資料のリンク・集計照合を個別push。
+- 12GB設定反映後、通常の8,192トークンでM11 12基準・11引用合格（5951a87）、M12 Chromium実分析（98da48b）、M13 2問と49時間経過の模擬（d8d8869）、M14 署名と監査（519a507）、M15 6件の拒否記録（75ab5f1）を順次push。回帰25件合格。M16は配布待ち。M17抽出18/18、200件評価を開始。
+
+- M11の診断用設定（7B、3,072トークン）で同一の合成Aが修正後に基準・引用とも3/3一致。追加の改行修正後は合成200件の正解引用559箇所が候補化可能、ローカル・Docker内とも回帰23件合格。モデルによる全件の選択精度とは別。通常設定の実行はDocker Desktopのメモリ変更待ち、M11未コミット。別作業のM29はステージしない。
+
+- GitHub workflow権限を確認し、既存CIをfc04ee5までpush。M02 1c35cfb、M04 8303a28、M10 283e6c5は各テスト後にpush。詳細はdocs/milestones.md。M11の実モデルは7.75GiBのDockerで通常設定がメモリ不足。3,072トークン診断の初回1件で判定一致0/3、根拠文選択の変更を検証中。
+
+- M29の計画を[実装マイルストーン](../../docs/milestones.md)に追加。既存行の削除・変更なし、M29の表の行は1件、git diff --check 合格。採用判断・導入・動作検証は未実施。
+
+- M02 一時PostgreSQLとローカル画面・APIの疎通、バックエンド22件合格。M04 画像FAX2ページを画像化。全Compose・文字認識・実モデルは取得承認待ち。
+- M07 Chromiumと関連14件合格後に8d9606b、M23は異なるFAX2件の各4回試行と期限維持を実測後にe7e07d5を個別push。CI設定はworkflow権限待ち。
+
+- 合成方針20件、評価200件の整合、バックエンド22テスト、Next.jsビルドと型検証を確認した。
+- キャッシュ済みPostgreSQLでAlembic、FAX/JSON受付、重複と72時間期限、検索ランキング契約を確認した。Chromiumで実APIの受付・案件画面・権限を確認した。
+- 添付なしの小規模受付36件と、CI制御のローカル12組み合わせを確認した。実OCR、実モデル、全Compose、CI実行、復旧訓練、配布シードは未検証。
+
+---
+
+# PolicyLens 業務設計の文書化
+
+- [x] 業務フロー、明示されたロール権限、ユーザーストーリー、2画面の設計をまとめる。
+- [x] 課題要件・設計案・確認事項の区別を確認し、アーキテクチャ設計書と相互参照を追加する。
+
+## Review
+
+- 業務設計書に6件のユーザーストーリーと受け入れ条件、2画面、権限表、初期デモ、顧客確認事項を記録した。
+- 業務設計書・アーキテクチャ設計書・リポジトリメモリの相対リンクと、期限・第二審査・権限表の記載を確認した。
+
+---
+
+# PolicyLens アーキテクチャ設計案
+
+- [x] 課題要件と過去の評価コメントを確認し、設計への反映を整理する。
+- [x] プロトタイプと本番構成、主要な技術候補、保守・拡張の境界を設計案に記載する。
+- [x] 業務フロー、権限、AI品質、障害復旧の検証方法を課題要件と照合する。
+- [x] ユーザーが選んだFastAPI＋別ワーカー＋PostgreSQLジョブとTesseractを反映する。
+- [x] Next.js＋TypeScriptの採用と、PostgreSQL案・BM25案の比較で本番検索を選ぶ方針を反映する。
+- [ ] AI処理方式・モデル実行環境・デプロイ範囲の選択を反映する。
+- [ ] 検索比較を実装・計測した後に本番方式の判断を記録する。
+
+## Review
+
+- 課題原文、最終評価表の「Score card-latest」H3:H10、統合レポートp.25、現行のデータセット説明を照合した。
+- アーキテクチャ案の相対リンク11件、7件のADR候補、構成図のMarkdown、主要要件とリポジトリメモリへの記載を確認した。
+- ソフトウェアの実装、性能測定、CI実行、臨床レビューは設計案に含める検証項目であり、実測・実行は未実施。
+
+---
+
+# Move intake and historical fixtures to the shared 2,000-member cohort
+
+- [x] Check source fields and fax capacity.
+- [x] Point all three generators to the canonical cohort and regenerate their data.
+- [x] Verify joins and pipeline outputs, then document the dataset folder.
+
+## Review
+
+- Rebuilt 300 final fax packets and 10 pilot packets, and passed Vision OCR for the pilot.
+- Verified 5,000 PA submissions for 4,750 cases and 20,000 historical decisions. Both cover every member. Verified 35 PA-to-fax links and the final-path validators.
+- Added the dataset index and retained the old cohort and generated files in the user cache for recovery.
+
+---
+
+# Generate Synthea member and clinical history
+
+- [x] Install and verify an Apple Silicon Java 17 JDK.
+- [x] Run Synthea for 2,000 synthetic members in CSV and FHIR R4.
+- [x] Validate member IDs across both exports and verify linked clinical history.
+
+## Review
+
+- Verified Temurin 17.0.21.1 using java, javac, and java_home. Adoptium checksum verified.
+- The Gradle wrapper timed out downloading Gradle. The checksum-verified official release JAR ran under Java 17.
+- Generated 2,000 matching CSV and FHIR patient IDs. Verified 24,040 encounters, 21,639 conditions, 12,800 medications, and 30,078 procedures in each format.
+
+---
+
+# Complete the labelled evaluation dataset
+
+- [x] Confirm the 200-case requirement and the existing 62-case baseline.
+- [x] Generate 200 cases with stable labels, criteria, and verifiable attachment citations.
+- [x] Check all labels and citations, preserve the baseline, and spot-check representative cases.
+
+## Review
+
+- Verified 200 cases, ten for each synthetic policy, and checked all available PDF citations against the referenced pages.
+- Confirmed the previous 62 labels and 82 existing PDFs were preserved. Spot-checked alternate MRI coverage, contradictory findings, multiple missing requirements, and another episode's note.
+- Confirmed the long MRI attachment has eight pages and valid citations on pages 1, 7, and 8. Clinical review and application-level evaluation remain unrun.
+
+---
+
+# Match the historical CSV to the decision schema
+
+- [x] Confirm the minimum decision fields in the assignment.
+- [x] Add criterion results, resolvable citations, AI recommendations, and denial reasons.
+- [x] Verify all 20,000 regenerated rows and confirm the existing columns are preserved.
+
+## Review
+
+- Verified all seven required fields in 20,000 rows and resolved 60,000 citations.
+- Confirmed the original 19 columns match the baseline and rejected invalid denial reasons, missing sources, and contradictory recommendations.
+
+---
+
+# Historical PA decisions
+
+- [x] Identify and join the existing synthetic source data.
+- [x] Generate and validate 20,000 historical decision rows.
+- [x] Verify the standalone CSV and document regeneration.
+
+
+## Review
+
+- Verified 20,000 CSV rows, reference joins, decision roles, deadlines, and turnaround.
+- Reproduced the CSV byte for byte with the same seed. All 20 synthetic policy versions are covered.
+
+---
+
+# Synthetic prior authorization requests
+
+- [x] Join the local Synthea, policy, and fax inputs and record the generation assumptions.
+- [x] Implement portal JSONL and FHIR R4 exports with deterministic intake scenarios.
+- [x] Run a pilot and verify deadlines, duplicate links, and incomplete submissions.
+- [x] Generate and independently check all 5,000 intake records and their attachments.
+
+## Review
+
+- Verified the 40-submission pilot in both formats and visually reviewed a generated clinical attachment.
+- Generated and reread 2,500 portal payloads and 2,500 FHIR R4 bundles for 4,750 cases. The corpus includes 250 cross-channel retries, 125 missing-attachment cases, and 125 missing-diagnosis cases.
+- Independently checked all source IDs, 20 policy links, both UTC deadline intervals, synthetic provider checksums, 4,607 clinical PDFs, and 18 linked fax packets.
+- FHIR checks cover the required fixture fields and local reference graph. Official HL7 and payer-specific profile validation remain unrun.
+
+---
+
+# Long-form lumbar MRI policy
+
+- [x] Create 10 substantive sections and place the decision criteria and documentation on separate pages.
+- [x] Preserve the 19 short policies and verify the policy index and labelled cases.
+- [x] Render representative pages and record whether application-level validation was possible.
+
+## Review
+
+- The lumbar MRI policy has 10 pages. The index links the coverage, alternate pathway, and documentation to the expected pages.
+- The 19 other policy PDFs, all case attachments, and the evaluation labels matched their previous hashes. Six representative MRI policy pages were rendered and reviewed. Application-level RAG remains untested.
+
+---
+
+# Synthetic fax packets
+
+- [x] Acquire the official November 2021 Synthea CSVs and validate the MTSamples input.
+- [x] Implement deterministic source selection and image-only fax PDF generation.
+- [x] Visually review all 20 pilot pages and verify 10 packets with Vision OCR.
+- [x] Generate 300 packets and verify the PDFs, source joins, and manifest.
+
+## Review
+
+- Verified all 600 pages contain images and have no embedded text. The manifest matches 300 unique source notes and 300 unique Synthea encounters.
+- Vision recognized the packet ID, intake specialty, and clinical note heading on all ten pilot packets. All ten PDFs were byte-for-byte identical to their counterparts in the full batch.
+- Confirmed that an existing output directory is rejected and insufficient matches are reported by specialty before any output is written.
+- The original Synthea provider specialty is General Practice throughout this sample. The manifest records encounter-reason routing for 247 packets. Clinical attachments use reviewed clinical vocabulary extracted from public source notes.
+
+---
+
+# Align synthetic coverage policies with the CMS LCD structure
+
+- [x] Compare representative CMS PDFs with the existing synthetic policy.
+- [x] Add service-specific coverage guidance, scope, limitations, and documentation sections to 20 policies.
+- [x] Verify case labels, page citations, and the two new MRI cases.
+
+## Review
+
+- Verified all 20 two-page PDFs, 62 case attachments, and the expected citation text and page references.
+- Rendered and reviewed both pages of the lumbar MRI policy. Application-level RAG testing remains pending.
+
+---
+
+# Synthetic coverage policies
+
+- [x] Create one synthetic plan and one lumbar MRI policy with stable identifiers.
+- [x] Verify the pilot PDF is readable and its criteria align with three labelled cases.
+- [x] Extend the same format to 20 policies and 60 labelled cases.
+- [x] Verify counts, identifiers, citations, and source PDF preservation.
+
+## Review
+
+- The pilot verified one lumbar MRI policy and three supporting PDFs.
+- The full build verified the policy text and the clinical evidence in the generated PDFs.
+- The independent check verified unique identifiers, policy links, recommendation totals, and evidence page references.
+- Representative PDFs were rendered and reviewed. The application-level RAG integration remains untested.

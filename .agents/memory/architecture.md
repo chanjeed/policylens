@@ -1,0 +1,41 @@
+# PolicyLens architecture
+
+Copilot uses native local Ollama function calls with a server-bound case and up to three read-only tools per turn. Evidence search ranks masked current analysis pages and version-matched policy passages on demand. Invalid calls and inference outages use the deterministic fallback.
+
+Revision 0008_content_match stores receipt aliases, separate-case decisions and per-submission external references. Portal/FHIR match at intake, FAX after OCR. Provider-scoped matching is serialized on PostgreSQL. Use the canonical receipt for active work and keep merged rows for history.
+
+POLICYLENS_EMBED_BACKEND defaults to ollama. Optional local minilm, bge and medcpt use revision-specific v2 index profiles. API and worker must use identical immutable checkpoints. POLICYLENS_RERANKER=medcpt enables clinical-only cross-encoding in the worker, using the same scorer as the benchmark. Default off. See docs/retrieval-evaluation.md.
+
+Revision 0007_clinical_drafts protects clinical drafts. Intake drafts are optional. Nurses and physicians can issue directly with explicit confirmation. Suggestions use published requirements and current evidence analysis.
+
+Clinical preview uses POST /api/cases/{case_id}/information-requests/compose. The server resolves current suggestion IDs, selects published criteria and checks local Ollama output against allowed wording. No draft is saved or sent during preview.
+
+## Purpose
+
+Operate a synthetic prior-authorization prototype and retain evidence against the capstone brief.
+
+## Technology
+
+- Next.js App Router and TypeScript for the review queue, case details and System Admin policy library.
+- M20 local Debian update uses Next.js 16.4.6 and sharp 0.35.6. The standalone UI runs on Debian 12 with Node 22 copied from the build stage. Python 3.12 on Debian 13 uses Poppler and Tesseract. The security gate requires the migrated pgvector database for privacy tests.
+- M20 keeps the raw Trivy image reports and applies ops/m20.openvex.json via ops/check_vex.py. Decisions are scoped to a Compose file hash paired with both immutable Docker image IDs, role, Debian package URL and CVE. Unknown and pending findings block promotion. The lockfile is checked separately.
+- The frontend uses Geist, Radix UI, Lucide and Sonner. CSS animates the workbench entrance when reduced motion is off. TanStack Table v8 handles queue sorting. React Resizable Panels keeps the review workspace adjustable. Three.js loads only on sign-in with a static SVG fallback.
+- FastAPI, SQLAlchemy, Alembic, PostgreSQL and pgvector for intake, evidence, reviews and audit.
+- A separate database-backed worker with Tesseract and a local Ollama model adapter.
+
+## Boundaries
+
+- Provider request forms use POST /api/document-requirements with the plan and service only. The checklist uses the current published catalog and permits a confirmed incomplete submission. File assignments stay in the browser. The worker verifies submitted evidence after receipt.
+
+- The synthetic R4 Claim/$submit endpoint accepts a single preauthorization service from an authorized intake or provider session. Only local Bundle references and embedded PDFs are processed. The existing case workflow records the fhir channel. ClaimResponse acknowledges receipt only.
+
+- Alembic 0004 adds versioned information requests. Intake saves drafts, nurses or physicians release them, and only the assigned provider can respond. Pending cases reject decisions and stale worker results. Replies advance the version and queue analysis atomically. Written replies are for human review.
+
+- The synthetic-only intake FAX preview is off by default. With both demo flags on, the API authorizes and audits each open-case FAX page and uses Poppler to return an unmasked PNG. It grants no original download or attachment access.
+
+- The API owns access checks and decisions. The worker owns analysis and recommends approval or further review.
+- The worker sanitizes clinical content before embedding or model calls. Cases and audit are scoped in the backend.
+- Evidence is resolved from numbered source paragraphs. Explicit any_of paths belong to versioned policy metadata. Unresolved cited conflicts require review, and recognized document directives are excluded and audited.
+- PostgreSQL lexical ranking and local BM25 are benchmark candidates. Use matching inputs and vector retrieval for the comparison.
+- The policy_versions table stores PDF originals, pages and human-reviewed definitions. The worker indexes published editions in policy_chunks with pgvector and reuses query vectors for case review. New databases start empty. Only explicit evaluation setup uses app.policy_seed --fixtures.
+- Compose uses loopback, synthetic cases and public or synthetic policies. System Admin has no access to cases. The production architecture and evidence gaps are documented under `docs/`.

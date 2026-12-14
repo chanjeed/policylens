@@ -1,0 +1,13 @@
+# Lessons
+
+- Before recommending a retry, match the visible page and record to the failing operation and verify the button's status and role requirements. Case analysis and policy extraction have distinct retry actions.
+
+- Before suggesting GitHub App configuration, verify that the repository owner has an installation or an available installation link. Distinguish GitHub CLI access from connector access.
+
+- For architecture designs, explain the benefits and drawbacks of material technology alternatives and ask the user to choose before recording an adopted decision.
+
+- When creating synthetic substitutes for source documents, inspect representative originals first. Preserve their substantive sections and decision logic so the resulting fixtures exercise the intended workflow.
+
+- Compare page counts and section breakdowns against representative originals before describing synthetic PDFs as realistic. Distinguish policy decision content from publication metadata and history when proposing length targets.
+
+- When a dataset section lists content categories, check the separate minimum schema before generating the fixture or describing it as complete.
