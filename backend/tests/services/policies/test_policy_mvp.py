@@ -4,21 +4,66 @@ from io import BytesIO
 
 from reportlab.pdfgen.canvas import Canvas
 
-from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
-from app.services.policies.extraction import process_policy_once
+from app.libs.ai.model_client import AnalysisUnavailable, InferenceTimeout, OllamaClient
+from app.services.policies.extraction import extract_policy, process_policy_once
+from app.services.policies.lcd_candidates import cover_fields
 from app.services.policies.library import published_policies
 
 
-def policy_pdf(passages):
+LABELS = """Policy Title: Cataract Extraction
+Policy ID: SYN-002
+Version: 1
+Plan ID: DEMO-HEALTH
+Service Code: SYN-SVC-002"""
+EXPECTED = {
+    "title": "Cataract Extraction", "policy_id": "SYN-002", "version": "1",
+    "plan_id": "DEMO-HEALTH", "service_codes": ["SYN-SVC-002"],
+}
+
+
+def policy_pdf(passages, header="Policy ID: TEST-REFERRAL"):
     buffer = BytesIO()
     pdf = Canvas(buffer)
-    pdf.drawString(50, 700, "Policy ID: TEST-REFERRAL")
+    for i, line in enumerate(header.splitlines()):
+        pdf.drawString(50, 700 - 20 * i, line)
     pdf.showPage()
     for text in passages:
         pdf.drawString(50, 700, text)
         pdf.showPage()
     pdf.save()
     return buffer.getvalue()
+
+
+def test_synthetic_cover_beats_blank_or_incorrect_model_metadata():
+    rule = "The clinician must document functional impairment."
+
+    class Model:
+        def generate(self, schema, **kwargs):
+            return schema(policy_id="WRONG", service_codes=["WRONG"], criteria=[
+                {"text": rule, "page": 1, "required_documents": []},
+            ])
+
+    draft = extract_policy([LABELS + "\nCoverage indications\n" + rule], model=Model(), source="synthetic")
+    assert EXPECTED.items() <= draft.items()
+    assert draft["criteria"][0]["text"] == rule
+    assert cover_fields(LABELS + "\nExamples\nService Code: WRONG") == EXPECTED
+    assert "policy_id" not in cover_fields(LABELS + "\nPolicy ID: CONFLICT")
+
+
+def test_labelled_cover_survives_model_timeout(sessions, user, monkeypatch):
+    def timeout(*args, **kwargs):
+        raise InferenceTimeout("timeout")
+
+    monkeypatch.setattr(OllamaClient, "generate", timeout)
+    admin = user("systemadmin")
+    response = admin.post("/api/policies", data={"source": "synthetic"},
+                          files={"file": ("policy.pdf", policy_pdf([], LABELS), "application/pdf")})
+    assert response.status_code == 202
+    assert process_policy_once(sessions)
+    draft = admin.get("/api/policies/" + response.json()["id"]).json()
+    assert draft["error_code"] == "suggestions_timeout"
+    assert EXPECTED.items() <= draft["definition"].items()
+    assert draft["definition"]["criteria"] == []
 
 
 def test_long_policy_retains_failed_batch_and_publishes_only_reviewed_rules(sessions, user, monkeypatch):

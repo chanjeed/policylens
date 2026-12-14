@@ -139,6 +139,7 @@ def extract_policy(
     with span("policy.select") as selection:
         lcd = lcd_candidates.metadata(pages)
         fields = lcd or lcd_candidates.labelled_fields(pages)
+        cover = lcd_candidates.cover_fields(pages[0]) if source == "synthetic" and pages and not lcd else {}
         classify = (source in {"public", "cms"} or bool(lcd) or len(pages) > 20
                     or (bool(source or fields.get("policy_id")) and sum(map(len, pages)) > 14_000))
         if classify:
@@ -177,7 +178,8 @@ def extract_policy(
                              skipped_batches=summary["skipped_batches"])
             return {**fields, "service_type": suggested_type,
                     "effective_date": _effective_date(pages), "criteria": criteria,
-                    "service_codes": lcd_candidates.service_codes(excerpts), "review_summary": summary}
+                    "service_codes": lcd_candidates.service_codes(excerpts) or cover.get("service_codes", []),
+                    "review_summary": summary}
     suggestions = (model or OllamaClient()).generate(
         Suggestions, instructions=INSTRUCTIONS, recognized_titles=demo_titles(),
         timeout=EXTRACTION_TIMEOUT_SECONDS, num_predict=EXTRACTION_MAX_TOKENS,
@@ -185,6 +187,7 @@ def extract_policy(
     )
     with span("policy.verify") as verification:
         result = _verify(suggestions, selected, pages)
+        result.update(cover)
         verification.set(criterion_count=len(result["criteria"]))
         return result
 
@@ -276,6 +279,8 @@ def _process_claim(session_factory, record_id, revision, data, started_at, extra
 
     if error:
         extraction.fail(error)
+        if source == "synthetic" and pages and not any(META_TEXT.search(" ".join(p.split())) for p in pages):
+            suggestions = lcd_candidates.cover_fields(pages[0])
     with span("policy.save") as save, session_factory.begin() as db:
         row = db.get(PolicyVersion, record_id, with_for_update=True)
         if row is None or row.revision != revision:

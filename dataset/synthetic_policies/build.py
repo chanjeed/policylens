@@ -36,7 +36,7 @@ def write_pdf(path, title, sections):
         story.extend(
             [
                 Paragraph(escape(heading), STYLES["Heading2"]),
-                Paragraph(escape(body), STYLES["Normal"]),
+                Paragraph(escape(body).replace("\n", "<br/>"), STYLES["Normal"]),
             ]
         )
     SimpleDocTemplate(
@@ -62,7 +62,7 @@ def pdf_pages(path, expected_count):
     return pages
 
 
-def build_policy(item):
+def build_policy(item, *, easy=False):
     code = f"SYN-SVC-{item['number']:03d}"
     policy_id = f"SYN-{item['number']:03d}"
     title = item["title"]
@@ -110,8 +110,17 @@ def build_policy(item):
         criterion_pages = [1, 1, 1]
         documentation_page = 2
         limitations_page = 1
+    if easy:
+        policy_file = Path("variants/easy") / policy_file.name
+        header = (
+            f"Policy Title: {title}\nPolicy ID: {policy_id}\nVersion: 1\n"
+            f"Plan ID: {PLAN}\nService Code: {code}"
+        )
+        sections[0] = (sections[0][0], header)
     write_pdf(ROOT / policy_file, title, sections)
     pages = pdf_pages(ROOT / policy_file, page_count)
+    if easy and header not in PdfReader(ROOT / policy_file).pages[0].extract_text():
+        raise ValueError(f"Missing labelled policy fields: {policy_id}")
     for excerpt in (policy_id, code):
         if excerpt not in pages[0]:
             raise ValueError(f"Missing policy identification: {policy_id}")
@@ -122,6 +131,8 @@ def build_policy(item):
         raise ValueError(f"Missing limitations: {policy_id}")
     if item["documentation"] not in pages[documentation_page-1]:
         raise ValueError(f"Missing documentation guidance: {policy_id}")
+    if easy:
+        return
     metadata = {
         "policy_id": policy_id, "version": "1", "plan_id": PLAN,
         "service_type": item["service_type"], "service_codes": [code],
@@ -250,13 +261,20 @@ def write_json(path, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pilot", action="store_true", help="Build only the first policy and its cases")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pilot", action="store_true", help="Build only the first policy and its cases")
+    mode.add_argument("--easy", action="store_true", help="Build only the labelled policy variants")
     args = parser.parse_args()
     rows = json.loads(SOURCE.read_text(encoding="utf-8"))
     expected = [1] if args.pilot else list(range(1, 21))
     selected = rows[:1] if args.pilot else rows
     if [row["number"] for row in selected] != expected:
         raise ValueError("Unexpected source policy identifiers")
+    if args.easy:
+        for row in selected:
+            build_policy(row, easy=True)
+        print(f"Verified {len(selected)} easy policy PDFs")
+        return
     policies = []
     cases = []
     for row in selected:

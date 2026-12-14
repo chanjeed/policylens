@@ -1,5 +1,15 @@
 # PolicyLens の実装
 
+## Synthetic PDF difficulty levels
+- [x] 既存20件を維持し、同じ内容で5項目を明記した易しいPDFを別に生成。
+- [x] Synthetic の表紙ラベルを優先し、モデル失敗時にも基本項目を保持。
+- [x] 20件の正解照合、失敗時の下書き、既存Policyテストを確認。
+
+### Review
+Easy版の表紙100項目一致。SYN-002 は隔離Dockerで qwen2.5:7b を使用し5項目一致、基準候補2件。基準の分割は評価対象外。Backend 206件成功、2件スキップ。既存環境は変更なし。
+
+その後、既存環境のAPIとWorkerに反映。下書き4件を維持し、ポート3000でAPIの正常応答を確認。WorkerでEasy版の100項目が一致。SYN-002 の実モデル再検証でも5項目一致、基準候補は4件で前回と差があった。
+
 ## Optional Service type ExecPlan
 - [x] Policy の編集・保存・公開と通常抽出・長文分類の経路を確認。
 - [x] 9分類の選択と解除、既存値の維持、空文字での保存を実装。Service codes は必須のまま維持。

@@ -119,6 +119,22 @@ def service_codes(excerpts: list[Passage]) -> list[str]:
     return list(codes) if len(codes) <= 32 else []
 
 
+def cover_fields(page: str) -> dict:
+    """Read labelled metadata before the first policy section, excluding examples."""
+    lines = []
+    for line in page.splitlines():
+        if SECTION.fullmatch(line.partition(":")[0].strip()):
+            break
+        lines.append(line)
+    cover = "\n".join(lines)
+    fields = labelled_fields([cover])
+    fields.pop("service_type", None)  # The dropdown uses the model's controlled vocabulary.
+    codes = service_codes([Passage(1, cover)])
+    if codes:
+        fields["service_codes"] = codes
+    return fields
+
+
 def documents(item: Passage) -> list[str]:
     return [m[1] for line in item.text.splitlines() if (m := DOCUMENT_LABEL.fullmatch(line.strip()))][:12]
 

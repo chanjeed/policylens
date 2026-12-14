@@ -10,6 +10,26 @@ This evaluation dataset uses one fictional plan, Demo Health Plan (`DEMO-HEALTH`
 
 Run `python3 dataset/synthetic_policies/build.py` from the repository root to rebuild with `reportlab` and `pypdf` available. Use `--pilot` to regenerate and check the ten lumbar MRI cases without rebuilding the full JSON.
 
+## Policy metadata extraction
+
+| Difficulty | Files | First-page metadata |
+| --- | --- | --- |
+| Easy | All 20 PDFs in `variants/easy/` | Separate lines for Policy Title, Policy ID, Version, Plan ID and Service Code |
+| Medium | 19 two-page originals in `pdf/` (SYN-002 through SYN-020) | A title and a compact policy information line |
+| Hard | Ten-page lumbar MRI original in `pdf/` (SYN-001) | A title and a compact policy record with an expanded edition qualifier |
+
+Run `python3 dataset/synthetic_policies/build.py --easy` to rebuild only the easy copies. Each uses the original filename, policy identity, criteria and page numbering. For example, the easy cataract policy contains these lines.
+
+```text
+Policy Title: Cataract Extraction
+Policy ID: SYN-002
+Version: 1
+Plan ID: DEMO-HEALTH
+Service Code: SYN-SVC-002
+```
+
+The manifest continues to reference the originals. Use the copies as alternative inputs for the same 20 policies and 200 cases.
+
 ## Evaluation coverage
 
 Variants A–C cover positive, contradictory, and absent clinical observations. D and E are lumbar MRI cases for the alternative pathway and missing documentation. Variants F–L add a request mismatch, a missing request, conflicting observations, an explicitly absent document, a multi-page packet, and evidence that belongs to a different episode. K uses separate pages for each citation. The lumbar MRI K packet contains eight pages.
