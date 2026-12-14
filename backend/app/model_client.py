@@ -14,6 +14,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from .privacy import sanitized_value
+from .telemetry import span
 
 Audit = Callable[[dict[str, Any]], None]
 Schema = TypeVar("Schema", bound=BaseModel)
@@ -53,14 +54,32 @@ class OllamaClient:
         self.total_calls = 0
 
     def _post(self, route: str, body: dict, *, timeout: float, audit: Audit | None) -> dict:
+        def send(attempt: int) -> dict:
+            embedding = route == "/api/embed"
+            options = body.get("options", {})
+            with span(
+                "ollama.embed" if embedding else "ollama.chat", attempt=attempt,
+                model=body.get("model"), timeout_seconds=timeout,
+                input_count=len(body["input"]) if embedding else None,
+                num_ctx=options.get("num_ctx"), num_predict=options.get("num_predict"),
+            ) as request:
+                try:
+                    data = self._attempt(route, body, timeout=timeout, audit=audit)
+                except AnalysisUnavailable as exc:
+                    if isinstance(exc.__context__, httpx.HTTPStatusError):
+                        request.set(http_status=exc.__context__.response.status_code)
+                    raise
+                request.inference_metrics(data)
+                return data
+
         # Only local stateless inference is replayable. Audit each transport attempt.
         try:
-            return self._attempt(route, body, timeout=timeout, audit=audit)
+            return send(1)
         except httpx.TimeoutException:
             if self.on_retry:
                 self.on_retry()
             try:
-                return self._attempt(route, body, timeout=timeout, audit=audit)
+                return send(2)
             except httpx.TimeoutException:
                 raise InferenceTimeout("Local inference timed out twice.") from None
 
@@ -150,12 +169,14 @@ class OllamaClient:
         recognized_titles: Iterable[str] = (),
         audit: Audit | None = None,
     ) -> Schema:
-        scrubbed = sanitized_value(
-            payload, tuple(identifiers), reference_date, recognized_titles=recognized_titles
-        )
-        content = json.dumps(scrubbed, ensure_ascii=False)
-        if len(content) > 72_000:
-            raise AnalysisUnavailable("Review evidence exceeded the local model budget.")
+        with span("model.prepare") as preparation:
+            scrubbed = sanitized_value(
+                payload, tuple(identifiers), reference_date, recognized_titles=recognized_titles
+            )
+            content = json.dumps(scrubbed, ensure_ascii=False)
+            preparation.set(char_count=len(content))
+            if len(content) > 72_000:
+                raise AnalysisUnavailable("Review evidence exceeded the local model budget.")
         response = self._post(
             "/api/chat",
             {
@@ -172,7 +193,8 @@ class OllamaClient:
             audit=audit,
         )
         try:
-            return schema.model_validate_json(response["message"]["content"])
+            with span("model.schema"):
+                return schema.model_validate_json(response["message"]["content"])
         except (KeyError, TypeError, ValidationError):
             raise AnalysisUnavailable("Local model output failed schema validation.") from None
 
@@ -192,12 +214,14 @@ class OllamaClient:
         ]
         if not payload:
             return []
-        if len(payload) > 64 or any(len(text) > 4_000 for text in payload):
-            raise AnalysisUnavailable("Search passages exceeded the local embedding budget.")
-        try:
-            return self._embed_batch(payload, audit)
-        except EmbeddingTooLong:
-            return self._embed_segments(payload, audit)
+        with span("embedding.batch", input_count=len(payload), model=self.embed_model) as batch:
+            if len(payload) > 64 or any(len(text) > 4_000 for text in payload):
+                raise AnalysisUnavailable("Search passages exceeded the local embedding budget.")
+            try:
+                return self._embed_batch(payload, audit)
+            except EmbeddingTooLong:
+                batch.set(status="fallback")
+                return self._embed_segments(payload, audit)
 
     def _embed_segments(self, payload: list[str], audit: Audit | None) -> list[list[float]]:
         # Ollama rejects a whole batch without identifying the token-dense passage.

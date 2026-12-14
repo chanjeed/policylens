@@ -6,6 +6,7 @@ from time import perf_counter
 from typing import NamedTuple
 
 from ... import embedding
+from ...telemetry import span
 from ...model_client import AnalysisUnavailable, Audit, OllamaClient
 from app.services.policies.search import Passage, Policy, embedding_functions, rank_passages, rank_with_queries
 from ...privacy import sanitize_text
@@ -53,7 +54,8 @@ def retrieve(
             model.total_calls += 1
             try:
                 masked = sanitize_text(query, identifiers, reference, recognized_titles=titles)
-                order = embedding.rerank(masked, [p.text for p in candidates], list(range(len(candidates))))
+                with span("rag.rerank", input_count=len(candidates)):
+                    order = embedding.rerank(masked, [p.text for p in candidates], list(range(len(candidates))))
                 evidence[i] = [candidates[j] for j in order[:4]]
                 status = "complete"
             finally:

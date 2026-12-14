@@ -1,6 +1,10 @@
 # PolicyLens architecture
 
+The optional host monitor samples one local Ollama container using Docker CLI. Independent ollama.resources spans are correlated by time with inference spans. API and worker containers have no Docker socket access.
+
 FastAPI registers feature routers in backend/app/main.py. Role-specific responses live in presenters/. Services under services/cases, services/information_requests, services/analysis and services/policies implement business operations. Shared errors, time helpers and constants live in core/. The worker entry point delegates lease handling, retries, case persistence and audit to workers/. The workflow and api_presenters modules retain existing public imports. Policy modules now use app.services.policies and app.routers.policies. The seed CLI remains app.policy_seed.
+
+Workers and the API optionally batch OpenTelemetry spans to local Phoenix via POLICYLENS_PHOENIX_ENDPOINT for policy extraction, case analysis, indexing, retrieval and embeddings. The phoenix Compose profile uses temporary storage. Only operational metadata is allowed. Case IDs, queries, vectors, policy text, model I/O and exception details stay out of traces. Audit events remain authoritative.
 
 Copilot uses native local Ollama function calls with a server-bound case and up to three read-only tools per turn. Evidence search ranks masked current analysis pages and version-matched policy passages on demand. Invalid calls and inference outages use the deterministic fallback.
 

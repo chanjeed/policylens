@@ -7,6 +7,7 @@ from .ocr import SourcePage, read_pdf
 from app.services.policies.match import DEFAULT_PLAN, select_policy, service_code_for_match
 from app.services.policies.search import Passage, Policy, demo_titles, effective_policies, load_policies
 from .privacy import known_identifiers
+from .telemetry import span
 from .services.analysis.assessment import (
     INSTRUCTIONS, PATH_INSTRUCTIONS,
     Finding, Findings, Selection, Selections, _resolve, _sources, assess_criteria,
@@ -46,7 +47,8 @@ def analyze_case(
     read_policy_index: Callable[..., list[list[Passage]] | None] | None = None,
 ) -> dict:
     """Extract locally, rank sanitized evidence, then validate every model citation."""
-    source, review_flags = _read_documents(documents, reader)
+    with span("case.documents", document_count=len(documents)):
+        source, review_flags = _read_documents(documents, reader)
     extracted = dict(case.get("extracted") or {})
     plan_id = case.get("plan_id") or DEFAULT_PLAN
     catalog = load_policies() if policies is None else policies
@@ -82,12 +84,14 @@ def analyze_case(
         return result
 
     model = model or OllamaClient(audit=audit)
-    retrieval = retrieve(
-        policy, passages, model=model, identifiers=identifiers, reference=reference, titles=titles,
-        audit=audit, search_mode=search_mode, read_policy_pages=read_policy_pages,
-        read_policy_index=read_policy_index,
-    )
-
+    with span("rag.retrieve", passage_count=len(passages), criterion_count=len(policy.criteria)) as retrieval_span:
+        retrieval = retrieve(
+            policy, passages, model=model, identifiers=identifiers, reference=reference, titles=titles,
+            audit=audit, search_mode=search_mode, read_policy_pages=read_policy_pages,
+            read_policy_index=read_policy_index,
+        )
+        retrieval_span.set(status=retrieval.policy_search or "no_evidence",
+                           hit_count=sum(map(len, retrieval.evidence)))
     evidence = retrieval.evidence
     result["retrieval"] = {
         criterion.id: [
@@ -101,11 +105,13 @@ def analyze_case(
             result["review_flags"].append("policy_pages_require_manual_review")
             result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria])
             return result
-        findings = assess_criteria(
-            policy, pages, evidence, retrieval.ranked_rules, model=model,
-            identifiers=identifiers, reference=reference, titles=titles, audit=audit,
-        )
+        with span("case.assess"):
+            findings = assess_criteria(
+                policy, pages, evidence, retrieval.ranked_rules, model=model,
+                identifiers=identifiers, reference=reference, titles=titles, audit=audit,
+            )
     else:
         findings = Findings(findings=[])
     result["model_calls"] = model.total_calls
-    return _finalize_review(result, policy, findings, evidence)
+    with span("case.validate"):
+        return _finalize_review(result, policy, findings, evidence)

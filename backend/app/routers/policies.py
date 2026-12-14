@@ -20,6 +20,7 @@ from app.documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
 from app.model_client import AnalysisUnavailable, OllamaClient
 from app.models import Audit, PolicyVersion
 from app.ocr import MAX_PAGES
+from app.telemetry import span
 from app.services.policies.extraction import EXTRACTION_LEASE
 from app.services.policies.index import index_status, search_index
 from app.services.policies.library import Definition, Source, blank_definition, publish
@@ -218,17 +219,25 @@ def test_search(db: Database, admin: Admin, row: Edition, body: Search) -> dict:
         deny(db, admin, "policy_search", "invalid_policy_state", status=409)
     ready = index_status(db, row) == "ready"
     record(db, admin, "policy_search", "allowed", details={"policy_version_id": row.id})
+    with span("rag.search", query_count=1) as search:
+        return _search(db, row, body, ready, search)
+
+
+def _search(db, row, body, ready, search):
     mode = "Keyword only · long document"
+    status = "keyword"
     if ready:
         try:
             embed, embed_queries = embedding_functions(OllamaClient())
             vectors = (embed_queries or embed)([body.query])
             results = search_index(db, row.id, [body.query], vectors)
             if results is not None:
+                search.set(status="indexed", hit_count=len(results[0]))
                 return {"mode": "Hybrid · saved index", "hits": [
                     {"page": p.page, "text": p.text} for p in results[0]
                 ]}
         except AnalysisUnavailable:
+            status = "fallback"
             mode = "Keyword only · hybrid search unavailable"
     passages = policy_passages(row.id, row.pages)
     # Bound model work on large uploads. Clearly label a keyword-only preview.
@@ -238,10 +247,13 @@ def test_search(db: Database, admin: Admin, row: Edition, body: Search) -> dict:
             embed, embed_queries = embedding_functions(OllamaClient())
             hits = rank_passages([body.query], passages, embed, embed_queries=embed_queries)[0]
             mode = "Hybrid"
+            status = "on_demand"
         except AnalysisUnavailable:
+            status = "fallback"
             mode = "Keyword only · hybrid search unavailable"
     if hits is None:
         scores = bm25(body.query, [p.text for p in passages])
         order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
         hits = [passages[i] for i in order[:4] if scores[i] > 0]
+    search.set(status=status, hit_count=len(hits))
     return {"mode": mode, "hits": [{"page": p.page, "text": p.text} for p in hits]}

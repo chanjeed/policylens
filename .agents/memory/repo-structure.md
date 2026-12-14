@@ -1,5 +1,9 @@
 # Repository structure
 
+backend/app/resource_monitor.py is the optional host-side Ollama CPU and memory sampler.
+
+Shared API and worker tracing lives in backend/app/telemetry.py. See docs/phoenix.md for opt-in local Compose setup and diagnostics.
+
 ## Purpose
 
 PolicyLens contains the capstone brief and the source and synthetic policy datasets.

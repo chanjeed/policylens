@@ -12,6 +12,7 @@ from sqlalchemy import select
 from . import analysis
 from .db import SessionLocal
 from .models import PolicyVersion
+from .telemetry import span
 from app.services.policies.index import process_index_once, search_index
 from app.services.policies.library import published_policies
 from .workers.case_analysis import MIN_EXPEDITED_CONFIDENCE, finish_job, snapshot_job
@@ -33,7 +34,13 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
     if lease is None:
         return False
     job_id, token = lease
+    with span("case.analysis") as job:
+        return _process_claim(session_factory, analyzer, job_id, token, job)
+
+
+def _process_claim(session_factory, analyzer, job_id, token, job) -> bool:
     if not token:
+        job.fail("analysis_retry_limit")
         with session_factory.begin() as db:
             mark_exhausted_case(db, job_id)
         return True
@@ -41,8 +48,10 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
     with session_factory.begin() as db:
         pending_input = snapshot_job(db, job_id, token)
     if pending_input is None:
+        job.set(status="stale")
         return True
     snapshot, documents = pending_input
+    job.set(document_count=len(documents))
 
     def read_policy_pages(record_id: str) -> list[str]:
         # Editions cannot be edited after publication, even when retired mid-analysis.
@@ -60,18 +69,20 @@ def process_once(session_factory=SessionLocal, analyzer: Callable[..., dict] | N
     heartbeat = Thread(target=keep_lease, args=(session_factory, job_id, token, stop), daemon=True)
     heartbeat.start()
     try:
-        if analyzer is None:
-            with session_factory() as db:
-                catalog = published_policies(db)
-            result = analysis.analyze_case(
-                case=snapshot, documents=documents, audit=audit_model,
-                policies=catalog, read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
-            )
-        else:
-            result = analyzer(case=snapshot, documents=documents, audit=audit_model)
-        with session_factory.begin() as db:
+        with span("case.run"):
+            if analyzer is None:
+                with session_factory() as db:
+                    catalog = published_policies(db)
+                result = analysis.analyze_case(
+                    case=snapshot, documents=documents, audit=audit_model,
+                    policies=catalog, read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
+                )
+            else:
+                result = analyzer(case=snapshot, documents=documents, audit=audit_model)
+        with span("case.save"), session_factory.begin() as db:
             finish_job(db, job_id, token, result)
     except Exception:
+        job.fail("analysis_failed")
         logger.warning("Analysis failed; job will be retried within its configured limit.")
         with session_factory.begin() as db:
             fail_job(db, job_id, token)

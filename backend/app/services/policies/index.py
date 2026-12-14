@@ -18,6 +18,7 @@ from app.services.policies.search import (
     Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, embedding_functions, fuse, tokens,
 )
 from app.services.audit import audit
+from app.telemetry import span
 
 logger = logging.getLogger(__name__)
 
@@ -75,46 +76,60 @@ def process_index_once(session_factory) -> bool:
         target = update(PolicyVersion).where(PolicyVersion.id == edition)
         db.execute(target.values(index_due_at=lease, index_error=False))
 
-    chunks = []
-    try:
-        passages = policy_passages(edition, pages)
-        if not passages:
-            raise AnalysisUnavailable("No excerpts to index.")
-        embed, _ = embedding_functions(OllamaClient(), recognized_titles=demo_titles())
-        dimensions = None
-        for batch in batched(passages, 48):
-            vectors = embed([p.text for p in batch])
-            for passage, vector in zip(batch, vectors, strict=True):
-                if dimensions is None:
-                    dimensions = len(vector)
-                if len(vector) != dimensions or not any(vector):
-                    raise AnalysisUnavailable("Invalid policy vector.")
-                chunks.append(PolicyChunk(
-                    edition=edition, profile=key, ordinal=len(chunks),
-                    page=passage.page, body=passage.text, embedding=vector,
-                ))
-    except AnalysisUnavailable:
-        logger.warning("Policy indexing unavailable. Retrying after one minute.")
+    with span("rag.index", page_count=len(pages)) as operation:
         chunks = []
+        try:
+            passages = policy_passages(edition, pages)
+            if not passages:
+                raise AnalysisUnavailable("No excerpts to index.")
+            embed, _ = embedding_functions(OllamaClient(), recognized_titles=demo_titles())
+            dimensions = None
+            for batch in batched(passages, 48):
+                vectors = embed([p.text for p in batch])
+                for passage, vector in zip(batch, vectors, strict=True):
+                    if dimensions is None:
+                        dimensions = len(vector)
+                    if len(vector) != dimensions or not any(vector):
+                        raise AnalysisUnavailable("Invalid policy vector.")
+                    chunks.append(PolicyChunk(
+                        edition=edition, profile=key, ordinal=len(chunks),
+                        page=passage.page, body=passage.text, embedding=vector,
+                    ))
+        except AnalysisUnavailable:
+            logger.warning("Policy indexing unavailable. Retrying after one minute.")
+            chunks = []
 
-    with session_factory.begin() as db:
-        # Background progress must not change the admin's optimistic edit revision.
-        changed = db.execute(target.where(PolicyVersion.index_due_at == lease,
-                                          PolicyVersion.status == "published").values(
-            index_due_at=None if chunks else now() + timedelta(minutes=1), index_error=not chunks,
-        ))
-        if not changed.rowcount:
-            return True
-        db.add_all(chunks)
-        audit(db, actor_id="analysis-worker", actor_role="system", action="policy_index",
-              outcome="ready" if chunks else "retrying",
-              details={"policy_version_id": edition, "passages": len(chunks)})
+        with session_factory.begin() as db:
+            # Background progress must not change the admin's optimistic edit revision.
+            changed = db.execute(target.where(PolicyVersion.index_due_at == lease,
+                                              PolicyVersion.status == "published").values(
+                index_due_at=None if chunks else now() + timedelta(minutes=1), index_error=not chunks,
+            ))
+            if not changed.rowcount:
+                operation.set(status="stale")
+                return True
+            db.add_all(chunks)
+            outcome = "ready" if chunks else "retrying"
+            audit(db, actor_id="analysis-worker", actor_role="system", action="policy_index",
+                  outcome=outcome,
+                  details={"policy_version_id": edition, "passages": len(chunks)})
+        operation.set(status=outcome, passage_count=len(chunks))
+        if not chunks:
+            operation.fail("index_unavailable")
     return True
 
 
 def search_index(db: Session, edition: str, queries: list[str], vectors: list[list[float]],
                  *, pages: set[int] | None = None, mode: str = "fts", limit: int = 4) -> list[list[Passage]] | None:
     """None means use the existing bounded on-demand path while the index is unavailable."""
+    with span("rag.lookup", query_count=len(queries)) as operation:
+        results = _lookup(db, edition, queries, vectors, pages=pages, mode=mode, limit=limit)
+        operation.set(status="hit" if results is not None else "miss")
+        return results
+
+
+def _lookup(db: Session, edition: str, queries: list[str], vectors: list[list[float]],
+            *, pages: set[int] | None, mode: str, limit: int) -> list[list[Passage]] | None:
     key = profile()
     if not db.scalar(select(_ready(edition, key))):
         return None

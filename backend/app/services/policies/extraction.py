@@ -13,6 +13,7 @@ from app.models import PolicyVersion, now
 from app.ocr import UnreadableDocument, read_pdf
 from app.services.policies.search import demo_titles
 from app.privacy import DATE, as_date, sanitize_text
+from app.telemetry import span
 from app.services.audit import audit
 
 EXTRACTION_LEASE = timedelta(minutes=15)
@@ -127,13 +128,22 @@ def _support(item: ProposedCriterion, selected: dict[int, str]) -> list[int]:
 
 def extract_policy(pages: list[str], *, model: OllamaClient | None = None) -> dict:
     """Return editable suggestions. Only accept quotes from pages the model saw."""
-    selected = _input_pages(pages)
-    if not selected:
-        raise AnalysisUnavailable("No text was available for policy extraction.")
+    with span("policy.select") as selection:
+        selected = _input_pages(pages)
+        selection.set(page_count=len(selected), char_count=sum(map(len, selected.values())))
+        if not selected:
+            raise AnalysisUnavailable("No text was available for policy extraction.")
     suggestions = (model or OllamaClient()).generate(
         Suggestions, instructions=INSTRUCTIONS, recognized_titles=demo_titles(),
         payload={"pages": [{"page": page, "text": text} for page, text in selected.items()]},
     )
+    with span("policy.verify") as verification:
+        result = _verify(suggestions, selected, pages)
+        verification.set(criterion_count=len(result["criteria"]))
+        return result
+
+
+def _verify(suggestions: Suggestions, selected: dict[int, str], pages: list[str]) -> dict:
     criteria = []
     for number, item in enumerate(suggestions.criteria, 1):
         text = " ".join(item.text.split())
@@ -181,6 +191,11 @@ def process_policy_once(session_factory) -> bool:
         db.flush()
         record_id, revision, data = row.id, row.revision, row.data
 
+    with span("policy.extract", policy_version_id=record_id, revision=revision) as extraction:
+        return _process_claim(session_factory, record_id, revision, data, started_at, extraction)
+
+
+def _process_claim(session_factory, record_id, revision, data, started_at, extraction) -> bool:
     def progress(stage: str) -> None:
         with session_factory.begin() as db:
             audit(db, actor_id="analysis-worker", actor_role="system", action="policy_extract_stage",
@@ -190,9 +205,11 @@ def process_policy_once(session_factory) -> bool:
     suggestions = {}
     error = None
     try:
-        pages = [page.text for page in read_pdf(data)]
-        if not any(text.strip() for text in pages):
-            raise UnreadableDocument("No readable text.")
+        with span("policy.pdf") as pdf:
+            pages = [page.text for page in read_pdf(data)]
+            pdf.set(page_count=len(pages), char_count=sum(map(len, pages)))
+            if not any(text.strip() for text in pages):
+                raise UnreadableDocument("No readable text.")
         progress("analyzing")
         suggestions = extract_policy(pages, model=OllamaClient(on_retry=lambda: progress("retrying")))
     except InferenceTimeout:
@@ -203,15 +220,19 @@ def process_policy_once(session_factory) -> bool:
     except AnalysisUnavailable:
         error = "suggestions_unavailable" if pages else "ocr_unavailable"
 
-    with session_factory.begin() as db:
+    if error:
+        extraction.fail(error)
+    with span("policy.save") as save, session_factory.begin() as db:
         row = db.get(PolicyVersion, record_id, with_for_update=True)
         if row is None or row.revision != revision:
+            save.set(status="stale")
             return True
         row.lease_until = None
         row.pages = pages
         row.error_code = error
         row.definition = {**row.definition, **suggestions}
         row.status = "draft" if pages else "failed"
+        save.set(status=row.status)
         audit(db, actor_id="analysis-worker", actor_role="system", action="policy_extract",
               outcome=error or "completed", details={
                   "policy_version_id": row.id,

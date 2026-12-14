@@ -1,6 +1,9 @@
 """An isolated application database and demo sessions for API tests."""
 
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -8,6 +11,19 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_session
 from app.main import app
+from app import telemetry
+
+
+@pytest.fixture
+def exporter(monkeypatch):
+    provider = TracerProvider(shutdown_on_exit=False)
+    memory = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(memory))
+    monkeypatch.setattr(telemetry, "_tracer", lambda: provider.get_tracer("policylens"))
+    try:
+        yield memory
+    finally:
+        provider.shutdown()
 
 
 @pytest.fixture

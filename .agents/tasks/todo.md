@@ -1,5 +1,34 @@
 # PolicyLens の実装
 
+## Phoenix Phase 4 ExecPlan
+
+### Progress
+- [x] Ollama は別コンテナで稼働。ホストの Docker CLI で CPU とメモリを観測できることを確認。
+- [x] 応答から入力・出力速度を計算し、独立したリソース計測と同じ Phoenix で確認できるようにする。
+- [x] 不正値、タイムアウト、実コンテナの統計、合成入力、既存テストを確認する。
+
+### Plan and decisions
+Docker ソケットをアプリに付与せず、ホストの任意起動コマンドから数値だけを送信する。通常構成の変更や依存追加は不要。停止は Ctrl+C。異なるリクエストが並行する場合は時刻だけで負荷を帰属させない。
+
+### Review
+2026-12-14 対象21件成功。Docker 全体186件成功、任意の Medicare PDF と Copilot 実モデル試験はスキップ。隔離 Phoenix にリソース14件、短い合成入力の qwen2.5:7b 実測値（入力15.81、出力4.61 tokens/s）が保存された。元の PDF は未実行。監視は検証後に終了。
+
+## Phoenix Phase 3 ExecPlan
+
+### Progress
+- [x] Worker の案件分析、索引、API の方針検索、埋め込みの経路を特定。
+- [x] 既存のローカル送信設定を共有し、工程別に親子関係と失敗を記録する。
+- [x] 合成データで失敗、再試行、検索経路、非機密属性だけが届くことを検証する。
+
+### Plan of Work and Decision Log
+進行中の機能分割を保持し、telemetry.py の許可リストを拡張する。案件 ID、検索語、ベクトル、判定結果は記録しない。API と worker は送信先の設定を外すと通常動作に戻る。
+
+### Validation
+backend で pytest の対象テストと全体を実行。Compose 構成と隔離 Phoenix の親子関係を確認する。
+
+### Review
+2026-12-14 対象13件と関連24件が成功。隔離 Phoenix で案件、索引、検索、埋め込みの成功・失敗を確認し、テスト用識別子と指紋は属性から検出されなかった。Docker は分割後の evals もマウントして173件成功。任意の Medicare PDF と実 Ollama が必要な2件はスキップ。通常環境は再起動していない。
+
 ## Backend 機能分割 ExecPlan
 
 ### Purpose and Context
@@ -23,6 +52,30 @@ backend で .venv/bin/python -m pytest -q を実行。変更前に app.main の 
 失敗時は対象機能の import とテストのモック先を確認し、該当テストから再実行する。既存作業を含む一括リセットは避ける。
 
 2026-12-14 統合結果を追記。OpenAPI 全31パス・36操作が一致。worker と policy_seed の --help 成功。既存の policylens-api:local に作業中のコード・データとローカル Python 3.12 の site-packages を読み取り専用でマウントし、sys.path 末尾に追加してネットワークなしで pytest を実行。OCR と並行追加の計測試験を含め174件成功、実 Ollama の1件はスキップ。TestClient 非推奨警告1件。
+
+## Phoenix による Policy 抽出の追跡 ExecPlan
+
+### Progress
+
+- [x] 監査ログと150秒×2回のリトライ経路を確認。
+- [x] Worker にローカル限定の任意の計測を追加し、Compose と手順書を整備する。
+- [x] 成功・タイムアウト・検証失敗・送信先停止で既存動作と機密情報の除外を確認する。
+
+### Context and Plan of Work
+
+backend/app/policy_extraction.py の取得済みジョブを親に、PDF、入力準備、model_client.py の各試行、検証、保存を子にする。OTLP HTTP はバックグラウンドで送信する。既存DBとAPIは変更しない。
+
+### Decision Log / Surprises
+
+共有クライアントのため Policy の親がある場合だけ計測する。本文、例外詳細、ファイル名を送らない。無効化は endpoint を外して worker を再起動する。
+
+### Validation and Acceptance
+
+backend で .venv/bin/python -m pytest -q を実行し、合成PDFの失敗時に同じトレースで2試行とdraft保存を確認する。Compose は通常時と観測時を確認する。
+
+### Review
+
+2026-12-14 に通常時と有効時の Compose を確認。内部ネットワークだけではホストから接続できず、Phoenix 専用ブリッジを追加して UI の HTTP 200 を確認した。合成 PDF と模擬 ReadTimeout で実際の Phoenix に同一トレースの7工程（2試行と下書き保存を含む）を確認。送信先停止時も同じテストに合格。ホストでは Tesseract がなく FAX 関連3件が失敗したが、OCR 入り Docker で168件成功、任意の Medicare PDF と実 Ollama が必要な2件はスキップ。既存環境のジョブは再実行していない。
 
 ## ポリシー抽出の進捗 ExecPlan
 

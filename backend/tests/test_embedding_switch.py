@@ -11,6 +11,7 @@ from app.analysis import PASSAGE_LENGTH, analyze_case
 from app.model_client import AnalysisUnavailable, OllamaClient
 from app.models import PolicyChunk, PolicyVersion
 from app.ocr import SourcePage
+from app.telemetry import span
 from app.services.policies.index import index_status, process_index_once, profile
 from app.services.policies.search import embedding_functions, load_policies
 
@@ -38,7 +39,7 @@ def calls(monkeypatch, tmp_path):
     return observed
 
 
-def test_policy_preview_index_and_rollback(sessions, user, calls, monkeypatch, tmp_path):
+def test_policy_preview_index_and_rollback(sessions, user, calls, monkeypatch, tmp_path, exporter):
     with sessions.begin() as db:
         row = PolicyVersion(filename="demo.pdf", data=b"", definition={}, status="published",
                             pages=["medical history", "referral sample@example.org"])
@@ -58,6 +59,17 @@ def test_policy_preview_index_and_rollback(sessions, user, calls, monkeypatch, t
     assert process_index_once(sessions)
     assert search() == "Hybrid · saved index"
     assert [query for query, _ in calls] == [False, True]
+    traces = exporter.get_finished_spans()
+    assert [(s.name, s.attributes["status"]) for s in traces if s.parent is None] == [
+        ("rag.search", "on_demand"), ("rag.index", "ready"), ("rag.search", "indexed"),
+    ]
+    parents = {s.context.span_id: s.name for s in traces}
+    assert {parents[s.parent.span_id] for s in traces if s.name == "embedding.batch"} == {
+        "rag.rank", "rag.index", "rag.search",
+    }
+    assert any(s.name == "rag.lookup" and s.attributes["status"] == "hit" for s in traces)
+    assert all(not any(value in s.to_json() for value in ("recovery", "medical history", "sample@example.org"))
+               for s in traces)
     assert "sample@example.org" not in str(calls)
     first = profile()
     monkeypatch.setenv("POLICYLENS_EMBED_BACKEND", "bge")
@@ -74,7 +86,7 @@ def test_policy_preview_index_and_rollback(sessions, user, calls, monkeypatch, t
         assert index_status(db, row) == "queued"
 
 
-def test_missing_revision_keeps_keyword_preview(sessions, user, monkeypatch, tmp_path):
+def test_missing_revision_keeps_keyword_preview(sessions, user, monkeypatch, tmp_path, exporter):
     monkeypatch.setenv("POLICYLENS_EMBED_BACKEND", "bge")
     monkeypatch.setenv("POLICYLENS_MODEL_DIR", str(tmp_path))
     with sessions.begin() as db:
@@ -87,6 +99,8 @@ def test_missing_revision_keeps_keyword_preview(sessions, user, monkeypatch, tmp
     result = admin.post(path + "/search", json={"query": "referral"}).json()
     assert result["mode"] == "Keyword only · hybrid search unavailable"
     assert result["hits"] == [{"page": 1, "text": "referral"}]
+    search, = [s for s in exporter.get_finished_spans() if s.name == "rag.search"]
+    assert search.attributes["status"] == "fallback"
 
 
 def test_legacy_profile_unchanged(monkeypatch):
@@ -95,18 +109,24 @@ def test_legacy_profile_unchanged(monkeypatch):
     assert profile() == f"v1:{PASSAGE_LENGTH}:" + sha256(b"all-minilm").hexdigest()
 
 
-def test_analysis_masks_and_audits_both_roles(calls, monkeypatch):
+def test_analysis_masks_and_audits_both_roles(calls, monkeypatch, exporter):
     audits = []
     model = OllamaClient()
     monkeypatch.setattr(model, "generate", lambda schema, **kwargs: schema(findings=[]))
     policy = next(p for p in load_policies() if p.id == "SYN-001")
     note = SourcePage(1, f"referral case-identifier on {policy.effective_date}", 1, "embedded")
-    review = analyze_case(
-        case={"id": "case-identifier", "service_code": policy.service_codes[0], "plan_id": policy.plan_id,
-              "received_at": (policy.effective_date + timedelta(days=1)).isoformat()},
-        documents=[{"id": "clinical", "data": b"synthetic", "filename": "note.pdf"}],
-        reader=lambda data, **kwargs: [note], model=model, audit=audits.append,
-    )
+    with span("case.analysis"):
+        review = analyze_case(
+            case={"id": "case-identifier", "service_code": policy.service_codes[0], "plan_id": policy.plan_id,
+                  "received_at": (policy.effective_date + timedelta(days=1)).isoformat()},
+            documents=[{"id": "clinical", "data": b"synthetic", "filename": "note.pdf"}],
+            reader=lambda data, **kwargs: [note], model=model, audit=audits.append,
+        )
+    traces = exporter.get_finished_spans()
+    assert len({s.context.trace_id for s in traces}) == 1
+    retrieval, = [s for s in traces if s.name == "rag.retrieve"]
+    assert retrieval.attributes["status"] == "on_demand"
+    assert all("case-identifier" not in s.to_json() and "note.pdf" not in s.to_json() for s in traces)
     assert review["policy_search"] == "on_demand"
     assert calls[0][0] and calls[1] == (False, ["referral [redacted] on day -1"])
     assert calls[-1][0] is False

@@ -16,6 +16,7 @@ from time import perf_counter
 from app import embedding
 from app.model_client import AnalysisUnavailable, OllamaClient
 from app.privacy import as_date, dataset_root, sanitize_text
+from app.telemetry import span
 
 TOKEN = re.compile(r"[a-z0-9]+", re.I)
 STOP = set("the a an for of and or to this that with in on is was it which at its be".split())
@@ -227,7 +228,8 @@ def embedding_functions(model: OllamaClient, **settings) -> tuple[Embed, Embed |
         status = "unavailable"
         try:
             model.total_calls += 1
-            vectors = encoder.encode(masked, query=query)
+            with span("embedding.batch", input_count=len(masked)):
+                vectors = encoder.encode(masked, query=query)
             status = "complete"
             return vectors
         finally:
@@ -258,20 +260,21 @@ def rank_with_queries(
     queries: list[str], passages: list[Passage], embed: Embed,
     *, mode: str, limit: int = 4, embed_queries: Embed | None = None,
 ) -> tuple[list[list[Passage]], list[list[float]]]:
-    if mode not in {"fts", "bm25"}:
-        raise ValueError("Unknown search mode.")
-    if not passages:
-        return [[] for _ in queries], []
-    texts = [passage.text for passage in passages]
-    groups = ((embed_queries, queries), (embed, texts)) if embed_queries else ((embed, [*queries, *texts]),)
-    vectors = []
-    for encode, inputs in groups:
-        for offset in range(0, len(inputs), 48):
-            vectors.extend(encode(inputs[offset:offset + 48]))
-    output = []
-    for lexical, semantic in _scores(queries, texts, vectors, mode):
-        output.append(fuse(passages, lexical, semantic, limit))
-    return output, vectors[:len(queries)]
+    with span("rag.rank", query_count=len(queries), passage_count=len(passages)):
+        if mode not in {"fts", "bm25"}:
+            raise ValueError("Unknown search mode.")
+        if not passages:
+            return [[] for _ in queries], []
+        texts = [passage.text for passage in passages]
+        groups = ((embed_queries, queries), (embed, texts)) if embed_queries else ((embed, [*queries, *texts]),)
+        vectors = []
+        for encode, inputs in groups:
+            for offset in range(0, len(inputs), 48):
+                vectors.extend(encode(inputs[offset:offset + 48]))
+        output = []
+        for lexical, semantic in _scores(queries, texts, vectors, mode):
+            output.append(fuse(passages, lexical, semantic, limit))
+        return output, vectors[:len(queries)]
 
 
 def fuse(passages: list[Passage], lexical: list[float], semantic: list[float], limit: int) -> list[Passage]:

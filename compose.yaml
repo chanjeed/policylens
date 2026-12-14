@@ -1,6 +1,6 @@
 x-backend: &backend
   image: policylens-api:${POLICYLENS_IMAGE_TAG:-local}
-  environment:
+  environment: &backend-environment
     POLICYLENS_DATABASE_URL: postgresql+psycopg://policylens:${POLICYLENS_DB_PASSWORD:?Set a locally generated database password}@db:5432/policylens
     POLICYLENS_OLLAMA_URL: http://ollama:11434
     POLICYLENS_CHAT_MODEL: ${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}
@@ -39,6 +39,10 @@ services:
 
   api:
     <<: *backend
+    environment:
+      <<: *backend-environment
+      POLICYLENS_PHOENIX_ENDPOINT: ${POLICYLENS_PHOENIX_ENDPOINT:-}
+      POLICYLENS_TRACE_ROLE: api
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -52,15 +56,29 @@ services:
       interval: 4s
       timeout: 3s
       retries: 20
-    networks: [internal, ui]
+    networks: [internal, ui, tracing]
 
   worker:
     <<: *backend
     command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *backend-environment
+      POLICYLENS_PHOENIX_ENDPOINT: ${POLICYLENS_PHOENIX_ENDPOINT:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
-    networks: [internal]
+    networks: [internal, tracing]
+
+  phoenix:
+    image: arizephoenix/phoenix:version-11.0.0
+    profiles: [phoenix]
+    environment:
+      PHOENIX_WORKING_DIR: /tmp/phoenix
+    tmpfs:
+      - /tmp/phoenix:mode=1777,size=128m
+    ports:
+      - "127.0.0.1:${POLICYLENS_PHOENIX_PORT:-6006}:6006"
+    networks: [tracing, phoenix_ui]
 
   frontend:
     image: policylens-frontend:${POLICYLENS_IMAGE_TAG:-local}
@@ -90,5 +108,11 @@ volumes:
 networks:
   internal:
     internal: true
+  tracing:
+    internal: true
+  phoenix_ui:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
   ui:
   model_setup:
