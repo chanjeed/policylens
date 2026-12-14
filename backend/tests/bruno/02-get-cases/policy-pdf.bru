@@ -1,0 +1,17 @@
+meta {
+  name: Reject policy access without a matching case
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/cases/00000000-0000-0000-0000-000000000000/policy/pdf?document_version=1&record_id=00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+tests {
+  test("Case access is required before looking up a policy", function () {
+    expect(res.getStatus()).to.equal(bru.getEnvVar("account") === "nurse" ? 404 : 403);
+  });
+}

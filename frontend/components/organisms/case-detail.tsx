@@ -14,6 +14,7 @@ import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
 import { useFaxPreview } from "./fax-preview";
+import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
 import "./review-panels.css";
 
@@ -142,13 +143,28 @@ function Overview({ entry, viewDocuments, onCorrect }: {
   );
 }
 
-function Criteria({ criteria, openCitation }: { criteria: Criterion[]; openCitation: (value: Citation) => void }) {
+function Criteria({ criteria, openCitation, openPolicy }: {
+  criteria: Criterion[];
+  openCitation: (value: Citation) => void;
+  openPolicy?: (page: number, origin: HTMLButtonElement) => void;
+}) {
   return criteria.length === 0 ? <p className="blank">No policy criteria are available yet.</p> : (
     <ul className="criterion-list">
       {criteria.map((criterion) => (
         <li key={criterion.criterion_id}>
           <div className="criterion-heading"><h3>{criterion.description || criterion.criterion_id}</h3><Badge value={criterion.status} /></div>
           {criterion.description && <p className="criterion-id">{criterion.criterion_id}</p>}
+          {openPolicy && (
+            <div className="flex flex-wrap gap-x-4">
+              {[...new Set([criterion.policy_page, ...(criterion.supporting_policy_pages ?? [])])].map(page =>
+                page && Number.isInteger(page) && page > 0 ? (
+                  <button key={page} type="button" className="citation-link"
+                    onClick={event => openPolicy(page, event.currentTarget)}>
+                    Policy p.{page}
+                  </button>
+                ) : null)}
+            </div>
+          )}
           {criterion.reason && <p>{criterion.reason}</p>}
           {!!criterion.required_documents?.length && <p className="criterion-id">Expected records: {criterion.required_documents.join(", ")}</p>}
           {criterion.citation?.text && <blockquote>{criterion.citation.text}</blockquote>}
@@ -281,6 +297,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
   const [citation, setCitation] = useState<Citation | null>(null);
+  const [policySelection, setPolicySelection] = useState<PolicySelection | null>(null);
   const query = useQuery({
     queryKey: ["case", session.account, caseId],
     queryFn: ({ signal }) => api<ReviewCase>(casePath(caseId), { signal }),
@@ -293,6 +310,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   }, [entry, caseId, router]);
 
   function openCitation(value: Citation) {
+    setPolicySelection(null);
     setCitation(value);
     setTab("evidence");
   }
@@ -309,8 +327,16 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
 
   const canAsk = session.capabilities.includes("copilot");
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
-  const showEvidence = canReview && tab === "evidence" && citation !== null;
-  const hasAside = canDecide || canAsk || showRecommendation || showEvidence;
+  const policy = canReview && tab === "evidence" ? entry.applied_policy : null;
+  const policyPath = policy && `${casePath(entry.id)}/policy/pdf?${new URLSearchParams({
+    document_version: String(entry.document_version), record_id: policy.record_id,
+  })}`;
+  const openPolicy = policyPath
+    ? (page: number, origin: HTMLButtonElement) => setPolicySelection({ path: policyPath, page, origin })
+    : undefined;
+  const selectedPolicy = policySelection?.path === policyPath ? policySelection : null;
+  const showEvidence = canReview && tab === "evidence" && !selectedPolicy && citation !== null;
+  const hasAside = canDecide || canAsk || showRecommendation || showEvidence || !!selectedPolicy;
   const overview = (
     <>
       <Overview entry={entry} viewDocuments={() => setTab("documents")} onCorrect={canCorrect ? () => query.refetch() : undefined} />
@@ -335,7 +361,10 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
         {tabs.filter(({ id }) => canReview || id !== "evidence").map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => {
+            if (id !== "evidence") setPolicySelection(null);
+            setTab(id);
+          }}>{label}</button>
         ))}
       </div>
       <Group className="review-panels" orientation="horizontal">
@@ -346,11 +375,18 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               <div className="section-heading">
                 <div>
                   <h2>Policy criteria</h2>
-                  {entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
+                  {policy && openPolicy ? (
+                    <>
+                      <p className="muted">{policy.title} · {policy.id} · Version {policy.version}</p>
+                      <button type="button" className="citation-link" onClick={event => openPolicy(1, event.currentTarget)}>
+                        <Icon name="document" width={15} height={15} /> View policy
+                      </button>
+                    </>
+                  ) : entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
                 </div>
                 <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} />
               </div>
-              <Criteria criteria={entry.criteria ?? []} openCitation={openCitation} />
+              <Criteria criteria={entry.criteria ?? []} openCitation={openCitation} openPolicy={openPolicy} />
             </section>
           )}
           {tab === "documents" && (
@@ -379,6 +415,13 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 <Badge value={entry.ai_recommendation} />
                 <p className="muted">A reviewer records the final decision.</p>
               </aside>
+            )}
+            {selectedPolicy && (
+              <CasePolicyPreview key={selectedPolicy.path} selection={selectedPolicy}
+                close={() => setPolicySelection(null)} refresh={() => {
+                  setPolicySelection(null);
+                  void query.refetch();
+                }} />
             )}
             {showEvidence && (
               <section className="panel detail-panel source-preview" aria-label="Evidence preview">

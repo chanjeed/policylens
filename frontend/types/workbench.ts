@@ -27,6 +27,8 @@ export interface Criterion {
   criterion_id: string;
   status: string;
   citation?: Citation | null;
+  policy_page?: number | null;
+  supporting_policy_pages?: number[];
   description?: string;
   reason?: string;
   required_documents?: string[];
@@ -87,6 +89,12 @@ export interface ReviewCase {
   service_name?: string | null;
   policy_id?: string | null;
   policy_version?: string | number | null;
+  applied_policy?: {
+    title: string;
+    id: string;
+    version: string;
+    record_id: string;
+  } | null;
   document_version: number;
   reason?: string | null;
   analysis_status?: "queued" | "running" | "failed" | "completed";

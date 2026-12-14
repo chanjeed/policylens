@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database.models import Analysis, Audit, Case, Decision
+from app.services.policies.library import applied_edition
 from .common import redact, utc
 
 
@@ -38,6 +39,8 @@ def criteria_projection(case: Case, result: dict[str, Any]) -> list[dict[str, An
             status = "unclear"
         output.append({
             "criterion_id": criterion_id,
+            "policy_page": criterion.get("policy_page"),
+            "supporting_policy_pages": criterion.get("supporting_policy_pages") or [],
             "status": status,
             "description": redact(case, str(
                 criterion.get("description") or criterion.get("criterion_text")
@@ -72,11 +75,16 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
                 event["reason"] = redact(case, decision.reason)
         history.append(event)
     policy = result.get("policy") or {}
+    edition = applied_edition(db, result)
     recommendation = result.get("ai_recommendation", result.get("recommendation"))
     return dict(
         ai_recommendation="pend_for_review" if recommendation == "manual_review" else recommendation,
         policy_id=policy.get("id") or (redact(case, case.policy_id) if case.policy_id else None),
         policy_version=policy.get("version"),
+        applied_policy={
+            "record_id": edition.id, "id": policy["id"], "version": policy["version"],
+            "title": edition.definition["title"],
+        } if edition else None,
         criteria=criteria_projection(case, result),
         final_decision=("partial" if final.outcome == "partially_approved" else final.outcome) if final else None,
         second_review_pending=case.status == "awaiting_second_review",

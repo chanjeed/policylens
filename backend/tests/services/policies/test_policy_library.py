@@ -11,7 +11,7 @@ from app.libs.ai.model_client import AnalysisUnavailable
 from app.database.models import Analysis, Audit, PolicyChunk, PolicyVersion, now
 from app.services.policies.index import process_index_once, search_index
 from app.services.policies.extraction import process_policy_once
-from app.services.policies.library import published_policies
+from app.services.policies.library import publish, published_policies
 from app.services.policies.search import policy_candidates
 from app.cli.policy_seed import seed_policies
 from app.privacy import dataset_root
@@ -152,8 +152,9 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
         with sessions() as db:
             return db.scalar(select(Analysis).where(Analysis.case_id == response.json()["id"]))
 
-    assert analyze().result["policy"] is None
-    assert review(RULE).status_code == 200
+    unmatched = analyze()
+    assert unmatched.result["policy"] is None
+    first = review(RULE).json()
     old = analyze()
     assert old.result["policy"]["version"] == "1"
     assert "public_policy_review_required" in old.result["review_flags"]
@@ -161,6 +162,24 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
     assert review({**RULE, "version": "2"}).json()["detail"] == "duplicate_effective_date"
     current = review({**RULE, "version": "2", "effective_date": "2025-03-01"}).json()
     assert analyze().result["policy"]["version"] == "2"
+    nurse = user("nurse")
+    case_url = f"/api/cases/{old.case_id}"
+    pdf_url = case_url + "/policy/pdf"
+    params = {"document_version": old.document_version, "record_id": first["id"]}
+    info = nurse.get(case_url).json()["applied_policy"]
+    assert info == {"id": RULE["policy_id"], "version": "1", "title": RULE["title"], "record_id": first["id"]}
+    assert "applied_policy" not in intake.get(case_url).json()
+    assert nurse.get(f"/api/cases/{unmatched.case_id}/policy/pdf", params=params).status_code == 404
+    assert nurse.get(pdf_url, params={**params, "record_id": current["id"]}).status_code == 404
+    assert nurse.get(pdf_url, params={**params, "document_version": old.document_version + 1}).status_code == 409
+    for client in (admin, intake, user("provider")):
+        assert client.get(pdf_url, params=params).status_code in (403, 404)
+    assert nurse.get(f"/api/policies/{first['id']}/pdf").status_code == 403
+    for account in (nurse, user("physician"), user("second-physician")):
+        pdf = account.get(pdf_url, params=params)
+        assert pdf.status_code == 200 and pdf.content == PDF.read_bytes()
+        assert pdf.headers["content-type"] == "application/pdf"
+        assert "no-store" in pdf.headers["cache-control"]
     with sessions() as db:
         candidates = policy_candidates(policies=published_policies(db), plan_id="TEST-PLAN",
                                        service_code="TEST-MRI", received_at="2025-02-01")
@@ -168,6 +187,40 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
         assert db.get(Analysis, old.id).result["policy"]["version"] == "1"
     assert admin.post(f"/api/policies/{current['id']}/retire", json={"revision": current["revision"]}).is_success
     assert analyze().result["policy"]["version"] == "1"
+    assert admin.post(f"/api/policies/{first['id']}/retire", json={"revision": first["revision"]}).is_success
+    assert nurse.get(pdf_url, params=params).content == PDF.read_bytes()
+    assert nurse.get(case_url).json()["applied_policy"] == info
+    with sessions() as db:
+        events = db.scalars(select(Audit).where(Audit.action == "case_policy_pdf", Audit.case_id == old.case_id)).all()
+        assert {e.outcome for e in events} == {"allowed", "denied"}
+        assert all(e.details["policy_version_id"] == first["id"] for e in events if e.outcome == "allowed")
+
+
+def test_case_policy_rejects_draft_and_mismatched_analysis(sessions, user):
+    case_id = user("intake").post("/api/intakes/json", json={
+        "external_id": str(uuid4()), "plan_id": "TEST-PLAN", "service_code": "TEST-MRI",
+    }).json()["id"]
+    nurse = user("nurse")
+    url = f"/api/cases/{case_id}"
+    version = nurse.get(url).json()["document_version"]
+    with sessions.begin() as db:
+        row = PolicyVersion(filename="draft.pdf", data=b"private draft", definition=RULE, status="draft")
+        db.add(row)
+        db.flush()
+        record_id = row.id
+        snapshot = {"id": RULE["policy_id"], "version": RULE["version"],
+                    "plan_id": RULE["plan_id"], "path": f"library/{record_id}"}
+        db.add(Analysis(case_id=case_id, document_version=version, result={"policy": snapshot}))
+    params = {"record_id": record_id, "document_version": version}
+    assert nurse.get(url).json()["applied_policy"] is None
+    assert nurse.get(url + "/policy/pdf", params=params).status_code == 404
+    with sessions.begin() as db:
+        row = db.get(PolicyVersion, record_id)
+        row.definition = {**RULE, "version": "2"}
+        row.pages = ["Cover", "Scope", "Requested service is Lumbar MRI."]
+        publish(db, row)
+    assert nurse.get(url).json()["applied_policy"] is None
+    assert nurse.get(url + "/policy/pdf", params=params).status_code == 404
 
 
 def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
@@ -208,6 +261,9 @@ def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
     })
     assert request.status_code == 202
     assert process_once(sessions)
+    detail = user("nurse").get("/api/cases/" + request.json()["id"]).json()
+    assert detail["criteria"][0]["policy_page"] == 3
+    assert detail["applied_policy"]["record_id"] == path.split("/")[-1]
     assert "Verification of the request" in " ".join(excerpts)
     assert len(batches) == 1
     assert "Verification of the request" not in str(batches)

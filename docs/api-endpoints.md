@@ -154,6 +154,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/documents/{document_id}/fax-fields/{field}` | 200 | × | △ | × | × | 確認対象の受付項目の値だけをPNGで表示 |
 | GET | `/api/cases/{case_id}/documents/{document_id}/original` | 200 | × | × | × | ○ | 原本をダウンロードする |
 | GET | `/api/cases/{case_id}/criteria` | 200 | × | × | ○ | ○ | 適用方針・基準判定・引用を確認する |
+| GET | `/api/cases/{case_id}/policy/pdf?document_version=…&record_id=…` | 200 | × | × | ○ | ○ | 解析に使用した版の方針PDFを表示する。資料版の変更は409、適用版が不明または版IDの不一致は404 |
 | GET | `/api/cases/{case_id}/tools/{tool}` | 200 | × | × | ○ | ○ | 参照ツールを呼び出す |
 | POST | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 案件や迅速期限について質問する |
 | GET | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 自分の質問意図の履歴を確認する |
@@ -279,7 +280,9 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 |---|---|
 | 案件にアクセスできる全ロール | 受付概要、依頼履歴 `information_requests`。提供者には自分の案件の発行済み依頼だけを返し、`missing_fields` と `information_request_fields` は空にする |
 | 受付・看護師・医師 | 内部確認用の `intake_review_fields`、ロール別の抽出項目 `fields`、資料一覧 `documents`。一覧には資料ID、表示名、版が入る |
-| 看護師・医師 | `policy_id`、`policy_version`、`criteria`、`ai_recommendation`、`final_decision`、`second_review_pending`、主要履歴 `history`（最大20件） |
+| 看護師・医師 | `policy_id`、`policy_version`、`applied_policy`、`criteria`、`ai_recommendation`、`final_decision`、`second_review_pending`、主要履歴 `history`（最大20件） |
+
+方針PDFの取得には案件詳細の `document_version` と `applied_policy.record_id` を使う。解析時の適用版を確認できない場合は `applied_policy` が null になる。各基準の `policy_page` と `supporting_policy_pages` は方針PDF内のページを示す。診療資料のページは `citation.page` で確認する。
 
 - **確認と依頼**。添付不足で資料が1件もないときだけ `attachments` を依頼候補にする。提出済み資料の読取不良、未確認の受付項目、適用ポリシーは内部で確認する。確定・取下げ後は両方の候補を空にする。下書きの表示による通知送信はない。
 - **訂正**。受付が `PATCH /api/cases/{case_id}/intake-fields` に例として `{"urgency":"expedited"}` を送る。ほかに `member_id`、`provider_npi`、`service_code`、`service_date`、`diagnosis_codes` を訂正できる。変更後の案件詳細が返る。迅速から通常へ戻すことはできない。

@@ -1,5 +1,7 @@
 # Repository structure
 
+Case review links to the applied PDF through backend/app/routers/review.py and frontend/components/organisms/case-policy-preview.tsx. The browser checks are in frontend/tests/case-policy.mjs.
+
 backend/app/services/policies/lcd_candidates.py scans policy pages and classifies batches. Review is in frontend/components/organisms/policy-editor.tsx and policy-preview.tsx. See docs/rag.md for limits.
 
 backend/app/observability/resource_monitor.py is the optional host-side Ollama CPU and memory sampler.

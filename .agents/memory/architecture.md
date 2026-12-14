@@ -46,4 +46,5 @@ Operate a synthetic prior-authorization prototype and retain evidence against th
 - Evidence is resolved from numbered source paragraphs. Explicit any_of paths belong to versioned policy metadata. Unresolved cited conflicts require review, and recognized document directives are excluded and audited.
 - PostgreSQL lexical ranking and local BM25 are benchmark candidates. Use matching inputs and vector retrieval for the comparison.
 - The policy_versions table stores PDF originals, pages and human-reviewed definitions. The worker indexes published editions in policy_chunks with pgvector and reuses query vectors for case review. New databases start empty. Only explicit evaluation setup uses app.cli.policy_seed --fixtures.
+- Case review resolves the immutable library record from the active analysis policy path. Nurses and physicians can read only that edition through the case PDF route, including after retirement. No fallback to a newer edition.
 - Compose uses loopback, synthetic cases and public or synthetic policies. System Admin has no access to cases. The production architecture and evidence gaps are documented under `docs/`.

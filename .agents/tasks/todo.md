@@ -1,5 +1,20 @@
 # PolicyLens の実装
 
+## Case Review applied policy ExecPlan
+### Purpose and progress
+- [x] 解析時の policy.path が library/{レコードID} を保持し、公開後のPDFが変更不可であることを確認。
+- [x] Nurse・Physicianが案件詳細から適用版を読み、基準の出典ページを開けるようにする。
+- [x] API権限・版の固定・監査とブラウザでのページ移動を確認。
+
+### Design and recovery
+現在の資料版に対応する解析と同じ版だけを配信する。差し替え、別案件の版、下書きは拒否。廃止済みでも当時適用された版は参照可。既存の管理者APIは権限を維持し、DB変更なし。切り戻しは画面とAPIの旧版へ戻す。
+
+### Validation
+隔離DBで新版公開と旧版廃止、権限外と不正な指定を検証。型検査、ブラウザで画面遷移とエラーを確認する。
+
+### Review
+隔離Dockerで215件成功、2件スキップ。Next.js本番ビルド成功。テスト用FastAPIとブラウザでSYN-001のPDFサイズと表示先ページ1、4、5、7を照合。Bruno CLIは未導入のため追加リクエストは未実行。
+
 ## Synthetic Criterion labels
 - [x] 既存API・Workerに反映。ポート3000のAPI応答とコードの一致を確認。公開済み1件と下書き4件を維持。反映後のWorkerでラベルなしSYN-001・002の6件が一致、余分0、欠落0。
 - [x] ラベルとIDのない20件も作成し、短文・長文の実モデル出力を検証。

@@ -95,6 +95,23 @@ def publish(db: Session, row: PolicyVersion) -> None:
     row.error_code = None
 
 
+def applied_edition(db: Session, result: dict) -> PolicyVersion | None:
+    """Resolve only the immutable library edition captured by the case worker."""
+    policy = result.get("policy") or {}
+    path = policy.get("path")
+    if not isinstance(path, str) or not path.startswith("library/"):
+        return None
+    row = db.get(PolicyVersion, path.removeprefix("library/"))
+    if not row or row.status not in {"published", "retired"}:
+        return None
+    definition = row.definition
+    if (policy.get("id"), policy.get("version"), policy.get("plan_id")) != (
+        definition["policy_id"], definition["version"], definition["plan_id"],
+    ):
+        return None
+    return row
+
+
 def published_policies(db: Session) -> tuple[Policy, ...]:
     """Load the catalog without transferring PDFs or page bodies."""
     records = db.execute(

@@ -1,10 +1,11 @@
 """Review criteria, read-only tools, case audit, and decisions."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from sqlalchemy import select
 
 from app.core.errors import WorkflowError
 from app.services.cases import decisions
+from app.services.policies.library import applied_edition
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, case_detail, criteria_projection, redact, utc
 from app.schemas import DecisionRequest
@@ -14,6 +15,27 @@ from .shared import require_capability, require_case
 
 
 router = APIRouter(prefix="/api/cases/{case_id}")
+
+
+@router.get("/policy/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}})
+def applied_policy_pdf(case_id: str, document_version: int, record_id: str,
+                       db: Database, principal: Authenticated) -> Response:
+    action = "case_policy_pdf"
+    item = require_case(db, principal, case_id, action)
+    require_capability(db, principal, "review_documents", action, item.id)
+    if document_version != item.document_version:
+        deny(db, principal, action, "stale_document_version", status=409, case_id=item.id)
+    analysis = active_analysis(db, item)
+    edition = applied_edition(db, analysis.result) if analysis else None
+    if not edition or edition.id != record_id:
+        deny(db, principal, action, "policy_not_found", status=404, case_id=item.id)
+    data = edition.data
+    record(db, principal, action, "allowed", case_id=item.id,
+           details={"policy_version_id": edition.id, "document_version": document_version})
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": 'inline; filename="policy.pdf"',
+        "Content-Security-Policy": "frame-ancestors 'self'; script-src 'none'; object-src 'self'",
+    })
 
 
 @router.get("/criteria")
