@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Activity } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -72,12 +71,7 @@ export default function PolicyLibrary() {
           <h1>Policy library</h1>
           <p>Published policies guide new case analyses based on the plan, service and date received.</p>
         </div>
-        <div className="button-row">
-          <Button variant="outline" asChild>
-            <Link href="/operations"><Activity size={16} /> Operations</Link>
-          </Button>
-          {!showUpload && <Button onClick={() => setShowUpload(true)}><Icon name="plus" /> Upload policy</Button>}
-        </div>
+        {!showUpload && <Button onClick={() => setShowUpload(true)}><Icon name="plus" /> Upload policy</Button>}
       </div>
       {showUpload && <UploadPolicy close={() => setShowUpload(false)} />}
       <section className="panel overflow-hidden">

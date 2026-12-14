@@ -2,10 +2,10 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { ShieldCheck, UserRound } from "lucide-react";
+import { Activity, ShieldCheck, UserRound } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
@@ -27,6 +27,7 @@ export function useWorkbenchSession() {
 
 export default function Workbench({ children, library = false }: { children: ReactNode; library?: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
   const [account, setAccount] = useState<Account>("intake");
   const [busy, setBusy] = useState(false);
@@ -89,8 +90,15 @@ export default function Workbench({ children, library = false }: { children: Rea
           </Link>
           {session && !busy && (
             <>
-              <nav className="primary-nav" aria-label="Workbench">
-                <Link href={home}><Icon name={managesPolicies ? "document" : "queue"} /> {destination}</Link>
+              <nav className={managesPolicies ? "primary-nav admin-tabs" : "primary-nav"} aria-label="Workbench">
+                <Link href={home} aria-current={pathname === home ? "page" : managesPolicies && pathname.startsWith("/policies/") ? "location" : undefined}>
+                  <Icon name={managesPolicies ? "document" : "queue"} /> {destination}
+                </Link>
+                {managesPolicies && (
+                  <Link href="/operations" aria-current={pathname === "/operations" ? "page" : undefined}>
+                    <Activity size={16} aria-hidden /> Operations
+                  </Link>
+                )}
               </nav>
               <div className="session-controls">
                 <select aria-label="Demo account" value={session.account} onChange={(event) => void change(event.target.value as Account)}>

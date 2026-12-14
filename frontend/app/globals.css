@@ -98,6 +98,14 @@ p + p { margin-top: .65rem; }
   font-size: .89rem;
   white-space: nowrap;
 }
+.primary-nav.admin-tabs { display: flex; gap: 4px; }
+.admin-tabs a[aria-current] { font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+.admin-tabs a:not([aria-current], :hover) { background: transparent; color: var(--ink); }
+@media (max-width: 900px) {
+  .masthead-content:has(.admin-tabs) { flex-wrap: wrap; gap: 8px; padding-block: 9px; }
+  .admin-tabs { order: 1; width: 100%; }
+  .admin-tabs a { flex: 1; justify-content: center; padding-inline: 4px; }
+}
 .session-controls { margin-left: auto; display: flex; gap: 9px; align-items: center; }
 .session-controls select {
   max-width: 190px;

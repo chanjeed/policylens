@@ -30,7 +30,11 @@ try {
     return unavailable ? route.fulfill({ status: 503 }) : route.fulfill({ json: snapshot });
   });
   await page.goto("/policies");
-  await page.getByRole("link", { name: "Operations" }).click();
+  const nav = page.getByRole("navigation", { name: "Workbench" });
+  const policies = nav.getByRole("link", { name: "Policy library" });
+  const operations = nav.getByRole("link", { name: "Operations" });
+  assert.equal(await policies.getAttribute("aria-current"), "page");
+  await operations.click();
   await page.getByText("Stalled", { exact: true }).waitFor();
   await page.getByText("Unreachable", { exact: true }).waitFor();
   await page.getByText("model_call_failed").waitFor();
@@ -50,10 +54,17 @@ try {
   await page.getByText("No recent errors.").waitFor();
   await page.getByText("100%", { exact: true }).waitFor();
   await page.getByText("9.1s", { exact: true }).waitFor();
+  assert.equal(await operations.getAttribute("aria-current"), "page");
+  await policies.click();
+  await page.getByRole("heading", { name: "Policy library", exact: true }).waitFor();
+  assert.equal(await policies.getAttribute("aria-current"), "page");
+  await operations.click();
+  await page.getByRole("heading", { name: "Operations dashboard" }).waitFor();
   account = "nurse";
   await page.goto("/operations");
   await page.getByRole("heading", { name: "Review queue", exact: true }).waitFor();
   assert.equal(unauthorizedRequests, 0);
+  assert.equal(await operations.count(), 0);
 } finally {
   await browser.close();
 }
