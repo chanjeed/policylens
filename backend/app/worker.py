@@ -18,7 +18,7 @@ from .db import SessionLocal
 from .models import Analysis, Case, Document, Job, PolicyVersion, new_id, now
 from .policy_index import process_index_once, search_index
 from .policy_library import published_policies
-from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, reconcile_fax, utc
+from .workflow import FINAL_STATUSES, URGENCY_HOURS, audit, reconcile_fax, requeue_job, utc
 
 
 logger = logging.getLogger(__name__)
@@ -230,14 +230,7 @@ def requeue_failed_jobs(db: Session, case_ids: list[str]) -> int:
         .with_for_update(of=Job, skip_locked=True)
     ).all()
     for job in jobs:
-        _release(job, "queued")
-        job.available_at = now()
-        job.attempts = 0
-        job.error_code = None
-        audit(
-            db, actor_id="analysis-operator", actor_role="system", action="analysis",
-            case_id=job.case_id, outcome="requeued", details={"document_version": job.document_version},
-        )
+        requeue_job(db, job, actor_id="analysis-operator", actor_role="system")
     return len(jobs)
 
 

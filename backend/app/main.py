@@ -28,7 +28,7 @@ from .model_client import AnalysisUnavailable
 from .fax_fields import render_fax_field
 from .ocr import UnreadableDocument
 from .api_schemas import (
-    CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest,
+    AnalysisRetry, CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest,
     DuplicateDecision, Reference, SessionRequest,
 )
 from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
@@ -252,6 +252,19 @@ def case_view(case_id: str, db: Database, principal: Authenticated) -> dict:
     result = case_detail(db, item, principal)
     _record(db, principal, "case_view", "allowed", case_id=item.id)
     return result
+
+
+@app.post("/api/cases/{case_id}/analysis/retry", status_code=202)
+def retry_analysis(case_id: str, body: AnalysisRetry, db: Database, principal: Authenticated) -> dict:
+    item = _case(db, principal, case_id, "analysis_retry")
+    _capability(db, principal, "retry_analysis", "analysis_retry", item.id)
+    try:
+        workflow.retry_analysis(db, case_id=item.id, document_version=body.document_version,
+                                actor_id=principal.account, actor_role=principal.role)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, "analysis_retry", error.code, status=error.status_code, case_id=item.id)
+    db.commit()
+    return {"analysis_status": "queued", "document_version": body.document_version}
 
 
 @app.post("/api/cases/{case_id}/information-requests")

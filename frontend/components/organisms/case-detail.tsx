@@ -199,6 +199,41 @@ function History({ history }: { history: CaseEvent[] }) {
   );
 }
 
+function AnalysisNotice({ entry, refresh }: { entry: ReviewCase; refresh: () => Promise<unknown> }) {
+  const retry = useMutation({
+    mutationFn: () => post(`${casePath(entry.id)}/analysis/retry`, { document_version: entry.document_version }),
+    onSuccess: refresh,
+    onError: async error => {
+      if (error instanceof ApiError && error.status === 409) await refresh();
+    },
+  });
+
+  if (entry.analysis_status === "queued" || entry.analysis_status === "running") {
+    return <p className="notice" role="status">AI analysis is {entry.analysis_status}. This page updates automatically.</p>;
+  }
+  if (retry.isSuccess && entry.analysis_status === "completed") {
+    return <p className="notice" role="status">AI analysis completed. Review the updated case.</p>;
+  }
+  if (entry.analysis_status !== "failed") return null;
+
+  return (
+    <div className="error-panel">
+      <div className="button-row">
+        <strong role="status">AI analysis failed.</strong>
+        {entry.can_retry_analysis && (
+          <button type="button" className="button" disabled={retry.isPending} onClick={() => retry.mutate()}>
+            {retry.isPending ? "Retrying…" : "Retry AI analysis"}
+          </button>
+        )}
+      </div>
+      {entry.can_retry_analysis && <p>Retry with the current documents. The decision deadline stays the same.</p>}
+      {retry.isError && <p role="alert">{retry.error instanceof ApiError && retry.error.status === 409
+        ? "The case changed. Review the updated case before retrying."
+        : errorText(retry.error)}</p>}
+    </div>
+  );
+}
+
 function DuplicateReview({ entry }: { entry: ReviewCase }) {
   const session = useWorkbenchSession();
   const client = useQueryClient();
@@ -296,6 +331,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <span><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
         </div>
       </section>
+      <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
       {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
         {tabs.filter(({ id }) => canReview || id !== "evidence").map(({ id, label }) => (
@@ -312,7 +348,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                   <h2>Policy criteria</h2>
                   {entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
                 </div>
-                <Badge value={entry.ai_recommendation} fallback="Analysis pending" />
+                <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} />
               </div>
               <Criteria criteria={entry.criteria ?? []} openCitation={openCitation} />
             </section>

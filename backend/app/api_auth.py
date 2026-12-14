@@ -32,11 +32,11 @@ class Principal:
         return capability in self.capabilities
 
 
-_REVIEW = ("upload", "review_documents", "copilot")
+_REVIEW = ("upload", "review_documents", "copilot", "retry_analysis")
 _PHYSICIAN = (*_REVIEW, "unmask", "decide")
 ACCOUNTS = {
     "systemadmin": Principal("systemadmin", "systemadmin", ("manage_policies",)),
-    "intake": Principal("intake", "intake", ("intake", "upload")),
+    "intake": Principal("intake", "intake", ("intake", "upload", "retry_analysis")),
     "nurse": Principal("nurse", "nurse", _REVIEW),
     "physician": Principal("physician", "physician", _PHYSICIAN),
     "second-physician": Principal("second-physician", "physician", _PHYSICIAN),

@@ -15,6 +15,11 @@ class DuplicateDecision(BaseModel):
     decision: Literal["merge", "separate"]
 
 
+class AnalysisRetry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    document_version: int = Field(strict=True, ge=1)
+
+
 class SessionRequest(BaseModel):
     account: Reference
 

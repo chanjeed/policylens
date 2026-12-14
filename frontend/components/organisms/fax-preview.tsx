@@ -78,7 +78,11 @@ export function useFaxPreview(entry: ReviewCase, intake: boolean) {
             ))}
           </select>
         )}
-        {open && <FieldImage key={`${path}:${entry.document_version}`} path={path} title={title} />}
+        {open && (entry.analysis_status === "failed" && entry.can_retry_analysis ? (
+          <p role="alert" className="notice mt-2 text-sm">AI analysis failed. Select Retry AI analysis at the top of this case, then check the field again.</p>
+        ) : entry.analysis_status === "queued" || entry.analysis_status === "running" ? (
+          <p role="status" className="muted text-sm">Waiting for AI analysis to finish…</p>
+        ) : <FieldImage key={`${path}:${entry.document_version}`} path={path} title={title} />)}
       </div>
     );
   };

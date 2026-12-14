@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import content_match
 from .api_auth import Principal, demo_fax_preview_enabled
-from .models import Analysis, Audit, Case, Decision, Document, InformationRequest
+from .models import Analysis, Audit, Case, Decision, Document, InformationRequest, Job
 from .policy_library import published_policies
 from .policy_match import DEFAULT_PLAN, select_policy, service_code_for_match
 from .policy_search import effective_policies
@@ -285,6 +285,13 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
         if case.status == "pended_info":
             summary["reason"] = "Respond to the information request."
         return summary
+    if principal.permits("retry_analysis"):
+        state = "completed" if analysis else db.scalar(select(Job.status).where(
+            Job.case_id == case.id, Job.document_version == case.document_version,
+        ))
+        if state in {"queued", "running", "failed", "completed"}:
+            summary["analysis_status"] = state
+        summary["can_retry_analysis"] = state == "failed" and case.status == "needs_review"
     missing = [field for field in case.missing_fields if field in VISIBLE_GAPS]
     if "applicable_policy" in missing and principal.role in {"intake", "nurse", "physician"}:
         summary["policy_diagnostic"] = _policy_diagnostic(db, case, result)

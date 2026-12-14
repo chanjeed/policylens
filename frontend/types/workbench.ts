@@ -9,7 +9,7 @@ export const accounts = [
 ] as const;
 
 export type Account = typeof accounts[number]["id"];
-export type Capability = "intake" | "upload" | "review_documents" | "decide" | "copilot" | "unmask" | "manage_policies";
+export type Capability = "intake" | "upload" | "review_documents" | "decide" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
 
 export interface Session {
   account: Account;
@@ -88,6 +88,8 @@ export interface ReviewCase {
   policy_version?: string | number | null;
   document_version: number;
   reason?: string | null;
+  analysis_status?: "queued" | "running" | "failed" | "completed";
+  can_retry_analysis?: boolean;
   ai_recommendation?: string | null;
   final_decision?: string | null;
   second_review_pending?: boolean;

@@ -140,6 +140,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
 | GET | `/api/cases` | 200 | △ | ○ | ○ | ○ | 審査キューを取得する |
 | GET | `/api/cases/{case_id}` | 200 | △ | ○ | ○ | ○ | ロールに応じた案件詳細を取得する |
+| POST | `/api/cases/{case_id}/analysis/retry` | 202 | × | ○ | ○ | ○ | 現行版の失敗ジョブを再実行する |
 | POST | `/api/cases/{case_id}/information-requests` | 200 | × | ○ | ○ | ○ | 受付は下書き保存、看護師・医師は確認後の発行のみ |
 | POST | `/api/cases/{case_id}/information-requests/{request_id}/responses` | 202 | △ | × | × | × | 発行済みの依頼に回答し再分析を登録する |
 | PATCH | `/api/cases/{case_id}/intake-fields` | 200 | × | ○ | × | × | 受付内容を訂正する |
@@ -284,6 +285,10 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 - **資料表示**。通常の資料取得はマスクした抽出テキストから再生成した `application/pdf`。レイアウトや表示範囲が原本と異なる。医師用の末尾 `/original` は原本を `application/octet-stream` で返す。`/identifiers` は `member_id` と `provider_id` を返す。
 
 受付・看護師・医師の案件詳細では、適用ポリシーの要確認時に `policy_diagnostic` を返す。照合に使ったプラン・サービスコード・UTC受付日と原因（code、message）、対応（next_step）を表示する。公開済みの現行カタログで再照合しても保存済みの審査結果は変えない。
+
+### AI分析の再実行
+
+受付・看護師・医師には案件詳細で `analysis_status`（queued / running / failed / completed）と `can_retry_analysis` を返す。現行ジョブが failed、案件が needs_review で保存済み結果がない場合に **Retry AI analysis** を表示する。POST に現行版の `{"document_version": 1}` を送ると、同じジョブの試行回数をリセットし、202 と `{"analysis_status":"queued","document_version":1}` を返す。完了は案件詳細で確認する。資料版や期限、FAX閲覧範囲は変更しない。版違い・重複・対象外の状態は409。実行者と版を analysis / requeued に記録する。
 
 ## 追加情報依頼と回答
 
