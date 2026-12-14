@@ -109,6 +109,7 @@ function Suggestions({ items, path, version, revision, onCreate }: {
       </div>}
       {choices.length > 0 ? <fieldset className="stack">
         <legend className="font-semibold">Suggested items</legend>
+        <p className="text-sm font-medium" role="status">{selected.length} of {choices.length} selected</p>
         <p className="muted">Check the submission first. Select only information you still need.</p>
         {choices.map(item => (
           <label className="flex items-start gap-2" key={suggestionKey(item)}>

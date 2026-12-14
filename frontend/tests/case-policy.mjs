@@ -55,9 +55,15 @@ try {
     return src.split("#")[0];
   };
   await page.goto("/cases/synthetic");
-  await button("Policy & evidence").click();
+  const recommendation = page.locator(".recommendation");
+  await recommendation.getByText("1 not met · 1 unclear").waitFor();
+  await recommendation.getByText("Duration (Not met)").waitFor();
+  await recommendation.getByText("Exam (Unclear)").waitFor();
+  await button("Review flagged criteria (2)").click();
   await page.getByText("Lumbar MRI · SYN-001 · Version 1").waitFor();
   const filters = page.getByRole("group", { name: "Filter policy criteria" });
+  assert.equal(await button("Needs attention 2").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await page.locator(".criterion-list h3").allTextContents(), ["Duration", "Exam"]);
   for (const [name, expected] of [
     ["Needs attention 2", ["Duration", "Exam"]],
     ["Not met 1", ["Duration"]],
@@ -94,8 +100,11 @@ try {
   status = 200;
   await jump("Retry policy", 1);
   entry.document_version++;
+  entry.criteria = entry.criteria.slice(0, 1);
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await preview.waitFor({ state: "detached" });
+  await recommendation.getByText("All policy criteria met (1).").waitFor();
+  assert.equal(await button("Review flagged criteria (2)").count(), 0);
   await jump("View policy", 1);
   assert.equal(requests.at(-1).document_version, "3");
   entry.applied_policy.record_id = "edition-2";
@@ -115,6 +124,7 @@ try {
   await page.reload();
   await button("Overview").waitFor();
   assert.equal(await button("Policy & evidence").count(), 0);
+  assert.equal(await recommendation.count(), 0);
   assert.deepEqual(errors, []);
   console.log("PASS applied edition, primary and supporting pages, evidence, stale and unavailable PDFs, role boundary");
 } finally {

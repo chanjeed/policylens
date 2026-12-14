@@ -139,7 +139,11 @@ try {
   await page.getByText("Reveal", { exact: true }).waitFor();
   const request = region("Information request draft");
   await request.getByText(/Policy template/).first().waitFor();
-  await request.locator('input[name="suggestion"]').nth(1).check();
+  const choices = request.locator('input[name="suggestion"]');
+  const total = await choices.count();
+  await request.getByText(`0 of ${total} selected`, { exact: true }).waitFor();
+  await choices.nth(1).check();
+  await request.getByText(`1 of ${total} selected`, { exact: true }).waitFor();
   await suggested.getByText("Selected wording").waitFor();
   const wording = await suggested.locator("p").first().innerText();
   await capture("direct-choice", request);

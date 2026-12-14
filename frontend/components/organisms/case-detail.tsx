@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { reviewAction } from "@/lib/review-action";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -95,7 +96,6 @@ function Overview({ entry, viewDocuments, onCorrect }: {
           <div><dt>Received</dt><dd>{timestamp(entry.received_at)}</dd></div>
           <div><dt>Decision deadline</dt><dd>{timestamp(entry.due_at)}</dd></div>
           <div><dt>Service</dt><dd>{serviceLabel(entry)}</dd></div>
-          <div><dt>Next action</dt><dd>{entry.reason || "—"}</dd></div>
         </dl>
       </section>
       {review.length > 0 && (
@@ -145,38 +145,49 @@ function Overview({ entry, viewDocuments, onCorrect }: {
   );
 }
 
-function Criteria({ criteria, openCitation, openPolicy }: {
-  criteria: Criterion[];
+function groupCriteria(criteria: Criterion[]) {
+  return {
+    all: criteria,
+    attention: criteria.filter(item => item.status === "not_met" || item.status === "unclear"),
+    not_met: criteria.filter(item => item.status === "not_met"),
+    unclear: criteria.filter(item => item.status === "unclear"),
+    met: criteria.filter(item => item.status === "met"),
+  };
+}
+
+type CriteriaGroups = ReturnType<typeof groupCriteria>;
+type CriteriaFilter = keyof CriteriaGroups;
+const filters: { id: CriteriaFilter; name: string }[] = [
+  { id: "all", name: "All" },
+  { id: "attention", name: "Needs attention" },
+  { id: "not_met", name: label("not_met") },
+  { id: "unclear", name: label("unclear") },
+  { id: "met", name: label("met") },
+];
+
+function Criteria({ groups, filter, setFilter, openCitation, openPolicy }: {
+  groups: CriteriaGroups;
+  filter: CriteriaFilter;
+  setFilter: (filter: CriteriaFilter) => void;
   openCitation: (value: Citation) => void;
   openPolicy?: (page: number, origin: HTMLButtonElement) => void;
 }) {
-  const [filter, setFilter] = useState("all");
-  if (!criteria.length) return <p className="blank">No policy criteria are available yet.</p>;
-
-  const notMet = criteria.filter(item => item.status === "not_met");
-  const unclear = criteria.filter(item => item.status === "unclear");
-  const groups = [
-    { id: "all", name: "All", items: criteria },
-    { id: "attention", name: "Needs attention", items: criteria.filter(item => item.status === "not_met" || item.status === "unclear") },
-    { id: "not_met", name: label("not_met"), items: notMet },
-    { id: "unclear", name: label("unclear"), items: unclear },
-    { id: "met", name: label("met"), items: criteria.filter(item => item.status === "met") },
-  ];
-  const selected = groups.find(group => group.id === filter && group.items.length) ?? groups[0];
+  if (!groups.all.length) return <p className="blank">No policy criteria are available yet.</p>;
+  const selected = groups[filter].length ? filter : "all";
 
   return (
     <>
     <div role="group" aria-label="Filter policy criteria" className="mb-3 flex flex-wrap gap-2">
-      {groups.map(({ id, name, items }) => (
-        <button key={id} type="button" aria-pressed={selected.id === id} disabled={!items.length}
+      {filters.map(({ id, name }) => (
+        <button key={id} type="button" aria-pressed={selected === id} disabled={!groups[id].length}
           onClick={() => setFilter(id)}
           className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-60 aria-pressed:border-indigo-700 aria-pressed:bg-indigo-700 aria-pressed:text-white">
-          {name} <span className="font-semibold tabular-nums">{items.length}</span>
+          {name} <span className="font-semibold tabular-nums">{groups[id].length}</span>
         </button>
       ))}
     </div>
     <ul className="criterion-list">
-      {selected.items.map((criterion) => (
+      {groups[selected].map((criterion) => (
         <li key={criterion.criterion_id}>
           <div className="criterion-heading"><h3>{criterion.description || criterion.criterion_id}</h3><Badge value={criterion.status} /></div>
           {criterion.description && <p className="criterion-id">{criterion.criterion_id}</p>}
@@ -203,6 +214,28 @@ function Criteria({ criteria, openCitation, openPolicy }: {
       ))}
     </ul>
     </>
+  );
+}
+
+function RecommendationDetails({ groups, onReview }: { groups: CriteriaGroups; onReview: () => void }) {
+  const { all, attention, not_met, unclear, met } = groups;
+  if (!all.length) return null;
+  if (met.length === all.length) return <p>All policy criteria met ({met.length}).</p>;
+  if (!attention.length) return null;
+
+  return (
+    <div className="my-2 space-y-2">
+      <p>{not_met.length} not met · {unclear.length} unclear</p>
+      <ul className="list-disc pl-4 text-sm">
+        {attention.slice(0, 3).map(item => (
+          <li key={item.criterion_id}>{item.description || item.criterion_id} ({label(item.status)})</li>
+        ))}
+      </ul>
+      {attention.length > 3 && <p className="muted">And {attention.length - 3} more</p>}
+      <button type="button" className="citation-link" onClick={onReview}>
+        Review flagged criteria ({attention.length})
+      </button>
+    </div>
   );
 }
 
@@ -322,8 +355,10 @@ function DuplicateReview({ entry }: { entry: ReviewCase }) {
 export default function CaseDetail({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("overview");
+  const panel = useSearchParams().get("panel");
+  const [selectedTab, setTab] = useState<Tab | null>(null);
   const [citation, setCitation] = useState<Citation | null>(null);
+  const [criteriaFilter, setCriteriaFilter] = useState<CriteriaFilter>("all");
   const [policySelection, setPolicySelection] = useState<PolicySelection | null>(null);
   const query = useQuery({
     queryKey: ["case", session.account, caseId],
@@ -331,6 +366,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     refetchInterval: 10_000,
   });
   const entry = query.data;
+  useEffect(() => {
+    setCriteriaFilter("all");
+  }, [caseId, entry?.document_version]);
   useEffect(() => {
     // An OCR match may have consolidated a fax after the original receipt.
     if (entry && entry.id !== caseId) router.replace(`/cases/${encodeURIComponent(entry.id)}`);
@@ -353,8 +391,20 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   if (query.isError) return <><Link href="/" className="back-link"><Icon name="back" /> Review queue</Link><p className="error-panel" role="alert">{errorText(query.error)}</p></>;
   if (!entry) return <p className="panel blank" role="status">Loading case…</p>;
 
+  const action = reviewAction(entry, session);
+  // Recheck the queue shortcut against the latest details before opening evidence.
+  const tab = selectedTab ?? (panel === "evidence" && action?.tab === "evidence" ? "evidence" : "overview");
   const canAsk = session.capabilities.includes("copilot");
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
+  const groups = groupCriteria(entry.criteria ?? []);
+
+  function reviewFlaggedCriteria() {
+    setPolicySelection(null);
+    setCitation(null);
+    setTab("evidence");
+    setCriteriaFilter("attention");
+    requestAnimationFrame(() => document.getElementById("criteria-title")?.focus());
+  }
   const policy = canReview && tab === "evidence" ? entry.applied_policy : null;
   const policyPath = policy && `${casePath(entry.id)}/policy/pdf?${new URLSearchParams({
     document_version: String(entry.document_version), record_id: policy.record_id,
@@ -386,6 +436,16 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         </div>
       </section>
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
+      {(!entry.analysis_status || entry.analysis_status === "completed") && (entry.reason || action) && (
+        <section aria-label="Next action" className="notice flex flex-wrap items-center justify-between gap-2">
+          <span>{entry.reason || label(entry.status)}</span>
+          {action && tab !== action.tab && (
+            <button type="button" className="button" onClick={() => setTab(action.tab)}>
+              {action.label}
+            </button>
+          )}
+        </section>
+      )}
       {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
         {tabs.filter(({ id }) => (id !== "evidence" || canReview) && (id !== "notes" || canUseNotes)).map(({ id, label }) => (
@@ -403,7 +463,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             <section className="panel detail-panel">
               <div className="section-heading">
                 <div>
-                  <h2>Policy criteria</h2>
+                  <h2 id="criteria-title" tabIndex={-1}>Policy criteria</h2>
                   {policy && openPolicy ? (
                     <>
                       <p className="muted">{policy.title} · {policy.id} · Version {policy.version}</p>
@@ -415,7 +475,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 </div>
                 <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} />
               </div>
-              <Criteria key={`${entry.id}-${entry.document_version}`} criteria={entry.criteria ?? []} openCitation={openCitation} openPolicy={openPolicy} />
+              <Criteria groups={groups} filter={criteriaFilter} setFilter={setCriteriaFilter}
+                openCitation={openCitation} openPolicy={openPolicy} />
             </section>
           )}
           {tab === "documents" && (
@@ -442,6 +503,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               <aside className="panel detail-panel recommendation">
                 <div className="section-heading"><h2>AI recommendation</h2></div>
                 <Badge value={entry.ai_recommendation} />
+                {(!entry.analysis_status || entry.analysis_status === "completed") && (
+                  <RecommendationDetails groups={groups} onReview={reviewFlaggedCriteria} />
+                )}
                 <p className="muted">A reviewer records the final decision.</p>
               </aside>
             )}
@@ -467,7 +531,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               </section>
             )}
             {canDecide && <DecisionForm entry={entry} onComplete={() => void query.refetch()} />}
-            {canAsk && <Copilot caseId={entry.id} openCitation={openCitation} />}
+            {canAsk && <Copilot key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} openCitation={openCitation} />}
           </Panel>
         )}
       </Group>

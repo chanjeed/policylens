@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCheck, Clock3, Copy, Inbox, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, deadline, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
+import { reviewAction } from "@/lib/review-action";
 import { api, casePath as caseApiPath } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
@@ -31,8 +32,25 @@ async function copyId(id: string) {
   }
 }
 
-function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
+interface QueueView {
+  search: string;
+  urgency: string;
+  status: string;
+  metric: string;
+  inbox: boolean;
+  actionable: boolean;
+  sorting: SortingState;
+  scrollY: number;
+}
+
+function CaseTable({ cases, now, sorting, remember }: {
+  cases: ReviewCase[];
+  now: number;
+  sorting: SortingState;
+  remember: (sorting: SortingState) => void;
+}) {
   const router = useRouter();
+  const session = useWorkbenchSession();
   const columns: ColumnDef<ReviewCase>[] = [
     {
       id: "case", header: "Case", accessorFn: caseId,
@@ -76,15 +94,25 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
     },
     {
       id: "action", header: "Next action", enableSorting: false,
-      cell: ({ row: { original: item } }) => <>
-        {item.reason || "—"}
-        {item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
-          Response due · {timestamp(item.response_due_at)}
-        </small>}
-      </>,
+      cell: ({ row: { original: item } }) => {
+        const action = reviewAction(item, session);
+        const path = casePath(item.id);
+        return (
+          <>
+            <Link className="case-link" href={action ? `${path}?panel=${action.tab}` : path}>
+              {action?.label ?? "View"}
+            </Link>
+            {item.reason && <small>{item.reason}</small>}
+            {item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
+              Response due · {timestamp(item.response_due_at)}
+            </small>}
+          </>
+        );
+      },
     },
   ];
   const table = useReactTable({
+    initialState: { sorting },
     columns, data: cases, getRowId: (entry) => entry.id, enableMultiSort: false,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
   });
@@ -111,8 +139,10 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
         <tbody>
           {table.getRowModel().rows.map((row) => (
             <tr key={row.id} onClick={(event) => {
-              if ((event.target as Element).closest("a, button") || window.getSelection()?.toString()) return;
-              router.push(casePath(row.original.id));
+              const target = event.target as Element;
+              if (target.closest("button") || window.getSelection()?.toString()) return;
+              remember(table.getState().sorting);
+              if (!target.closest("a")) router.push(casePath(row.original.id));
             }}>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} data-field={cell.column.id}>
@@ -129,11 +159,17 @@ function CaseTable({ cases, now }: { cases: ReviewCase[]; now: number }) {
 
 export default function Queue() {
   const session = useWorkbenchSession();
-  const [search, setSearch] = useState("");
-  const [urgency, setUrgency] = useState("all");
-  const [status, setStatus] = useState("all");
-  const [metric, setMetric] = useState("");
-  const [inbox, setInbox] = useState(false);
+  // Workbench clears this in-memory cache on account changes and sign-out.
+  const client = useQueryClient();
+  const viewKey = ["queue-view", session.account];
+  const { data: saved } = useQuery<QueueView>({ queryKey: viewKey, enabled: false, gcTime: Infinity });
+  const [search, setSearch] = useState(saved?.search ?? "");
+  const [urgency, setUrgency] = useState(saved?.urgency ?? "all");
+  const [status, setStatus] = useState(saved?.status ?? "all");
+  const [metric, setMetric] = useState(saved?.metric ?? "");
+  const [inbox, setInbox] = useState(saved?.inbox ?? false);
+  const [actionable, setActionable] = useState(saved?.actionable ?? false);
+  const [restoreY, setRestoreY] = useState(saved?.scrollY);
   const inboxName = session.role === "provider" ? "Provider inbox" : "Request drafts";
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
@@ -148,6 +184,15 @@ export default function Queue() {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!query.isSuccess || !restoreY) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo(0, restoreY);
+      setRestoreY(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [query.isSuccess, restoreY]);
 
   const cases = query.data?.cases ?? [];
   // Resolve a receipt that disappeared from the queue after asynchronous OCR.
@@ -169,6 +214,7 @@ export default function Queue() {
   const subset = metrics.find(({ name }) => name === metric)?.items ?? cases;
   const lookup = search.trim().toLowerCase();
   const visible = subset.filter((entry) => (
+    (!actionable || reviewAction(entry, session)) &&
     [entry.external_id, entry.id, entry.service_code, entry.service_name]
       .some((value) => value?.toLowerCase().includes(lookup)) &&
     (urgency === "all" || (urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
@@ -186,7 +232,7 @@ export default function Queue() {
         </div>
         <div className="button-row">
           <button type="button" className="button" onClick={() => {
-            setInbox(!inbox); setSearch(""); setUrgency("all"); setStatus("all"); setMetric("");
+            setInbox(!inbox); setSearch(""); setUrgency("all"); setStatus("all"); setMetric(""); setActionable(false);
             setIntakeOpen(false); setReceivedCaseId(null);
           }}>
             <Inbox size={16} aria-hidden />{inbox ? "Review queue" : inboxName}
@@ -230,9 +276,13 @@ export default function Queue() {
           <section className="panel queue-panel" aria-label="Prior authorization cases">
             <div className="queue-toolbar">
               <span className="queue-total" role="status">{visible.length} of {cases.length} cases</span>
-              {(metric || search || urgency !== "all" || status !== "all") && (
+              {!inbox && session.role !== "provider" && (
+                <button type="button" aria-pressed={actionable} className={actionable ? "button primary" : "button"}
+                  onClick={() => setActionable(!actionable)}>Available to review</button>
+              )}
+              {(metric || search || actionable || urgency !== "all" || status !== "all") && (
                 <button type="button" className="queue-clear" onClick={() => {
-                  setMetric(""); setSearch(""); setUrgency("all"); setStatus("all");
+                  setMetric(""); setSearch(""); setUrgency("all"); setStatus("all"); setActionable(false);
                 }}>Clear filters</button>
               )}
               <label className="search-field">
@@ -256,7 +306,10 @@ export default function Queue() {
             {visible.length === 0 ? (
               <p className="blank">{cases.length ? "No cases match these filters." : "No requests in this queue yet."}</p>
             ) : (
-              <CaseTable cases={visible} now={now} />
+              <CaseTable cases={visible} now={now} sorting={saved?.sorting ?? []}
+                remember={sorting => client.setQueryData<QueueView>(viewKey, {
+                  search, urgency, status, metric, inbox, actionable, sorting, scrollY: window.scrollY,
+                })} />
             )}
           </section>
         </>

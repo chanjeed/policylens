@@ -67,6 +67,7 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
   entry: ReviewCase; onComplete: () => Promise<unknown>; fieldPreview: (name: EditableField) => ReactNode;
 }) {
   const [draft, setDraft] = useState<{ version: number; edits: Edits } | null>(null);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
@@ -94,8 +95,11 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
     const raw = entry.fields?.[key];
     const confidence = raw && typeof raw === "object" && "confidence" in raw && typeof raw.confidence === "number"
       ? raw.confidence : null;
-    return { key, hidden, value, confidence };
+    return { key, hidden, value, confidence, lowConfidence: confidence !== null && confidence < .8 };
   });
+  const lowConfidenceFields = fields.filter(field => field.lowConfidence);
+  const showLowConfidence = reviewOnly && lowConfidenceFields.length > 0 && !stale;
+  const visibleFields = showLowConfidence ? lowConfidenceFields : fields;
   const canSave = !pending && !stale && !invalid && Object.keys(changes).length > 0;
 
   function edit(key: EditableField, value: string) {
@@ -128,6 +132,7 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
       });
       await onComplete();
       setDraft(null);
+      setReviewOnly(false);
       setNotice("Intake correction recorded.");
     } catch (error) {
       setNotice(errorText(error));
@@ -139,9 +144,18 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
 
   return (
     <form className="stack" onSubmit={save} autoComplete="off" aria-label="Intake corrections">
+      <div className="segmented" role="group" aria-label="Filter editable fields">
+        <button type="button" aria-pressed={!showLowConfidence} onClick={() => setReviewOnly(false)}>
+          All editable ({fields.length})
+        </button>
+        <button type="button" aria-pressed={showLowConfidence}
+          disabled={!lowConfidenceFields.length || !!draft} onClick={() => setReviewOnly(true)}>
+          Low confidence ({lowConfidenceFields.length})
+        </button>
+      </div>
       <p className="muted text-sm">Choose Edit beside each field you need to correct. Only changed values are saved.</p>
       <fieldset disabled={pending} className="grid min-w-0 gap-3 @min-[30rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
-        {fields.map(({ key, hidden, value, confidence }) => {
+        {visibleFields.map(({ key, hidden, value, confidence, lowConfidence }) => {
           const id = `correction-${key}`;
           const editing = draft?.edits[key] !== undefined;
           const title = editableFields[key];
@@ -170,8 +184,8 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
                   maxLength={{ service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
                   onChange={event => edit(key, event.target.value)} />
               )}
-              {!editing && confidence !== null && <small className={confidence < .8 ? "deadline-risk" : "muted"}>
-                {Math.round(confidence * 100)}% confidence{confidence < .8 ? " · review" : ""}
+              {!editing && confidence !== null && <small className={lowConfidence ? "deadline-risk" : "muted"}>
+                {Math.round(confidence * 100)}% confidence{lowConfidence ? " · review" : ""}
               </small>}
               {fieldPreview(key)}
             </div>
@@ -276,28 +290,30 @@ export function DecisionForm({ entry, onComplete }: { entry: ReviewCase; onCompl
   );
 }
 
-const prompts = [
-  "What is this case about?",
-  "What information is missing to satisfy the policy for this case?",
-  "Which expedited cases are at risk, and what is holding them up?",
-];
-
 interface Exchange { question: string; answer: CopilotAnswer }
 
-export function Copilot({ caseId, openCitation }: { caseId: string; openCitation: (citation: Citation) => void }) {
+export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitation: (citation: Citation) => void }) {
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const prompts = [
+    "What is this case about?",
+    "Summarize the clinical evidence with source pages.",
+    entry.criteria?.some(item => item.status === "not_met" || item.status === "unclear")
+      ? "Which criteria are not met or unclear, and what documentation is missing?"
+      : "What evidence supports the policy criteria?",
+    "Which expedited cases are at risk, and what is holding them up?",
+  ];
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = question.trim();
-    if (!prompt) return;
+    if (pending || !prompt) return;
     setPending(true);
     setNotice("");
     try {
-      const answer = await post<CopilotAnswer>(`${casePath(caseId)}/copilot`, { question: prompt });
+      const answer = await post<CopilotAnswer>(`${casePath(entry.id)}/copilot`, { question: prompt });
       setExchanges((history) => [...history, { question: prompt, answer }]);
       setQuestion("");
     } catch (error) {
@@ -325,12 +341,13 @@ export function Copilot({ caseId, openCitation }: { caseId: string; openCitation
           ))}
         </div>
       )}
+      <p className="muted mb-1 text-sm">Suggested questions</p>
       <div className="prompt-options">
         {prompts.map((prompt) => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
       </div>
       <form className="stack" onSubmit={ask}>
         <label htmlFor="question">Question</label>
-        <textarea id="question" rows={2} maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} required />
+        <textarea id="question" rows={2} maxLength={1000} disabled={pending} value={question} onChange={(event) => setQuestion(event.target.value)} required />
         {notice && <p className="error-panel" role="alert">{notice}</p>}
         <button type="submit" className="button primary" disabled={pending || !question.trim()}>{pending ? "Reviewing case…" : "Ask copilot"} <Icon name="arrow" /></button>
       </form>
