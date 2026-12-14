@@ -101,6 +101,7 @@ def test_unrelated_embedding_error_is_not_split(monkeypatch):
 def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
     captured = []
     audits = []
+    timeouts = []
 
     class RecordedResponse:
         def __init__(self, payload):
@@ -114,6 +115,7 @@ def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
 
     class RecordedTransport:
         def __init__(self, **settings):
+            timeouts.append(settings["timeout"])
             assert settings["trust_env"] is False
             assert settings["follow_redirects"] is False
 
@@ -142,6 +144,8 @@ def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
     assert response.brief == "Review summary"
     assert client.embed([SOURCE], identifiers=(MEMBER, NAME)) == [[0.25, 0.75]]
     assert [url.rsplit("/", 1)[-1] for url, _ in captured] == ["chat", "embed"]
+    assert timeouts == [150, 45]
+    assert captured[0][1]["options"]["num_predict"] == 1100
     for identifier in (MEMBER, NAME, EMAIL, PHONE, "1975-01-15"):
         assert identifier not in json.dumps(captured)
         assert identifier not in json.dumps(audits)

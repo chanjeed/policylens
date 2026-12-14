@@ -126,7 +126,9 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 
 保存・再試行・公開・退役では直近の `revision` をJSONで送る。競合は409、基準ページや入力の誤りは422。操作例は[Brunoテスト](../backend/tests/bruno/README.md)と[管理手順](rag.md#方針ライブラリの管理)に記載。
 
-一覧・詳細では抽出中に `extraction_started_at`（処理開始）、`extraction_stage`（reading / analyzing / retrying）、`extraction_stage_started_at`（段階開始）を返す。時刻はUTC。所要時間を記録した成功例が3件以上あるとき、`estimated_duration_seconds` は直近最大10件の所要時間の中央値を秒単位で示す。AIの応答待ちは1回150秒で、時間切れ時に1回自動再試行する。2回とも時間切れの場合は `error_code` が `suggestions_timeout` になり、抽出済みのテキストは下書きに残る。
+一覧・詳細では抽出中に `extraction_started_at`、`extraction_stage`（reading / analyzing / retrying）、`extraction_stage_started_at` を返す。時刻はUTC。成功例が3件以上なら直近最大10件の中央値を `estimated_duration_seconds` で返す。分類中の `extraction_batch` は1始まり、`extraction_batch_count` は送信予定数。各バッチの `extraction_timeout_seconds` は600秒を送信予定数で割り、小数点以下を切り捨てる。タイムアウト時は1回再試行する。
+
+候補方式の下書きでは `definition.criteria[]` が原文・ページ・分類（`category`）を保持する。`definition.review_summary` は走査ページ数、候補数、未分類数、総バッチ数、上限で未送信のバッチ数を返す。分類失敗時も未分類のまま確認できる。保存時は分類と集計情報を含めずに採用した基準とメタデータを送る。候補状態での直接公開は422。
 
 版の詳細は `index_status`（inactive / queued / building / retrying / ready）を返す。公開版の保存済み索引を使った検索は `mode` が `Hybrid · saved index` になる。索引作成だけでは管理者の `revision` は変わらない。
 

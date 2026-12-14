@@ -38,10 +38,22 @@ Phoenix と API・ワーカーは専用の内部ネットワークで通信す�
 | `policy.verify` | 原文との照合、基準数 |
 | `policy.save` | 抽出結果と処理状態の保存 |
 
+## ステップ3の進捗を確認する
+
+**3. Analyze policy and prepare draft** の間は、Phoenix の **Spans** で `policy.progress` を検索する。親の `policy.extract` と各試行の `ollama.chat` は終了後に届く。処理中は一覧を更新し、最新の `policy.progress` の属性を見る。バッチ送信で数秒遅れる場合がある。
+
+- 各試行の開始時と約15秒ごとに記録する。`policy_version_id` で対象を照合する。
+- `attempt=1` は初回（analyzing）、`attempt=2` は再試行（retrying）。`elapsed_seconds` はその試行の経過秒数で、再試行時に0に戻る。
+- 進捗スパンの OK は観測が完了したことを示す。生成の完了率や残り時間は取得できない。最終結果は `policy.extract` で確認する。
+
 ## 遅延と失敗の見分け方
 
+公開資料・CMS・長い合成資料は原文候補をバッチごとに分類する。各バッチの出力上限は320トークン。失敗や予算超過がある場合は `policy.verify` の `unclassified_count` と `skipped_batches` を確認する。親が OK でも未分類の候補が残ることがある。
+
+短い合成資料の出力上限は2,560トークン。`done_reason` が `length` で `policy.schema` が失敗した場合は、JSON の途中で生成が打ち切られた可能性がある。
+
 - **モデルの応答が遅い場合**は、`ollama.chat` の `load_duration`（モデル読み込み）、`prompt_eval_duration`（入力処理）、`eval_duration`（出力生成）を比較する。単位はナノ秒で、10 億で割ると秒になる。入力と出力のトークン数はそれぞれ `prompt_eval_count` と `eval_count`。
-- **約 5 分待って提案が出ない場合**は、同じトレースに `attempt=1` と `attempt=2` があり、両方が `ERROR` か確認する。各試行が約 150 秒で親の `error_code` が `suggestions_timeout` なら、初回と自動再試行の両方でタイムアウトした。応答の統計は残らない。PDF 本文があれば `policy.save` の `status` は `draft` になる。
+- **約 20 分待って提案が出ない場合**は、同じトレースの `attempt=1` と `attempt=2` を確認する。方針抽出の応答待ちは各 600 秒で、処理権の有効期間は 25 分。親の `error_code` が `suggestions_timeout` なら両方がタイムアウトした。応答の統計は残らない。PDF 本文があれば `policy.save` の `status` は `draft` になる。
 - **モデルが応答しても提案が出ない場合**は、`policy.schema` と `policy.verify` のどちらで失敗したかを確認する。前者は応答形式、後者は原文との照合を調べる手がかりになる。
 
 属性には方針版の内部 UUID、リビジョン、モデル名、件数、処理時間、状態やエラー種別などを使う。ファイル名、PDF 本文、プロンプト、モデルの回答本文、例外メッセージ、患者や案件の識別子が含まれないことを確認する。

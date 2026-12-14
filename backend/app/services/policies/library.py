@@ -38,7 +38,7 @@ class Definition(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     version: Code
     plan_id: Code
-    service_type: str = Field(min_length=1, max_length=64)
+    service_type: str = Field(default="", max_length=64)
     service_codes: list[Code] = Field(min_length=1, max_length=32)
     effective_date: date
     scope: str = Field(default="", max_length=2000)

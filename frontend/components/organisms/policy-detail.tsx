@@ -12,7 +12,7 @@ import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
 import { policySources, processing, type PolicyDefinition, type PolicyRecord } from "@/types/policy";
 import PolicyEditor from "./policy-editor";
-import PolicyPreview from "./policy-preview";
+import PolicyPreview, { type SourceSelection } from "./policy-preview";
 import "./policy.css";
 
 function PolicyOverview({ definition: d }: { definition: PolicyDefinition }) {
@@ -23,7 +23,7 @@ function PolicyOverview({ definition: d }: { definition: PolicyDefinition }) {
         <div><dt>Version</dt><dd>{d.version}</dd></div>
         <div><dt>Plan</dt><dd>{d.plan_id}</dd></div>
         <div><dt>Effective date</dt><dd>{d.effective_date}</dd></div>
-        <div><dt>Service type</dt><dd>{d.service_type}</dd></div>
+        <div><dt>Service type</dt><dd>{d.service_type || "Not specified"}</dd></div>
         <div><dt>Service codes</dt><dd>{d.service_codes.join(", ")}</dd></div>
       </dl>
       {d.scope && <p className="mt-4"><strong>Scope</strong> · {d.scope}</p>}
@@ -50,13 +50,18 @@ function PolicyOverview({ definition: d }: { definition: PolicyDefinition }) {
 
 type Change = "publish" | "retire" | "retry" | PolicyDefinition;
 
-function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => Promise<unknown> }) {
+function PolicyReview({ policy, reload, onInspect }: {
+  policy: PolicyRecord;
+  reload: () => Promise<unknown>;
+  onInspect: (selection: SourceSelection) => void;
+}) {
   const { id, revision, status, definition, error_code } = policy;
   const [dirty, setDirty] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const missingFields = !definition.title || !definition.policy_id || !definition.plan_id || !definition.version
-    || !definition.effective_date || !definition.service_type || !definition.service_codes.length || !definition.criteria.length;
-  const needsSave = status === "draft" && (dirty || missingFields);
+    || !definition.effective_date || !definition.service_codes.length || !definition.criteria.length;
+  const needsSave = status === "draft" && (dirty || missingFields || !!definition.review_summary
+    || definition.criteria.some(rule => rule.category));
   const path = `/api/policies/${id}`;
   const change = useMutation({
     mutationFn: (action: Change) => {
@@ -102,7 +107,7 @@ function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => 
       )}
       {status === "draft" && (
         <PolicyEditor definition={definition} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
-          onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
+          onInspect={onInspect} onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
       )}
       {(status === "published" || status === "retired") && <PolicyOverview definition={definition} />}
 
@@ -111,7 +116,7 @@ function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => 
           {needsSave ? <p className="muted">Complete and save the draft before publishing.</p> : (
             <label className="flex items-start gap-2">
               <input className="policy-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-              I checked the PDF, coverage criteria, required documents and effective date for this version.
+              I checked the full PDF, coverage criteria, limitations, required documents and effective date for this version.
             </label>
           )}
           <Button disabled={!confirmed || needsSave || change.isPending} onClick={() => change.mutate("publish")}>
@@ -130,6 +135,16 @@ function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => 
       )}
       {change.isError && <p className="error-panel mt-3" role="alert">{errorText(change.error)}</p>}
     </section>
+  );
+}
+
+function PolicyWorkspace({ policy, reload }: { policy: PolicyRecord; reload: () => Promise<unknown> }) {
+  const [selection, setSelection] = useState<SourceSelection>();
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <PolicyReview policy={policy} reload={reload} onInspect={setSelection} />
+      <PolicyPreview policy={policy} selection={selection} />
+    </div>
   );
 }
 
@@ -158,10 +173,7 @@ export default function PolicyDetail({ id }: { id: string }) {
           </div>
           <Badge value={policy.status} />
         </div>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <PolicyReview key={policy.revision} policy={policy} reload={query.refetch} />
-          <PolicyPreview policy={policy} />
-        </div>
+        <PolicyWorkspace key={`${policy.id}-${policy.revision}`} policy={policy} reload={query.refetch} />
       </>}
     </div>
   );

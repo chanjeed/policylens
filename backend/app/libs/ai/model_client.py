@@ -14,7 +14,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.privacy import sanitized_value
-from app.observability.telemetry import span
+from app.observability.telemetry import policy_progress, span
 
 Audit = Callable[[dict[str, Any]], None]
 Schema = TypeVar("Schema", bound=BaseModel)
@@ -57,7 +57,7 @@ class OllamaClient:
         def send(attempt: int) -> dict:
             embedding = route == "/api/embed"
             options = body.get("options", {})
-            with span(
+            with policy_progress(attempt, timeout), span(
                 "ollama.embed" if embedding else "ollama.chat", attempt=attempt,
                 model=body.get("model"), timeout_seconds=timeout,
                 input_count=len(body["input"]) if embedding else None,
@@ -164,6 +164,8 @@ class OllamaClient:
         *,
         instructions: str,
         payload: dict,
+        timeout: float = 150,
+        num_predict: int = 1100,
         identifiers: Iterable[str] = (),
         reference_date=None,
         recognized_titles: Iterable[str] = (),
@@ -183,13 +185,13 @@ class OllamaClient:
                 "model": self.chat_model,
                 "stream": False,
                 "format": schema.model_json_schema(),
-                "options": {"temperature": 0, "num_predict": 1100, "num_ctx": 8192},
+                "options": {"temperature": 0, "num_predict": num_predict, "num_ctx": 8192},
                 "messages": [
                     {"role": "system", "content": instructions},
                     {"role": "user", "content": content},
                 ],
             },
-            timeout=150,
+            timeout=timeout,
             audit=audit,
         )
         try:

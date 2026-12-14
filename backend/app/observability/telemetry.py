@@ -2,15 +2,18 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from functools import cache
 import logging
 import math
 import os
 import re
+from threading import Event, Thread
+from time import monotonic
 
 
 logger = logging.getLogger(__name__)
+PROGRESS_INTERVAL = 15
 _parent = ContextVar("policylens_parent", default=None)
 _ROOTS = {"policy.extract", "case.analysis", "rag.index", "rag.search", "embedding.batch", "ollama.resources"}
 _KINDS = {
@@ -22,10 +25,11 @@ _STAGES = {
     *_ROOTS, *_KINDS, "case.run", "case.save", "case.documents", "case.assess",
     "case.prepare", "case.schema", "case.validate",
     "policy.pdf", "policy.select", "policy.prepare", "ollama.chat",
-    "policy.schema", "policy.verify", "policy.save",
+    "policy.schema", "policy.verify", "policy.save", "policy.progress",
 }
 _COUNTERS = {
-    "memory_bytes", "memory_limit_bytes",
+    "batch_count", "skipped_batches", "unclassified_count",
+    "memory_bytes", "memory_limit_bytes", "elapsed_seconds",
     "document_count", "input_count", "query_count", "passage_count", "hit_count",
     "revision", "page_count", "char_count", "attempt", "num_ctx", "num_predict",
     "prompt_eval_count", "eval_count", "total_duration", "load_duration",
@@ -106,9 +110,12 @@ class Operation:
                     r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", value
                 ):
                     self._attributes[key] = value
+                elif key == "done_reason" and value in {"length", "stop"}:
+                    self._attributes[key] = value
                 elif key == "status" and value in {
                     "draft", "failed", "stale", "ready", "retrying", "hit", "miss",
                     "indexed", "on_demand", "keyword", "no_evidence", "fallback",
+                    "analyzing", "retrying",
                 }:
                     self._attributes[key] = value
                 elif key == "model" and re.fullmatch(r"[A-Za-z0-9_./:-]{1,128}", value):
@@ -117,7 +124,7 @@ class Operation:
     def inference_metrics(self, data: dict) -> None:
         """Ollama reports durations in nanoseconds. Missing timing is not zero throughput."""
         self.set(**{key: data.get(key) for key in (
-            "prompt_eval_count", "eval_count", "total_duration", "load_duration",
+            "prompt_eval_count", "eval_count", "total_duration", "load_duration", "done_reason",
             "prompt_eval_duration", "eval_duration",
         )})
         for prefix, metric in (("prompt_eval", "prompt_tokens_per_second"), ("eval", "output_tokens_per_second")):
@@ -130,6 +137,42 @@ class Operation:
         self._failed = True
         if type(error_code) is str and error_code in _ERRORS:
             self._attributes["error_code"] = error_code
+
+
+@contextmanager
+def policy_progress(attempt: int, timeout: float) -> Iterator[None]:
+    """Publish completed sibling spans while a policy chat request is still open."""
+    parent = _parent.get()
+    if parent is None or parent[0] != "policy.extract":
+        yield
+        return
+
+    started = monotonic()
+    stop = Event()
+
+    def report():
+        with span("policy.progress", attempt=attempt, timeout_seconds=timeout,
+                  status="analyzing" if attempt == 1 else "retrying",
+                  elapsed_seconds=int(monotonic() - started),
+                  policy_version_id=parent[2]):
+            pass
+
+    def tick():
+        while not stop.wait(PROGRESS_INTERVAL):
+            report()
+
+    report()
+    thread = Thread(target=copy_context().run, args=(tick,), daemon=True)
+    try:
+        thread.start()
+    except RuntimeError:
+        logger.warning("Could not start policy progress reporting. Continuing extraction.")
+    try:
+        yield
+    finally:
+        stop.set()
+        if thread.is_alive():
+            thread.join(timeout=0.2)
 
 
 @contextmanager
@@ -156,7 +199,7 @@ def span(name: str, **attrs) -> Iterator[Operation]:
                 name, context=Context() if parent is None else parent[1],
                 attributes={"openinference.span.kind": _KINDS.get(name, "CHAIN")},
             )
-            token = _parent.set((name, set_span_in_context(current, Context())))
+            token = _parent.set((name, set_span_in_context(current, Context()), attrs.get("policy_version_id")))
     except Exception:
         logger.warning("Could not start policy tracing. Continuing extraction.")
         tracer = None

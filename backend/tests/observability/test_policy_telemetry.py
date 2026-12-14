@@ -14,6 +14,7 @@ from app.services.policies.extraction import extract_policy, process_policy_once
 
 RULE = "The submitted packet must include the signed referral."
 METRICS = {
+    "done_reason": "stop",
     "prompt_eval_count": 137, "eval_count": 42, "total_duration": 7200000,
     "load_duration": 900000, "prompt_eval_duration": 1100000, "eval_duration": 5000000,
 }
@@ -95,10 +96,15 @@ def test_policy_trace(run_worker, exporter, outcome, error):
     if outcome == "success":
         assert stages["policy.verify"].attributes["criterion_count"] == 1
     chats = [s for s in spans if s.name == "ollama.chat"]
+    progress = [s.attributes for s in spans if s.name == "policy.progress"]
+    assert [p["status"] for p in progress] == (["analyzing", "retrying"] if outcome == "timeout" else ["analyzing"])
+    assert all(p["policy_version_id"] == draft.id for p in progress)
+    assert [p["attempt"] for p in progress] == [s.attributes["attempt"] for s in chats]
     assert [s.attributes["attempt"] for s in chats] == ([1, 2] if outcome == "timeout" else [1])
     for chat in chats:
         assert chat.attributes["model"] == "test-model:7b"
-        assert chat.attributes["timeout_seconds"] == 150
+        assert chat.attributes["timeout_seconds"] == 600
+        assert chat.attributes["num_predict"] == 2560
         assert chat.attributes["openinference.span.kind"] == "LLM"
     if outcome == "timeout":
         assert all(s.status.status_code.name == "ERROR" for s in chats)
@@ -110,6 +116,29 @@ def test_policy_trace(run_worker, exporter, outcome, error):
         assert chats[0].attributes["prompt_tokens_per_second"] == pytest.approx(137 / 0.0011)
         assert chats[0].attributes["output_tokens_per_second"] == 8400
         assert stages["policy.schema"].status.status_code.name == ("ERROR" if error else "OK")
+
+
+def test_live_progress_precedes_completion(exporter, monkeypatch):
+    from threading import Event
+
+    reported = Event()
+    original = exporter.export
+
+    def observe(spans):
+        result = original(spans)
+        if any(s.name == "policy.progress" for s in spans) and len(exporter.get_finished_spans()) >= 2:
+            reported.set()
+        return result
+
+    monkeypatch.setattr(exporter, "export", observe)
+    monkeypatch.setattr(telemetry, "PROGRESS_INTERVAL", 0.01)
+    with telemetry.span("policy.extract"):
+        with telemetry.policy_progress(1, 600), telemetry.span("ollama.chat"):
+            assert reported.wait(2)
+            assert all(s.name == "policy.progress" for s in exporter.get_finished_spans())
+    spans = exporter.get_finished_spans()
+    assert len({s.context.trace_id for s in spans}) == 1
+    assert spans[-1].name == "policy.extract"
 
 
 def test_shared_model_outside_worker_is_not_traced(run_worker, exporter):

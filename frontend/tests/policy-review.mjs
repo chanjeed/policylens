@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const base = new URL(process.env.POLICYLENS_UI_URL);
+assert(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
+const browser = await chromium.launch();
+
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const button = name => page.getByRole("button", { name, exact: true });
+  const text = "A record (dated) must be present [A+B]. Red\nﬂags.";
+  const criteria = Array.from({ length: 200 }, (_, index) => ({
+    id: `C${index + 1}`, page: index + 1, text: index === 199 ? text : `Requirement ${index + 1}`,
+    category: index === 199 ? "Unclassified" : "Coverage",
+    any_of: [], required_documents: [], supporting_pages: [],
+  }));
+  const policy = {
+    id: "training", filename: "sample.pdf", status: "draft", revision: 1, history: [], error_code: null,
+    pages: criteria.map(item => item.text.replace("must be", "must\n  be")),
+    definition: {
+      source: "public", title: "Training", policy_id: "EX", plan_id: "DEMO", version: "1",
+      effective_date: "2026-01-01", service_type: "Training", service_codes: ["A"], scope: "", limitations: "",
+      criteria, review_summary: { pages_scanned: 200, candidate_count: 200, unclassified_count: 1,
+        batch_count: 4, skipped_batches: 1 },
+    },
+  };
+  const writes = [];
+  await page.route("**/api/**", route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/session") return route.fulfill({ json: { account: "systemadmin", capabilities: ["manage_policies"] } });
+    if (path.endsWith("/pdf")) return route.fulfill({ status: 204 });
+    if (request.method() !== "GET") {
+      const body = request.postDataJSON();
+      writes.push({ path, body });
+      if (request.method() === "PUT") policy.definition = body.definition;
+      if (path.endsWith("/publish")) policy.status = "published";
+      policy.revision++;
+    }
+    return route.fulfill({ json: policy });
+  });
+
+  await page.goto(new URL("/policies/training", base).href);
+  await page.getByText(/200 pages scanned/).waitFor();
+  const serviceType = page.getByRole("combobox", { name: "Service type (optional)" });
+  assert.equal(await serviceType.inputValue(), "Training");
+  assert(await button("Publish").isDisabled());
+  assert(await button("Save draft").isDisabled());
+  assert.equal(await page.getByRole("article").count(), 10);
+  for (let i = 1; i <= 10; i++) await button(`Add C${i}`).click();
+  await button("Next").click();
+  await button("Add C11").click();
+  await button("Add C12").click();
+  assert(await button("Add C13").isDisabled());
+  const alternatives = page.getByLabel(/Alternative conditions/);
+  for (let i = 0; i < 4; i++) {
+    await page.getByText("Supporting pages and alternatives", { exact: true }).nth(i).click();
+    await alternatives.nth(i).fill("A\nB\nC\nD\nE");
+  }
+  await page.getByText(/Current paths: 28/).waitFor();
+  assert(await button("Save draft").isDisabled());
+  for (let i = 12; i >= 1; i--) await button(`Remove criterion ${i}`).click();
+
+  await page.setViewportSize({ width: 375, height: 820 });
+  await page.getByLabel("Category").selectOption({ label: "Unclassified (1)" });
+  await page.getByLabel("Find excerpt").fill("red flags");
+  await page.getByLabel("Find excerpt").press("Enter");
+  assert.equal(await page.getByRole("article").count(), 1);
+  await button("View page 200").click();
+  assert.equal(await page.locator("mark").textContent(), policy.pages[199]);
+  assert((await page.getByRole("link", { name: /Open PDF/ }).getAttribute("href")).endsWith("#page=200"));
+  await button("Back to review").click();
+  await button("Add C200").click();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByLabel("Criterion text").fill("Verified record");
+  await page.getByLabel(/Required documents/).fill("Record");
+  await page.locator("fieldset fieldset").getByRole("button", { name: "View page 200" }).click();
+  await page.getByText(/No exact match/).waitFor();
+  await button("Save draft").click();
+  const confirmation = page.getByRole("checkbox", { name: /I checked the full PDF/ });
+  await confirmation.waitFor();
+  assert.deepEqual(writes, [{ path: "/api/policies/training", body: { revision: 1, definition: {
+    source: "public", title: "Training", policy_id: "EX", plan_id: "DEMO", version: "1",
+    effective_date: "2026-01-01", service_type: "Training", service_codes: ["A"], scope: "", limitations: "",
+    criteria: [{ id: "C200", page: 200, text: "Verified record", required_documents: ["Record"],
+      supporting_pages: [], any_of: [] }],
+  } } }]);
+  assert(await button("Publish").isDisabled());
+  await confirmation.check();
+  assert(await button("Publish").isEnabled());
+  await serviceType.selectOption("Diagnostic Imaging");
+  assert(await button("Publish").isDisabled());
+  await button("Save draft").click();
+  await confirmation.waitFor();
+  assert.equal(writes.at(-1).body.definition.service_type, "Diagnostic Imaging");
+  await confirmation.check();
+  await page.getByLabel("Criterion text").fill("Changed");
+  assert(await button("Publish").isDisabled());
+  await serviceType.selectOption("");
+  await button("Save draft").click();
+  await confirmation.check();
+  assert.equal(writes.at(-1).body.definition.service_type, "");
+  await button("Publish").click();
+  await page.getByText("Policy published").waitFor();
+  await page.getByText("Not specified", { exact: true }).waitFor();
+  assert.deepEqual(writes.at(-1), { path: "/api/policies/training/publish", body: { revision: 4, confirmed: true } });
+  console.log("Policy review, page citation, limits and explicit publish confirmation passed.");
+} finally {
+  await browser.close();
+}

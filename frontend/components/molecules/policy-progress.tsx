@@ -39,8 +39,10 @@ export default function PolicyProgress({ policy, compact = false }: { policy: Po
   const elapsedSince = (iso?: string | null) => Math.max(0, Math.floor((now - Date.parse(iso ?? "")) / 1000));
   const elapsed = elapsedSince(policy.extraction_started_at);
   const analyzing = stage === "analyzing" || stage === "retrying";
-  const remaining = 150 - elapsedSince(policy.extraction_stage_started_at);
-  const title = queued ? "Waiting for a worker" : stage ? stages[stage] : "Preparing draft";
+  const remaining = (policy.extraction_timeout_seconds ?? 150) - elapsedSince(policy.extraction_stage_started_at);
+  const batch = analyzing && policy.extraction_batch && policy.extraction_batch_count
+    ? ` · Batch ${policy.extraction_batch} of ${policy.extraction_batch_count}` : "";
+  const title = queued ? "Waiting for a worker" : stage ? stages[stage] + batch : "Preparing draft";
   const timing = !queued && Number.isFinite(elapsed) && (
     <div className="tabular-nums text-sm" role="timer">
       Elapsed {duration(elapsed)}

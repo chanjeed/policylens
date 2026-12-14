@@ -2,6 +2,7 @@ export const policySources = { public: "Public", cms: "CMS", synthetic: "Synthet
 export const policyStatuses = ["pending", "extracting", "draft", "published", "retired", "failed"] as const;
 
 export interface PolicyCriterion {
+  category?: "Coverage" | "Limitation" | "Documentation" | "Context" | "Unclassified";
   id: string;
   text: string;
   page: number;
@@ -11,6 +12,13 @@ export interface PolicyCriterion {
 }
 
 export interface PolicyDefinition {
+  review_summary?: {
+    pages_scanned: number;
+    candidate_count: number;
+    unclassified_count: number;
+    batch_count: number;
+    skipped_batches: number;
+  };
   source: keyof typeof policySources;
   policy_id: string;
   title: string;
@@ -34,6 +42,9 @@ export interface PolicySummary {
   extraction_started_at?: string | null;
   extraction_stage?: "reading" | "analyzing" | "retrying" | null;
   extraction_stage_started_at?: string | null;
+  extraction_timeout_seconds?: number | null;
+  extraction_batch?: number | null;
+  extraction_batch_count?: number | null;
   estimated_duration_seconds?: number | null;
   definition: PolicyDefinition;
 }

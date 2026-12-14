@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/atoms/icon";
 import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
@@ -11,9 +11,47 @@ interface SearchResult {
   mode: string;
 }
 
-export default function PolicyPreview({ policy }: { policy: PolicyRecord }) {
+export interface SourceSelection {
+  page: number;
+  text: string;
+  origin: HTMLButtonElement;
+}
+
+function PageText({ text, selection }: { text: string; selection?: SourceSelection }) {
+  const body = useRef<HTMLParagraphElement>(null);
+  // Extraction folds whitespace. Preserve the original PDF line breaks in the preview.
+  const words = selection?.text.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const match = words?.[0] ? new RegExp(words.join("\\s+")).exec(text) : null;
+  useEffect(() => {
+    const container = body.current;
+    if (!container) return;
+    const mark = container.querySelector("mark");
+    container.scrollTop = mark ? Math.max(0, mark.offsetTop - container.clientHeight / 3) : 0;
+  }, [selection, text]);
+  return <>
+    {selection && !match && <p className="mb-2 text-amber-900" role="status">
+      No exact match on this page. Verify the wording in the PDF.
+    </p>}
+    <p ref={body} className="relative max-h-[55vh] overflow-auto whitespace-pre-wrap" tabIndex={0}>
+      {match ? <>{text.slice(0, match.index)}<mark className="bg-amber-200">{match[0]}</mark>
+        {text.slice(match.index + match[0].length)}</> : text}
+    </p>
+  </>;
+}
+
+export default function PolicyPreview({ policy, selection }: { policy: PolicyRecord; selection?: SourceSelection }) {
   const [view, setView] = useState("PDF");
   const [page, setPage] = useState(1);
+  const preview = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!selection) return;
+    setPage(selection.page);
+    setView("Extracted text");
+    if (window.matchMedia("(width < 64rem)").matches) {
+      preview.current?.focus({ preventScroll: true });
+      preview.current?.scrollIntoView({ block: "start" });
+    }
+  }, [selection]);
   const path = `/api/policies/${policy.id}`;
   const url = `${path}/pdf#page=${page}`;
   const search = useMutation({
@@ -21,11 +59,16 @@ export default function PolicyPreview({ policy }: { policy: PolicyRecord }) {
   });
 
   return (
-    <aside className="panel detail-panel source-preview min-w-0 lg:sticky lg:top-4">
+    <aside ref={preview} tabIndex={-1} aria-label="Source document"
+      className="panel detail-panel source-preview min-w-0 lg:sticky lg:top-4">
       <div className="section-heading">
         <h2>Source document</h2>
         <a href={url} target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
       </div>
+      {selection?.origin.isConnected && <button className="citation-link mb-2 lg:hidden" onClick={() => {
+        selection.origin.focus();
+        selection.origin.scrollIntoView({ block: "center" });
+      }}>Back to review</button>}
       <div className="tab-row" role="group" aria-label="Document view">
         {["PDF", "Extracted text", "Test search", "History"].map(tab => (
           <button key={tab} aria-pressed={view === tab} onClick={() => setView(tab)}>{tab}</button>
@@ -81,7 +124,7 @@ export default function PolicyPreview({ policy }: { policy: PolicyRecord }) {
             of {policy.pages.length}
           </label>
           {view === "PDF" ? <iframe key={url} title="Policy PDF" src={url} /> : (
-            <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap">{policy.pages[page - 1]}</p>
+            <PageText key={page} text={policy.pages[page - 1]} selection={selection?.page === page ? selection : undefined} />
           )}
         </>
       )}

@@ -21,7 +21,7 @@ from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.database.models import Audit, PolicyVersion
 from app.libs.ocr import MAX_PAGES
 from app.observability.telemetry import span
-from app.services.policies.extraction import EXTRACTION_LEASE
+from app.services.policies.extraction import EXTRACTION_LEASE, EXTRACTION_TIMEOUT_SECONDS
 from app.services.policies.index import index_status, search_index
 from app.services.policies.library import Definition, Source, blank_definition, publish
 from app.services.policies.search import bm25, embedding_functions, rank_passages
@@ -73,7 +73,8 @@ def extraction_progress(db: Session, rows: list[PolicyVersion]) -> dict[str, dic
     for key, row in active.items():
         started = utc(row.lease_until) - EXTRACTION_LEASE
         progress[key] = {"extraction_started_at": started, "extraction_stage": "reading",
-                         "extraction_stage_started_at": started}
+                         "extraction_stage_started_at": started,
+                         "extraction_timeout_seconds": EXTRACTION_TIMEOUT_SECONDS}
         if len(durations) >= 3:
             progress[key]["estimated_duration_seconds"] = round(median(durations))
     events = db.scalars(select(Audit).where(
@@ -85,6 +86,9 @@ def extraction_progress(db: Session, rows: list[PolicyVersion]) -> dict[str, dic
         key = event.details["policy_version_id"]
         if event.details["revision"] == active[key].revision:
             progress[key].update(extraction_stage=event.outcome, extraction_stage_started_at=utc(event.created_at))
+            for field in ("extraction_batch", "extraction_batch_count", "extraction_timeout_seconds"):
+                if field in event.details:
+                    progress[key][field] = event.details[field]
     return progress
 
 
@@ -182,7 +186,7 @@ def edit(db: Database, admin: Admin, row: Edition, body: Edit) -> dict:
 @router.post("/{policy_id}/publish")
 def confirm_publication(db: Database, admin: Admin, row: Edition, body: Confirmation) -> dict:
     check_change(db, admin, row, body, {"draft", "retired"})
-    if not body.confirmed:
+    if not body.confirmed or "review_summary" in row.definition:
         deny(db, admin, "policy_publish", "review_required", status=422)
     try:
         publish(db, row)

@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+Public, CMS and long policy uploads use deterministic source excerpts and bounded Ollama classification. The draft stores review_summary and categorized criteria until manual editing replaces them with reviewed rules. Publishing still requires confirmation and the existing 12-rule and 24-path limits. Short synthetic PDFs retain structured extraction.
+
 The optional host monitor samples one local Ollama container using Docker CLI. Independent ollama.resources spans are correlated by time with inference spans. API and worker containers have no Docker socket access.
 
 FastAPI registers feature routers in backend/app/main.py. Role-specific responses live in presenters/. Services under services/cases, services/information_requests, services/analysis and services/policies implement business operations. Shared errors, time helpers and constants live in core/. The worker entry point delegates lease handling, retries, case persistence and audit to workers/. Routers import services and presenters directly. Database sessions and models live under app.database. Copilot uses app.agents.copilot and shared clients in app.libs.ai. Policy modules now use app.services.policies and app.routers.policies. Management commands use app.cli.policy_seed and app.observability.resource_monitor.

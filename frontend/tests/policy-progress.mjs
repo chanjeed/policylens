@@ -11,7 +11,7 @@ try {
   const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
   const policy = {
     id: "synthetic", filename: "sample.pdf", status: "pending", revision: 1,
-    created_at: ago(600), error_code: null, pages: [], history: [], index_status: "inactive",
+    created_at: ago(1800), error_code: null, pages: [], history: [], index_status: "inactive",
     definition: {
       source: "synthetic", title: "", plan_id: "", policy_id: "", service_type: "",
       service_codes: [], version: "", effective_date: "", criteria: [], limitations: "", scope: "",
@@ -44,9 +44,15 @@ try {
   await page.getByText(/Attempt 1 of 2/).waitFor();
   assert.match(await timer.innerText(), /About .* left/);
   await page.getByText(/Attempt timeout in 2m/).waitFor();
-  update({ extraction_stage: "retrying", extraction_started_at: ago(160), extraction_stage_started_at: ago(1) });
+  update({ extraction_timeout_seconds: 600, extraction_batch: 2, extraction_batch_count: 4 });
+  await page.getByText(/Batch 2 of 4/).waitFor();
+  await page.getByText(/Attempt timeout in 9m/).waitFor();
+  update({ extraction_stage: "retrying", extraction_started_at: ago(620), extraction_stage_started_at: ago(1) });
   await page.getByText(/Retrying automatically/).waitFor();
   await page.getByText(/Taking longer than usual/).waitFor();
+  await page.getByText(/Attempt timeout in 9m/).waitFor();
+  update({ extraction_started_at: ago(1220), extraction_stage_started_at: ago(601) });
+  await page.getByText(/Waiting for status update/).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   update({ status: "draft", error_code: "suggestions_timeout", pages: ["Sample"] });
   await page.getByText(/AI extraction timed out twice/).waitFor();

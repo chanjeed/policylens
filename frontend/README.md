@@ -22,6 +22,10 @@ Next.js App Router and TypeScript. Reviewers use the queue and case workspace. S
 
 Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/policy-library.mjs` with a seeded local test database and a worker. It tests policy search, PDF viewing, upload and switching back to the queue. It leaves one synthetic draft.
 
+For public and CMS drafts, filter **Source excerpts** by category or keyword. Choose **View page** to check the excerpt against the extracted text and **Open PDF** to inspect the original page. Check unclassified passages and missing requirements manually. Add relevant excerpts, edit or remove the selected criteria, and complete the policy details. **Save draft** keeps only the reviewed fields and selected criteria (up to 12 criteria and 24 analysis paths). Verify the saved version and check the confirmation box before publishing.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/policy-review.mjs` against a local frontend for a 200-page review scenario. All API calls, including publication, use mocked responses.
+
 Run the API first, then install the dependencies with pnpm and run `pnpm dev`. The rewrite uses `POLICYLENS_API_ORIGIN` and defaults to `http://127.0.0.1:8000`. The target must include the port and omit the `/api` suffix. Set the origin before the Next.js build for production mode.
 
 Use `pnpm typecheck` and `pnpm build` to verify the frontend. The queue supports new intake and role switching. The case workspace provides the authorized case fields, policy evidence links, supporting uploads, history, physician decisions, and case copilot.

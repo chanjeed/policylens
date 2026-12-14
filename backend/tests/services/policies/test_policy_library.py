@@ -26,8 +26,8 @@ RULE = {
 }
 
 
-def upload(admin):
-    response = admin.post("/api/policies", data={"source": "public"}, files={"file": (PDF.name, PDF.read_bytes())})
+def upload(admin, source="public"):
+    response = admin.post("/api/policies", data={"source": source}, files={"file": (PDF.name, PDF.read_bytes())})
     assert response.status_code == 202
     assert response.json()["status"] == "pending"
     return "/api/policies/" + response.json()["id"]
@@ -50,12 +50,17 @@ def test_admin_and_case_access_are_separate(user):
 
 def test_policy_progress_and_timeout(sessions, user, monkeypatch):
     admin = user("systemadmin")
-    path = upload(admin)
+    path = upload(admin, source="synthetic")
     stages = []
 
     def timeout(*args, **kwargs):
+        assert kwargs["timeout"] == 600
         detail = admin.get(path).json()
         item = admin.get("/api/policies").json()["policies"][0]
+        assert detail["extraction_timeout_seconds"] == item["extraction_timeout_seconds"] == 600
+        with sessions() as db:
+            lease = db.get(PolicyVersion, detail["id"]).lease_until
+            assert 1490 < (lease.replace(tzinfo=None) - now().replace(tzinfo=None)).total_seconds() <= 1500
         for field in ("extraction_started_at", "extraction_stage", "extraction_stage_started_at"):
             assert detail[field] == item[field]
         assert "estimated_duration_seconds" not in item

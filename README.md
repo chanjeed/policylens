@@ -4,6 +4,11 @@ PolicyLens is a prior-authorization prototype for synthetic cases. Reviewers use
 
 [Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [API endpoints (日本語)](docs/api-endpoints.md) · [RAG guide (日本語)](docs/rag.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
 
+Policy definitions extend the assignment schema with optional `service_type` metadata.
+Reviewers can correct or clear the suggested category before saving. An empty string
+means unspecified. Service codes remain required. A search with an explicit type
+still requires a matching type, so it excludes unclassified policies.
+
 ## Run locally
 
 For local tracing of policy extraction, case analysis, retrieval, embeddings and Ollama retries, see the [Phoenix guide (日本語)](docs/phoenix.md). It also covers CPU, memory and token throughput. Tracing is off by default.
