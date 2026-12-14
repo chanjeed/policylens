@@ -10,10 +10,13 @@ import os
 from sqlalchemy import exists, or_, select, text, update
 from sqlalchemy.orm import Session
 
+from . import embedding
 from .analysis import MAX_PASSAGES, PASSAGE_LENGTH, policy_passages
 from .model_client import AnalysisUnavailable, OllamaClient
 from .models import PolicyChunk, PolicyVersion, now
-from .policy_search import Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, fuse, tokens
+from .policy_search import (
+    Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, embedding_functions, fuse, tokens,
+)
 from .workflow import audit
 
 logger = logging.getLogger(__name__)
@@ -21,8 +24,12 @@ logger = logging.getLogger(__name__)
 
 def profile() -> str:
     # Change the prefix when splitting, sanitization or pooling semantics change.
-    name = os.getenv("POLICYLENS_EMBED_MODEL", "all-minilm")
-    return f"v1:{PASSAGE_LENGTH}:" + sha256(name.encode()).hexdigest()
+    name = embedding.profile_name()
+    if name is None:
+        # Keep existing Ollama editions readable, including after a rollback.
+        name = os.getenv("POLICYLENS_EMBED_MODEL", "all-minilm")
+        return f"v1:{PASSAGE_LENGTH}:" + sha256(name.encode()).hexdigest()
+    return f"v2:{PASSAGE_LENGTH}:" + sha256(name.encode()).hexdigest()
 
 
 def _ready(edition, key):
@@ -33,7 +40,12 @@ def _ready(edition, key):
 def index_status(db: Session, row: PolicyVersion) -> str:
     if row.status != "published":
         return "inactive"
-    if db.scalar(select(_ready(row.id, profile()))):
+    try:
+        key = profile()
+    except AnalysisUnavailable:
+        # Keep the edition and keyword preview accessible during model setup.
+        return "retrying"
+    if db.scalar(select(_ready(row.id, key))):
         return "ready"
     if row.index_error:
         return "retrying"
@@ -41,8 +53,12 @@ def index_status(db: Session, row: PolicyVersion) -> str:
 
 
 def process_index_once(session_factory) -> bool:
-    """A lease avoids holding a transaction while waiting for Ollama."""
-    key = profile()
+    """A lease avoids holding a transaction during embedding."""
+    try:
+        key = profile()
+    except AnalysisUnavailable:
+        logger.warning("Policy indexing unavailable. Check the embedding backend and model revisions.")
+        return False
     instant = now()
     lease = instant + timedelta(minutes=15)
     with session_factory.begin() as db:
@@ -61,13 +77,13 @@ def process_index_once(session_factory) -> bool:
 
     chunks = []
     try:
-        model = OllamaClient()
         passages = policy_passages(edition, pages)
         if not passages:
             raise AnalysisUnavailable("No excerpts to index.")
+        embed, _ = embedding_functions(OllamaClient(), recognized_titles=demo_titles())
         dimensions = None
         for batch in batched(passages, 48):
-            vectors = model.embed([p.text for p in batch], recognized_titles=demo_titles())
+            vectors = embed([p.text for p in batch])
             for passage, vector in zip(batch, vectors, strict=True):
                 if dimensions is None:
                     dimensions = len(vector)

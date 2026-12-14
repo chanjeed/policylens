@@ -15,6 +15,7 @@ POLICY = next(policy for policy in load_policies() if policy.id == "SYN-001")
 def test_grounded_quote_alone_does_not_establish_current_request():
     request, observation, packet = POLICY.criteria
     assert _check_evidence(POLICY, request, "Lumbar MRI was not requested.", "met") == "not_met"
+    assert _check_evidence(POLICY, request, "Requested service: Lumbar MRI.", "not_met") == "unclear"
     assert _check_evidence(POLICY, request, "Requested service: Shoulder MRI.", "met") == "unclear"
     assert _check_evidence(POLICY, observation, "A prior encounter documents treatment.", "met") == "unclear"
     assert _check_evidence(POLICY, packet, "Packet does not include a conservative care summary.", "met") == "not_met"

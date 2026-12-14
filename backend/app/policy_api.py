@@ -21,7 +21,7 @@ from .models import Audit, PolicyVersion
 from .ocr import MAX_PAGES
 from .policy_index import index_status, search_index
 from .policy_library import Definition, Source, blank_definition, publish
-from .policy_search import bm25, rank_passages
+from .policy_search import bm25, embedding_functions, rank_passages
 from .workflow import WorkflowError, utc
 
 
@@ -186,7 +186,8 @@ def test_search(db: Database, admin: Admin, row: Edition, body: Search) -> dict:
     mode = "Keyword only · long document"
     if ready:
         try:
-            vectors = OllamaClient().embed([body.query])
+            embed, embed_queries = embedding_functions(OllamaClient())
+            vectors = (embed_queries or embed)([body.query])
             results = search_index(db, row.id, [body.query], vectors)
             if results is not None:
                 return {"mode": "Hybrid · saved index", "hits": [
@@ -199,7 +200,8 @@ def test_search(db: Database, admin: Admin, row: Edition, body: Search) -> dict:
     hits = None
     if not ready and len(passages) <= MAX_PASSAGES:
         try:
-            hits = rank_passages([body.query], passages, OllamaClient().embed)[0]
+            embed, embed_queries = embedding_functions(OllamaClient())
+            hits = rank_passages([body.query], passages, embed, embed_queries=embed_queries)[0]
             mode = "Hybrid"
         except AnalysisUnavailable:
             mode = "Keyword only · hybrid search unavailable"

@@ -269,7 +269,7 @@ def _audit_model_call(session_factory, event: dict, *, job_id: str, case_id: str
                    "input_count", "page", "attempt", "success"}
         and type(value) in {int, bool}
     }
-    if event.get("stage") in {"generation", "embedding"}:
+    if event.get("stage") in {"generation", "embedding", "reranking"}:
         details["stage"] = event["stage"]
     prompt = event.get("masked_prompt")
     if isinstance(prompt, str) and prompt in MASKED_PROMPT_LABELS:

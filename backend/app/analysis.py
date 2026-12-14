@@ -1,6 +1,8 @@
 """Worker entry point for document extraction and evidence-grounded review."""
 
+import os
 import re
+from time import perf_counter
 from collections import Counter
 from collections.abc import Callable
 from functools import lru_cache
@@ -9,11 +11,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import embedding
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .ocr import SourcePage, UnreadableDocument, read_pdf
 from .policy_match import DEFAULT_PLAN, select_policy, service_code_for_match
 from .policy_search import (
-    Passage, Policy, demo_titles, effective_policies, load_policies, rank_passages, rank_with_queries, tokens,
+    Passage, Policy, demo_titles, effective_policies, embedding_functions, load_policies, rank_passages,
+    rank_with_queries, tokens,
 )
 from .privacy import as_date, dataset_root, known_identifiers, sanitize_text
 
@@ -301,7 +305,8 @@ def _check_evidence(policy, criterion, excerpt, status):
             return "unclear"
         if re.search(r"\b(?:was |is )?not requested\b", quote):
             return "not_met"
-        if not re.search(r"\brequest(?:ed|s)?\b", quote):
+        # A positive service label alone cannot establish an explicit negative.
+        if status == "not_met" or not re.search(r"\brequest(?:ed|s)?\b", quote):
             return "unclear"
     elif rule.startswith("the submitted packet includes"):
         if not all(name.casefold() in quote for name in criterion.required_documents):
@@ -523,11 +528,32 @@ def analyze_case(
     queries = [f"{policy.title}. {criterion.text} {' '.join(criterion.required_documents)}"
                for criterion in policy.criteria]
 
-    def embed(batch: list[str]) -> list[list[float]]:
-        return model.embed(batch, identifiers=identifiers, reference_date=reference,
-                           recognized_titles=titles, audit=audit)
-
-    evidence, query_vectors = rank_with_queries(queries, passages, embed, mode=search_mode)
+    embed, embed_queries = embedding_functions(
+        model, identifiers=identifiers, reference_date=reference, recognized_titles=titles, audit=audit,
+    )
+    reranker = os.getenv("POLICYLENS_RERANKER", "off")
+    if reranker not in {"off", "medcpt"}:
+        raise AnalysisUnavailable("Unsupported evidence reranker.")
+    evidence, query_vectors = rank_with_queries(
+        queries, passages, embed, embed_queries=embed_queries, mode=search_mode,
+        limit=6 if reranker == "medcpt" else 4,
+    )
+    if reranker == "medcpt":
+        for i, (query, candidates) in enumerate(zip(queries, evidence, strict=True)):
+            if not candidates:
+                continue
+            started = perf_counter()
+            status = "unavailable"
+            model.total_calls += 1
+            try:
+                masked = sanitize_text(query, identifiers, reference, recognized_titles=titles)
+                order = embedding.rerank(masked, [p.text for p in candidates], list(range(len(candidates))))
+                evidence[i] = [candidates[j] for j in order[:4]]
+                status = "complete"
+            finally:
+                if audit:
+                    audit({"stage": "reranking", "status": status, "input_count": len(candidates),
+                           "elapsed_ms": round((perf_counter() - started) * 1000)})
     result["retrieval"] = {
         criterion.id: [
             {"document_id": passage.document_id, "page": passage.page} for passage in ranked
@@ -549,7 +575,9 @@ def analyze_case(
                 result["review_flags"].append("policy_pages_require_manual_review")
                 result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria])
                 return result
-            ranked_rules = rank_passages(queries, rules, embed, mode=search_mode, limit=len(rules))
+            ranked_rules = rank_passages(
+                queries, rules, embed, embed_queries=embed_queries, mode=search_mode, limit=len(rules),
+            )
         payload, sources = _model_input(policy, pages, evidence, ranked_rules)
         selected = model.generate(
             Selections,

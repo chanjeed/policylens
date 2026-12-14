@@ -16,6 +16,9 @@ dependencies = [
     "uvicorn>=0.38,<1",
 ]
 
+[project.optional-dependencies]
+retrieval = ["torch>=2.6,<3", "transformers>=4.53,<5"]
+
 [dependency-groups]
 dev = ["pytest>=8,<10"]
 

@@ -8,14 +8,18 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
+from hashlib import sha256
 from pathlib import Path
+from time import perf_counter
 
-from .model_client import AnalysisUnavailable
-from .privacy import as_date, dataset_root
+from . import embedding
+from .model_client import AnalysisUnavailable, OllamaClient
+from .privacy import as_date, dataset_root, sanitize_text
 
 TOKEN = re.compile(r"[a-z0-9]+", re.I)
 STOP = set("the a an for of and or to this that with in on is was it which at its be".split())
+Embed = Callable[[list[str]], list[list[float]]]
 
 
 @dataclass(frozen=True)
@@ -206,30 +210,64 @@ def _scores(queries: list[str], texts: list[str], vectors: list[list[float]], mo
         yield lexical, semantic
 
 
+def embedding_functions(model: OllamaClient, **settings) -> tuple[Embed, Embed | None]:
+    """Return document and optional query encoders. Ollama masks its own mixed batches."""
+    encoder = embedding.get_encoder(model)
+    if encoder is None:
+        return partial(model.embed, **settings), None
+    audit = settings.pop("audit", None) or getattr(model, "audit", None)
+
+    def encode(texts: list[str], *, query: bool) -> list[list[float]]:
+        masked = [sanitize_text(text, **settings) for text in texts]
+        if not masked:
+            return []
+        if len(masked) > 64 or any(len(text) > 4_000 for text in masked):
+            raise AnalysisUnavailable("Search passages exceeded the local embedding budget.")
+        started = perf_counter()
+        status = "unavailable"
+        try:
+            model.total_calls += 1
+            vectors = encoder.encode(masked, query=query)
+            status = "complete"
+            return vectors
+        finally:
+            if audit is not None:
+                audit({
+                    "stage": "embedding", "status": status, "input_count": len(masked),
+                    "masked_prompt": "evidence passage embedding with clinical text omitted",
+                    "prompt_fingerprint": sha256(json.dumps(masked, ensure_ascii=False).encode()).hexdigest(),
+                    "elapsed_ms": round((perf_counter() - started) * 1000),
+                })
+
+    return partial(encode, query=False), partial(encode, query=True)
+
+
 def rank_passages(
     queries: list[str],
     passages: list[Passage],
-    embed: Callable[[list[str]], list[list[float]]],
+    embed: Embed,
     *,
+    embed_queries: Embed | None = None,
     mode: str = "fts",
     limit: int = 4,
 ) -> list[list[Passage]]:
-    return rank_with_queries(queries, passages, embed, mode=mode, limit=limit)[0]
+    return rank_with_queries(queries, passages, embed, embed_queries=embed_queries, mode=mode, limit=limit)[0]
 
 
 def rank_with_queries(
-    queries: list[str], passages: list[Passage], embed: Callable[[list[str]], list[list[float]]],
-    *, mode: str, limit: int = 4,
+    queries: list[str], passages: list[Passage], embed: Embed,
+    *, mode: str, limit: int = 4, embed_queries: Embed | None = None,
 ) -> tuple[list[list[Passage]], list[list[float]]]:
     if mode not in {"fts", "bm25"}:
         raise ValueError("Unknown search mode.")
     if not passages:
         return [[] for _ in queries], []
     texts = [passage.text for passage in passages]
-    inputs = [*queries, *texts]
+    groups = ((embed_queries, queries), (embed, texts)) if embed_queries else ((embed, [*queries, *texts]),)
     vectors = []
-    for offset in range(0, len(inputs), 48):
-        vectors.extend(embed(inputs[offset:offset + 48]))
+    for encode, inputs in groups:
+        for offset in range(0, len(inputs), 48):
+            vectors.extend(encode(inputs[offset:offset + 48]))
     output = []
     for lexical, semantic in _scores(queries, texts, vectors, mode):
         output.append(fuse(passages, lexical, semantic, limit))
