@@ -25,10 +25,12 @@ from .api_presenters import (
     FINAL_STATUSES, active_analysis, can_preview_fax, case_detail, case_summary, criteria_projection, redact, utc,
 )
 from .model_client import AnalysisUnavailable
+from .request_draft import compose_draft
+from .request_suggestions import request_suggestions
 from .fax_fields import render_fax_field
 from .ocr import UnreadableDocument
 from .api_schemas import (
-    AnalysisRetry, CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest,
+    AnalysisRetry, ComposeRequest, CopilotRequest, DecisionRequest, InformationRequestInput, IntakeCorrection, PortalRequest,
     DuplicateDecision, Reference, SessionRequest,
 )
 from .api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
@@ -265,6 +267,54 @@ def retry_analysis(case_id: str, body: AnalysisRetry, db: Database, principal: A
         _deny(db, principal, "analysis_retry", error.code, status=error.status_code, case_id=item.id)
     db.commit()
     return {"analysis_status": "queued", "document_version": body.document_version}
+
+
+@app.post("/api/cases/{case_id}/information-requests/compose")
+def compose_information_request(
+    case_id: str, body: ComposeRequest, db: Database, principal: Authenticated,
+) -> dict:
+    action = "request_preview"
+    case = _case(db, principal, case_id, action)
+    if principal.role not in {"nurse", "physician"} or not principal.permits("review_documents"):
+        _deny(db, principal, action, "permission_required", case_id=case.id)
+
+    def current_selection():
+        if case.document_version != body.document_version:
+            _deny(db, principal, action, "stale_document_version", status=409, case_id=case.id)
+        if case.status not in {"received", "analyzing", "needs_review", "ready", "in_review"}:
+            _deny(db, principal, action, "request_not_allowed", status=409, case_id=case.id)
+        revision = db.scalar(select(InformationRequest.revision).where(
+            InformationRequest.case_id == case.id, InformationRequest.document_version == body.document_version,
+        ))
+        if (revision or 0) != body.revision:
+            _deny(db, principal, action, "stale_request", status=409, case_id=case.id)
+        analysis = active_analysis(db, case)
+        result = analysis.result if analysis else {}
+        items = [item for item in request_suggestions(db, case, result, principal)
+                 if item.get("suggestion_id") in body.suggestion_ids]
+        if len(items) != len(body.suggestion_ids) or not any(item["kind"] == "clinical" for item in items):
+            _deny(db, principal, action, "stale_suggestions", status=409, case_id=case.id)
+        return result, items
+
+    result, items = current_selection()
+    calls = []
+    try:
+        preview = compose_draft(db, case, result, items, calls.append)
+    except workflow.WorkflowError as error:
+        _deny(db, principal, action, error.code, status=error.status_code, case_id=case.id)
+    except ValueError:
+        _deny(db, principal, action, "draft_too_long", status=422, case_id=case.id)
+    # A reviewer may have sent a request or a new analysis may have arrived during inference.
+    db.expire_all()
+    current_selection()
+    message = redact(case, preview["message"])
+    if len(message) > 2000:
+        _deny(db, principal, action, "draft_too_long", status=422, case_id=case.id)
+    _record(db, principal, action, "allowed", case_id=case.id, details={
+        "source": preview["source"], "document_version": body.document_version, "revision": body.revision,
+        "selection_count": len(items), "model_calls": len(calls),
+    })
+    return {"message": message, "source": preview["source"]}
 
 
 @app.post("/api/cases/{case_id}/information-requests")

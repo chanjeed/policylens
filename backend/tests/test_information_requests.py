@@ -113,6 +113,12 @@ def test_signed_request_response_and_rereview(user, sessions, account, via_intak
     assert exchange["response"] == "Report attached." and exchange["sent_by"] == account
     assert exchange["document_id"] == reviewed["documents"][0]["id"]
     assert physician.post(path + "/decisions", json={**decision, "document_version": 2}).status_code == 200
+    history = clinician.get(path).json()["history"]
+    recorded = next(event for event in history if event["outcome"] == "approved")
+    assert recorded["actor"] == "physician"
+    assert recorded["reason"] == decision["reason"]
+    assert all("reason" not in event for event in history if event != recorded)
+    assert "history" not in staff.get(path).json()
     assert staff.post(requests, json=draft(updated)).status_code == 409
     with sessions() as db:
         assert len(db.scalars(select(Document)).all()) == 1

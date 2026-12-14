@@ -49,6 +49,7 @@ export interface CaseEvent {
 }
 
 export interface RequestSuggestion {
+  suggestion_id?: string;
   source?: "administrative" | "policy" | "analysis";
   kind: "administrative" | "clinical" | "internal";
   label: string;

@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { errorText, timestamp } from "@/lib/presentation";
-import { casePath, post } from "@/services/api";
+import { ApiError, casePath, post } from "@/services/api";
 import type { InformationRequest, RequestSuggestion, ReviewCase } from "@/types/workbench";
 import { useWorkbenchSession } from "./workbench";
 
@@ -55,27 +55,52 @@ function Source({ item }: { item: RequestSuggestion }) {
 }
 
 function suggestedMessage(items: RequestSuggestion[]) {
-  return items.map(item => item.message).join("\n");
+  if (items.length < 2) return items[0]?.message ?? "";
+  const records = items.filter(item => item.kind === "clinical");
+  const introduction = items.some(item => item.requires_pdf)
+    ? "To help us review this prior authorization request, please send the applicable records listed below as a PDF."
+    : "For any records below that you already submitted, please tell us the document name and page number. Please send any other listed records you have available.";
+  return [introduction, ...records.map(item => `• ${item.label}`)].join("\n");
 }
 
-function Suggestions({ items, onCreate, append = false }: {
+function suggestionKey(item: RequestSuggestion) {
+  return item.suggestion_id ?? item.message;
+}
+
+type DraftSelection = { items: RequestSuggestion[]; message: string };
+
+function Suggestions({ items, path, version, revision, onCreate }: {
   items: RequestSuggestion[];
-  onCreate: (selected: RequestSuggestion[]) => void;
-  append?: boolean;
+  path: string;
+  version: number;
+  revision?: number;
+  onCreate: (selection: DraftSelection) => void | false;
 }) {
+  const append = revision !== undefined;
   const [checked, setChecked] = useState<string[]>([]);
   const choices = items.filter(item => item.kind !== "internal" && item.message);
   const checks = items.filter(item => item.kind === "internal");
-  const selected = choices.filter(item => checked.includes(item.message));
-  const preview = suggestedMessage(selected);
+  const selected = choices.filter(item => checked.includes(suggestionKey(item)));
+  const ids = selected.flatMap(item => item.suggestion_id ? [item.suggestion_id] : []);
+  const canGenerate = selected.some(item => item.kind === "clinical") &&
+    ids.length === selected.length && ids.length <= 24;
+  const compose = useMutation({
+    mutationFn: (ids: string[]) => post<{ message: string; source: "ai" | "template" }>(path + "/compose", {
+      document_version: version, revision: revision ?? 0, suggestion_ids: ids,
+    }),
+  });
+  const stale = compose.error instanceof ApiError && compose.error.status === 409;
+  const preview = compose.data?.message ?? suggestedMessage(selected);
   return (
     <form className="stack mt-3" onSubmit={event => {
       event.preventDefault();
+      if (compose.isPending || stale) return;
       if (!append && preview.length > 2000) {
         toast.error("Select fewer items. The message limit is 2,000 characters.");
         return;
       }
-      onCreate(selected);
+      if (onCreate({ items: selected, message: preview }) === false) return;
+      compose.reset();
       setChecked([]);
     }}>
       {checks.length > 0 && <div className="notice">
@@ -86,17 +111,33 @@ function Suggestions({ items, onCreate, append = false }: {
         <legend className="font-semibold">Suggested items</legend>
         <p className="muted">Check the submission first. Select only information you still need.</p>
         {choices.map(item => (
-          <label className="flex items-start gap-2" key={item.message}>
-            <input className="mt-1" type="checkbox" name="suggestion" value={item.message}
-              checked={checked.includes(item.message)}
-              onChange={event => setChecked(event.target.checked
-                ? [...checked, item.message] : checked.filter(value => value !== item.message))} />
+          <label className="flex items-start gap-2" key={suggestionKey(item)}>
+            <input className="mt-1" type="checkbox" name="suggestion" value={suggestionKey(item)}
+              checked={checked.includes(suggestionKey(item))}
+              onChange={event => {
+                compose.reset();
+                const { checked: active, value } = event.target;
+                setChecked(active ? [...checked, value] : checked.filter(id => id !== value));
+              }} />
             <span>{item.label}<Source item={item} /></span>
           </label>
         ))}
+        {selected.length > 24 && <p className="muted">Select up to 24 items to generate an AI draft.</p>}
+        {choices.some(item => item.kind === "clinical" && item.suggestion_id) && (
+          <button type="button" className="button" disabled={!canGenerate || compose.isPending}
+            onClick={() => compose.mutate(ids)}>
+            {compose.isPending ? "Generating…" : "Generate AI draft"}
+          </button>
+        )}
         <section aria-label="Suggested message" aria-live="polite" className="space-y-1 rounded-lg bg-slate-50 p-3">
-          <strong>{preview ? "Selected wording" : `Example wording · ${choices[0].label}`}</strong>
-          <p className="whitespace-pre-wrap">{preview || choices[0].message}</p>
+          <strong>{stale ? "Suggestions changed" : compose.isPending ? "Generating AI draft…"
+            : compose.data?.source === "ai" ? "AI draft"
+            : compose.data?.source === "template" || compose.isError ? "Template draft"
+            : preview ? "Selected wording" : `Example wording · ${choices[0].label}`}</strong>
+          {compose.isPending && <p className="muted">This can take a few minutes. The template below will update when drafting finishes.</p>}
+          {!stale && <p className="whitespace-pre-wrap">{preview || choices[0].message}</p>}
+          {compose.isError && <p role="alert" className="error-panel">{errorText(compose.error)}{!stale && " Showing template wording."}</p>}
+          {compose.data?.source === "template" && <p className="muted">AI drafting was unavailable. Review the template before using it.</p>}
           {!preview && <p className="muted">{append
             ? "Select items to add their wording to the saved draft."
             : "With no items selected, Create draft opens a blank message."}</p>}
@@ -106,7 +147,7 @@ function Suggestions({ items, onCreate, append = false }: {
           : "No items were suggested for this submission."}
         {!append && " If you verify a gap, create a blank draft and describe what is missing."}
       </p>}
-      {(!append || choices.length > 0) && <button className="button" type="submit" disabled={append && !selected.length}>
+      {(!append || choices.length > 0) && <button className="button" type="submit" disabled={compose.isPending || stale || (append && !selected.length)}>
         {append ? "Add selected items" : "Create draft"}
       </button>}
     </form>
@@ -116,7 +157,7 @@ function Suggestions({ items, onCreate, append = false }: {
 export default function RequestPanel({ entry }: { entry: ReviewCase }) {
   const { role, account } = useWorkbenchSession();
   const client = useQueryClient();
-  const [selection, setSelection] = useState<RequestSuggestion[] | null>(null);
+  const [selection, setSelection] = useState<DraftSelection | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const message = useRef<HTMLTextAreaElement>(null);
   const pdf = useRef<HTMLInputElement>(null);
@@ -184,20 +225,27 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
   const deadline = Date.parse(entry.due_at ?? "");
   const earliest = Math.floor(Date.now() / 60000) * 60000 + 60000;
   const start = draft?.due_at ? Date.parse(draft.due_at) : Math.min(Date.now() + 48 * 3600000, deadline);
-  function appendItems(selected: RequestSuggestion[]) {
-    if (!message.current || !pdf.current || !selected.length) return;
-    const text = message.current.value.trim();
-    const extra = selected.filter(item => !text.includes(item.message)).map(item => item.message);
-    const updated = [text, ...extra].filter(Boolean).join("\n");
+  function appendItems({ items, message: preview }: DraftSelection): void | false {
+    if (!message.current || !pdf.current || !items.length) return false;
+    const text = message.current.value;
+    const lines = new Set(text.split("\n"));
+    const extra = preview === suggestedMessage(items)
+      ? suggestedMessage(items.filter(item => !text.includes(item.message) && !lines.has(`• ${item.label}`)))
+      : preview;
+    const updated = text.includes(preview) || !extra ? text : [text, extra].filter(Boolean).join("\n\n");
     if (updated.length > message.current.maxLength) {
       toast.error("Shorten the draft or select fewer items. The message limit is 2,000 characters.");
-      return;
+      return false;
     }
     setConfirmed(false);
     message.current.value = updated;
-    if (selected.some(item => item.requires_pdf)) pdf.current.checked = true;
+    if (items.some(item => item.requires_pdf)) pdf.current.checked = true;
     message.current.focus();
   }
+  const suggestionForm = (
+    <Suggestions key={JSON.stringify(suggestions.map(suggestionKey))} items={suggestions} path={path}
+      version={entry.document_version} revision={draft?.revision} onCreate={draft ? appendItems : setSelection} />
+  );
   return (
     <>
       {latest?.answered_at && (
@@ -219,18 +267,19 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
           {draft && reviewer && suggestions.length > 0 && deadline >= earliest && (
             <details className="my-3" open>
               <summary className="cursor-pointer">Review suggested items</summary>
-              <Suggestions items={suggestions} onCreate={appendItems} append />
+              {suggestionForm}
             </details>
           )}
           {!(deadline >= earliest) ? <p role="alert" className="notice">No future response time is available. Check the decision deadline.</p> : showForm ? (
             <form className="stack" onSubmit={submit}>
               <label htmlFor="request-message">Message to provider</label>
-              <textarea ref={message} id="request-message" name="message" required rows={4} maxLength={2000}
+              <textarea ref={message} id="request-message" name="message" required
+                rows={Math.min(16, Math.max(4, (draft?.message ?? selection?.message ?? "").split("\n").length + 2))} maxLength={2000}
                 onChange={() => setConfirmed(false)}
-                defaultValue={draft?.message ?? suggestedMessage(selection ?? [])}
+                defaultValue={draft?.message ?? selection?.message}
                 placeholder="Describe the missing information and why it is needed." />
-              {selection && selection.length > 0 && <p className="muted">
-                Selected items · {selection.map(item => item.label).join(" · ")}
+              {selection && selection.items.length > 0 && <p className="muted">
+                Selected items · {selection.items.map(item => item.label).join(" · ")}
               </p>}
               <p className="muted">Omit identifiers and internal notes. Personal identifiers may be masked.</p>
               <label htmlFor="request-due">Response due (UTC)</label>
@@ -238,7 +287,7 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
                 onChange={() => setConfirmed(false)} min={utcInput(earliest)} defaultValue={utcInput(start)} max={utcInput(deadline)} />
               <p className="muted">Decision deadline · {timestamp(entry.due_at)}. Sending a request does not extend it.</p>
               <label className="flex items-center gap-2"><input ref={pdf} type="checkbox" name="requires_pdf" onChange={() => setConfirmed(false)}
-                defaultChecked={draft?.requires_pdf ?? (selection?.length ? selection.some(item => item.requires_pdf) : Boolean(attachments))} />Require a new PDF</label>
+                defaultChecked={draft?.requires_pdf ?? (selection?.items.length ? selection.items.some(item => item.requires_pdf) : Boolean(attachments))} />Require a new PDF</label>
               {reviewer && <label className="flex items-center gap-2"><input type="checkbox" checked={confirmed}
                 onChange={event => setConfirmed(event.target.checked)} />I reviewed the message, response deadline and PDF requirement and authorize release to the assigned provider.</label>}
               {error}
@@ -256,9 +305,9 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
             <>
               <p className="my-2 whitespace-pre-wrap">{draft.message}</p>
               <p>Response due · {timestamp(draft.due_at)} · {draft.requires_pdf ? "PDF required" : "PDF optional"}</p>
-              <button type="button" className="button mt-3" onClick={() => setSelection([])}>Edit draft</button>
+              <button type="button" className="button mt-3" onClick={() => setSelection({ items: [], message: draft.message })}>Edit draft</button>
             </>
-          ) : <Suggestions items={suggestions} onCreate={setSelection} />}
+          ) : suggestionForm}
         </section>
       )}
     </>

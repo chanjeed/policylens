@@ -20,6 +20,8 @@ const errors: Record<string, string> = {
   account_unavailable: "This demo account is unavailable.",
   provider_inbox_unavailable: "No provider inbox is linked to this case. Check the submitting provider.",
   stale_request: "This request changed. Refresh the case to review the latest version.",
+  stale_suggestions: "The suggested records changed. Refresh the case and select the records again.",
+  draft_too_long: "Select fewer records to keep the message within 2,000 characters.",
   review_required: "Complete the required review and confirm before proceeding.",
   request_not_allowed: "This case cannot accept a new request. Refresh to check its status.",
   invalid_response_deadline: "Choose a future response time at or before the decision deadline.",

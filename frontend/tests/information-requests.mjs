@@ -145,7 +145,7 @@ try {
   await capture("direct-choice", request);
   await click("Create draft");
   const message = page.getByLabel("Message to provider");
-  assert.match(await message.inputValue(), /supporting record as a PDF/);
+  assert.match(await message.inputValue(), /clinician request note as a PDF/);
   assert.equal(await message.inputValue(), wording);
   await capture("direct-compose", request);
   const confirm = page.getByLabel(/I reviewed the message/);

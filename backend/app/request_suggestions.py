@@ -1,5 +1,8 @@
 """Internal review aids. No model calls, state changes or automatic requests."""
 
+from hashlib import sha256
+import json
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,12 +16,16 @@ from .workflow import FINAL_STATUSES
 
 def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = False,
           policy: Policy | None = None, rule: Criterion | None = None, source: str | None = None) -> dict:
-    return {
+    item = {
         "kind": kind, "label": label, "message": message, "requires_pdf": requires_pdf,
         **({"source": source} if source else {}),
         "policy_id": policy.id if policy else None, "policy_page": rule.page if rule else None,
         "criterion_id": rule.id if rule else None,
     }
+    if message and kind != "internal":
+        edition = [policy.version, policy.path] if policy else []
+        item["suggestion_id"] = sha256(json.dumps([item, edition], sort_keys=True).encode()).hexdigest()
+    return item
 
 
 def request_suggestions(db: Session, case: Case, result: dict, principal: Principal) -> list[dict]:
@@ -88,9 +95,9 @@ def request_suggestions(db: Session, case: Case, result: dict, principal: Princi
                 continue
             seen.add(name.casefold())
             message = (
-                f"Please identify the document and page for the following record if already submitted, "
-                f"or provide it if available — {name}."
-                if attached else f"Please provide the following supporting record as a PDF if applicable — {name}."
+                f"To complete our review, please send the {name}. "
+                "If you already submitted it, please tell us the document name and page number."
+                if attached else f"To complete our review, please send the {name} as a PDF."
             )
             items.append(_item("clinical", name, message, requires_pdf=not attached, policy=policy, rule=rule,
                                source="analysis" if attached else "policy"))

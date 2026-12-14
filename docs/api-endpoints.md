@@ -292,6 +292,8 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 
 ## 追加情報依頼と回答
 
+看護師・医師が `POST /api/cases/{case_id}/information-requests/compose` に `document_version`、`revision`（新規は0）、`suggestion_ids`（臨床候補を含む1〜24件）を渡すと、保存せずに英文 `message` と `source`（ai または template）を返す。IDは案件詳細の候補から取得する。内部確認項目は選択できない。生成前後に候補と版を照合し、変更時は409。2,000文字を超える場合は422。生成モデルが利用できない場合や根拠外の表現が含まれた場合は検証済みの定型文を返す。正式発行には別途臨床承認が必要。
+
 候補の `source` は administrative（事務）、policy（公開要件）、analysis（AI解析で引用を確認できない要件）を表す。文面はテンプレートで、内部確認は含めない。デモでPlan IDがない場合、解析済みのデモプランと公開版が一致するときのみ、プラン確認の警告付きで臨床候補を表示する。
 
 案件詳細の `information_request_suggestions` は事務候補（administrative）、臨床候補（clinical）、内部確認（internal）を区別する。内部確認は本文に含めない。受付には事務候補だけを返し、臨床下書きは `clinical_draft_pending` で存在だけを示す。

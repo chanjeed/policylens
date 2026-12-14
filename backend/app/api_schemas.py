@@ -63,6 +63,16 @@ class PortalRequest(BaseModel):
         return data
 
 
+class ComposeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    document_version: int = Field(ge=1)
+    revision: int = Field(ge=0)
+    suggestion_ids: list[Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]] = Field(
+        min_length=1, max_length=24,
+    )
+
+
 class InformationRequestInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

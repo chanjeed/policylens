@@ -2,6 +2,10 @@
 
 ## Request more information
 
+Select the relevant clinical items and choose **Generate AI draft**. The local model orders the records and chooses wording grounded in the published policy and unresolved findings. Review **AI draft** or **Template draft**, then choose **Create draft**. For a saved draft, **Add selected items** appends the preview. Check for duplicates and confirm the PDF requirement before signing.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:33281 POLICYLENS_DRAFT_CASE=<case-uuid> node tests/ai-draft.mjs` with a synthetic lumbar MRI case that has two unresolved document suggestions and no saved draft. This checks real model generation without issuing a request.
+
 Apply Alembic revision `0007_clinical_drafts` before starting the API and worker. In Overview, an intake coordinator can select **Create draft** for missing attachments or a verified administrative gap. Nurses and physicians can also create requests directly from Overview using policy suggestions. Editing clears sign-off. For saved requests a clinician opens **Request drafts** from the queue, reviews the wording, response deadline and PDF requirement, signs and sends. Only the assigned provider sees the request in **Provider inbox**. Use **Submit response** on Overview to answer. A signed request pauses case edits and decisions until the provider responds. The decision deadline still applies.
 
 Run `POLICYLENS_UI_URL=http://127.0.0.1:33281 node tests/information-requests.mjs` from the frontend directory against a disposable local demo. It creates and decides a synthetic case. The training plan has no applicable policy, so analysis returns the case for human review without requiring model inference. Set `POLICYLENS_BROWSER_EVIDENCE` to an output directory to capture the six training panels.
