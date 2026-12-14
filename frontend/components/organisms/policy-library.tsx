@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
+import PolicyProgress, { useExtractionNotifications } from "@/components/molecules/policy-progress";
 import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
 import { api, post } from "@/services/api";
@@ -55,6 +56,7 @@ export default function PolicyLibrary() {
     refetchInterval: ({ state }) => state.data?.policies.some(processing) ? 3000 : false,
   });
   const policies = query.data?.policies ?? [];
+  useExtractionNotifications(policies);
   const lookup = search.trim().toLowerCase();
   const visible = policies.filter(({ definition: d, filename, status: state }) =>
     (!source || d.source === source) && (!status || state === status) &&
@@ -103,19 +105,28 @@ export default function PolicyLibrary() {
               <th>Policy</th><th>Status</th><th>Source</th><th>Plan</th><th>Effective date</th><th>Added</th>
             </tr></thead>
             <tbody>
-              {visible.map(({ id, filename, definition: d, status, created_at }) => (
-                <tr key={id}>
-                  <td className="min-w-44 wrap-anywhere">
-                    <Link className="case-link" href={`/policies/${id}`}>{d.title || filename}</Link>
-                    <small>{[d.policy_id, d.version && `Version ${d.version}`].filter(Boolean).join(" · ")}</small>
-                  </td>
-                  <td><Badge value={status} /></td>
-                  <td>{policySources[d.source]}</td>
-                  <td className="wrap-anywhere">{d.plan_id || "—"}</td>
-                  <td className="whitespace-nowrap">{d.effective_date || "—"}</td>
-                  <td>{timestamp(created_at)}</td>
-                </tr>
-              ))}
+              {visible.map(policy => {
+                const { id, filename, definition: d, status, created_at } = policy;
+                return (
+                  <tr key={id}>
+                    <td className="min-w-44 wrap-anywhere">
+                      <Link className="case-link" href={`/policies/${id}`}>{d.title || filename}</Link>
+                      <small>{[d.policy_id, d.version && `Version ${d.version}`].filter(Boolean).join(" · ")}</small>
+                    </td>
+                    <td>
+                      <Badge value={status} />
+                      {processing(policy) && <PolicyProgress policy={policy} compact />}
+                      {policy.error_code && <Link className="case-link block" href={`/policies/${id}`}>
+                        {policy.error_code === "suggestions_timeout" ? "AI timed out" : "Extraction failed"} · Review
+                      </Link>}
+                    </td>
+                    <td>{policySources[d.source]}</td>
+                    <td className="wrap-anywhere">{d.plan_id || "—"}</td>
+                    <td className="whitespace-nowrap">{d.effective_date || "—"}</td>
+                    <td>{timestamp(created_at)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>}

@@ -31,6 +31,10 @@ export interface PolicySummary {
   revision: number;
   created_at: string;
   error_code: string | null;
+  extraction_started_at?: string | null;
+  extraction_stage?: "reading" | "analyzing" | "retrying" | null;
+  extraction_stage_started_at?: string | null;
+  estimated_duration_seconds?: number | null;
   definition: PolicyDefinition;
 }
 

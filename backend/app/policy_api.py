@@ -1,6 +1,7 @@
 """System administrator interface for public and synthetic coverage policies."""
 
 from io import BytesIO
+from statistics import median
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
@@ -19,6 +20,7 @@ from .documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
 from .model_client import AnalysisUnavailable, OllamaClient
 from .models import Audit, PolicyVersion
 from .ocr import MAX_PAGES
+from .policy_extraction import EXTRACTION_LEASE
 from .policy_index import index_status, search_index
 from .policy_library import Definition, Source, blank_definition, publish
 from .policy_search import bm25, embedding_functions, rank_passages
@@ -53,6 +55,35 @@ class Confirmation(Revision):
 class Search(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     query: str = Field(min_length=1, max_length=200)
+
+
+def extraction_progress(db: Session, rows: list[PolicyVersion]) -> dict[str, dict]:
+    active = {row.id: row for row in rows if row.status == "extracting" and row.lease_until}
+    if not active:
+        return {}
+    durations = db.scalars(
+        select(Audit.details["duration_seconds"].as_integer()).where(
+            Audit.action == "policy_extract", Audit.outcome == "completed",
+            Audit.details["duration_seconds"].as_integer() > 0,
+        ).order_by(Audit.created_at.desc()).limit(10)
+    ).all()
+    progress = {}
+    for key, row in active.items():
+        started = utc(row.lease_until) - EXTRACTION_LEASE
+        progress[key] = {"extraction_started_at": started, "extraction_stage": "reading",
+                         "extraction_stage_started_at": started}
+        if len(durations) >= 3:
+            progress[key]["estimated_duration_seconds"] = round(median(durations))
+    events = db.scalars(select(Audit).where(
+        Audit.action == "policy_extract_stage",
+        Audit.details["policy_version_id"].as_string().in_(list(active)),
+        Audit.created_at >= min(item["extraction_started_at"] for item in progress.values()),
+    ).order_by(Audit.created_at))
+    for event in events:
+        key = event.details["policy_version_id"]
+        if event.details["revision"] == active[key].revision:
+            progress[key].update(extraction_stage=event.outcome, extraction_stage_started_at=utc(event.created_at))
+    return progress
 
 
 def summary(row: PolicyVersion) -> dict:
@@ -92,8 +123,9 @@ def save(db: Session, admin: Principal, row: PolicyVersion, action: str) -> dict
 
 @router.get("")
 def list_policies(db: Database, admin: Admin) -> dict:
-    rows = db.scalars(select(PolicyVersion).order_by(PolicyVersion.created_at.desc()))
-    return {"policies": [summary(row) for row in rows]}
+    rows = list(db.scalars(select(PolicyVersion).order_by(PolicyVersion.created_at.desc())))
+    progress = extraction_progress(db, rows)
+    return {"policies": [{**summary(row), **progress.get(row.id, {})} for row in rows]}
 
 
 @router.post("", status_code=202)
@@ -118,8 +150,10 @@ def detail(db: Database, row: Edition) -> dict:
         select(Audit).where(Audit.case_id.is_(None), Audit.details["policy_version_id"].as_string() == row.id)
         .order_by(Audit.created_at.desc())
     )
-    history = [{"actor": e.actor_id, "action": e.action, "at": utc(e.created_at)} for e in events]
-    return {**summary(row), "pages": row.pages, "history": history, "index_status": index_status(db, row)}
+    history = [{"actor": e.actor_id, "action": e.action, "at": utc(e.created_at)}
+               for e in events if e.action != "policy_extract_stage"]
+    return {**summary(row), **extraction_progress(db, [row]).get(row.id, {}),
+            "pages": row.pages, "history": history, "index_status": index_status(db, row)}
 
 
 @router.get("/{policy_id}/pdf")

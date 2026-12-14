@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
+import PolicyProgress, { useExtractionNotifications } from "@/components/molecules/policy-progress";
 import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
@@ -80,8 +81,17 @@ function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => 
           CMS examples use demo service codes. A clinician must review each case.
         </p>
       )}
-      {processing(policy) && (
-        <p role="status">Preparing the draft. This page updates automatically. You can return to the library while you wait.</p>
+      {processing(policy) && <PolicyProgress policy={policy} />}
+      {error_code && (status === "draft" || status === "failed") && (
+        <div className="error-panel mb-4" role="alert">
+          <p>{error_code === "suggestions_timeout" ? "AI extraction timed out twice. The PDF text is available."
+            : error_code === "ocr_unavailable" ? "Text recognition is unavailable. Try again later."
+            : status === "failed" ? "The PDF could not be read. Check the document or upload a new PDF."
+            : "AI could not suggest policy details. Enter them manually or retry extraction."}</p>
+          <Button variant="outline" className="mt-3" disabled={dirty || change.isPending}
+            onClick={() => change.mutate("retry")}>Retry extraction</Button>
+          {dirty && <p>Retry is disabled to protect your unsaved edits. Reload to discard them and retry.</p>}
+        </div>
       )}
       {status === "published" && (
         <p role="status" className="mb-4 rounded-md bg-slate-50 p-3 text-sm">
@@ -91,21 +101,11 @@ function PolicyReview({ policy, reload }: { policy: PolicyRecord; reload: () => 
         </p>
       )}
       {status === "draft" && (
-        <>
-          {error_code && <p className="error-panel">AI extraction failed. Enter the details manually or retry extraction.</p>}
-          <PolicyEditor definition={definition} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
-            onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
-        </>
-      )}
-      {status === "failed" && (
-        <p className="error-panel">The PDF could not be read. Check the document and retry or upload a new PDF.</p>
+        <PolicyEditor definition={definition} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
+          onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
       )}
       {(status === "published" || status === "retired") && <PolicyOverview definition={definition} />}
 
-      {error_code && (status === "draft" || status === "failed") && (
-        <Button variant="outline" className="mt-3" disabled={dirty || change.isPending}
-          onClick={() => change.mutate("retry")}>Retry extraction</Button>
-      )}
       {(status === "draft" || status === "retired") && (
         <div className="action-form stack">
           {needsSave ? <p className="muted">Complete and save the draft before publishing.</p> : (
@@ -142,6 +142,7 @@ export default function PolicyDetail({ id }: { id: string }) {
     refetchOnWindowFocus: false,
   });
   const policy = query.data;
+  useExtractionNotifications(policy ? [policy] : []);
   return (
     <div className="wrap-anywhere">
       <Link href="/policies" className="back-link"><Icon name="back" /> Policy library</Link>

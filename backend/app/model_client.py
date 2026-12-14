@@ -23,12 +23,17 @@ class AnalysisUnavailable(Exception):
     """A local inference or OCR dependency did not return a usable result."""
 
 
+class InferenceTimeout(AnalysisUnavailable):
+    """Both calls to the local model timed out."""
+
+
 class EmbeddingTooLong(AnalysisUnavailable):
     """Ollama rejected at least one passage in an embedding batch."""
 
 
 class OllamaClient:
-    def __init__(self, *, audit: Audit | None = None):
+    def __init__(self, *, audit: Audit | None = None, on_retry: Callable[[], None] | None = None):
+        self.on_retry = on_retry
         address = os.environ.get("POLICYLENS_OLLAMA_URL", "http://ollama:11434")
         parsed = urlsplit(address)
         if (
@@ -52,10 +57,12 @@ class OllamaClient:
         try:
             return self._attempt(route, body, timeout=timeout, audit=audit)
         except httpx.TimeoutException:
+            if self.on_retry:
+                self.on_retry()
             try:
                 return self._attempt(route, body, timeout=timeout, audit=audit)
             except httpx.TimeoutException:
-                raise AnalysisUnavailable("Local inference timed out twice.") from None
+                raise InferenceTimeout("Local inference timed out twice.") from None
 
     def _attempt(self, route: str, body: dict, *, timeout: float, audit: Audit | None) -> dict:
         started = perf_counter()

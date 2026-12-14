@@ -3,11 +3,12 @@
 from base64 import b64encode
 from uuid import uuid4
 
+import httpx
 from sqlalchemy import select
 
 from app.db import SessionLocal, engine
 from app.model_client import AnalysisUnavailable
-from app.models import Analysis, PolicyChunk, PolicyVersion, now
+from app.models import Analysis, Audit, PolicyChunk, PolicyVersion, now
 from app.policy_index import process_index_once, search_index
 from app.policy_extraction import process_policy_once
 from app.policy_library import published_policies
@@ -45,6 +46,46 @@ def test_admin_and_case_access_are_separate(user):
     assert nurse.get(path + "/pdf").status_code == 403
     assert nurse.post(path + "/publish", json={"revision": 1, "confirmed": True}).status_code == 403
     assert admin.post("/api/policies", data={"source": "public"}, files={"file": ("bad.pdf", b"bad")}).status_code == 422
+
+
+def test_policy_progress_and_timeout(sessions, user, monkeypatch):
+    admin = user("systemadmin")
+    path = upload(admin)
+    stages = []
+
+    def timeout(*args, **kwargs):
+        detail = admin.get(path).json()
+        item = admin.get("/api/policies").json()["policies"][0]
+        for field in ("extraction_started_at", "extraction_stage", "extraction_stage_started_at"):
+            assert detail[field] == item[field]
+        assert "estimated_duration_seconds" not in item
+        stages.append(item["extraction_stage"])
+        raise httpx.ReadTimeout("test timeout")
+
+    monkeypatch.setattr("app.model_client.OllamaClient._attempt", timeout)
+    assert process_policy_once(sessions)
+    assert stages == ["analyzing", "retrying"]
+    draft = admin.get(path).json()
+    assert draft["error_code"] == "suggestions_timeout"
+    assert "extraction_stage" not in draft
+
+
+def test_policy_progress_estimate_uses_only_completed_durations(sessions, user, monkeypatch):
+    admin = user("systemadmin")
+    path = upload(admin)
+    with sessions.begin() as db:
+        for seconds in (30, 65, 150, 300):
+            db.add(Audit(actor_id="analysis-worker", actor_role="system", action="policy_extract",
+                         outcome="completed" if seconds < 300 else "suggestions_timeout",
+                         details={"duration_seconds": seconds}))
+
+    def extract(pages, **kwargs):
+        assert admin.get(path).json()["estimated_duration_seconds"] == 65
+        return RULE
+
+    monkeypatch.setattr("app.policy_extraction.extract_policy", extract)
+    assert process_policy_once(sessions)
+    assert "estimated_duration_seconds" not in admin.get(path).json()
 
 
 def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
@@ -87,7 +128,7 @@ def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
 
 
 def test_worker_sees_current_version_and_preserves_old_results(sessions, user, monkeypatch):
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages: RULE)
+    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin, intake = user("systemadmin"), user("intake")
 
     def review(fields):
@@ -126,7 +167,7 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
 
 def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
     monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages: RULE)
+    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin = user("systemadmin")
     path = upload(admin)
     assert process_policy_once(sessions)
@@ -188,7 +229,7 @@ def test_seed_preserves_edits_and_stages_cms(sessions):
 
 def test_retry_retirement_and_model_change(sessions, user, monkeypatch):
     admin = user("systemadmin")
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages: RULE)
+    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
     path = upload(admin)
     assert process_policy_once(sessions)
     assert not process_index_once(sessions)
