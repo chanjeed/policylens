@@ -16,7 +16,7 @@ from sqlalchemy import case as sql_case, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import document_requirements, fhir, workflow
+from . import copilot_agent, document_requirements, fhir, workflow
 from .api_access import Authenticated, Database, deny as _deny, record as _record
 from .api_auth import (
     ACCOUNTS, COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
@@ -473,7 +473,7 @@ def case_criteria(case_id: str, db: Database, principal: Authenticated) -> dict:
 def read_tool(case_id: str, tool: ReadTool, db: Database, principal: Authenticated) -> dict:
     item = _case(db, principal, case_id, "copilot_tool")
     _capability(db, principal, "copilot", "copilot_tool", item.id)
-    result = run_read_tool(db, item, tool)
+    result = run_read_tool(db, item, tool, principal)
     _record(db, principal, "copilot_tool", "allowed", case_id=item.id, details={"tool": tool})
     return {"tool": tool, "result": result}
 
@@ -516,7 +516,19 @@ _TOOL_INTENTS: tuple[tuple[ReadTool, re.Pattern[str]], ...] = (
     ("code", re.compile(r"service code|procedure code|サービスコード|手技コード", re.I)),
 )
 _FOLLOW_UP = re.compile(r"^(?:why|why is that|please explain|なぜ|詳しく|理由は)\s*[?？。.]?$", re.I)
-_HISTORY_INTENTS = {"case_evidence", "expedited_risk", "unsupported_question", "eligibility", "history", "code"}
+_CASE_INFO = re.compile(
+    r"what(?:'s| is) this (?:case|request) about|summari[sz]e (?:this |the )?(?:case|request)|"
+    r"case (?:overview|summary|details|status|information|id)|status of (?:this |the )?(?:case|request)|"
+    r"requested service|service (?:is |was )?requested|diagnosis codes?|(?:plan|member|provider) id|"
+    r"^(?:what is |what's )?(?:the )?(?:decision )?deadline[?.! ]*$|case deadline|"
+    r"(?:this case|this request).{0,12}(?:status|urgency)|when was (?:it|this) submitted|"
+    r"how many (?:supporting |attached )?(?:pdfs?|documents?|attachments?)|submission channel|"
+    r"when (?:is|was) (?:this |the )?(?:case|request) (?:due|received|submitted)|"
+    r"(?:this case|this request).{0,15}(?:deadline|expedited)|deadline (?:for|of) this (?:case|request)|"
+    r"(?:案件|申請)(?:の)?(?:概要|詳細|情報|内容|状況|ステータス|を要約)|この(?:案件|申請).{0,8}(?:期限|緊急度|いつ)|"
+    r"診断コード|プランID|添付(?:資料|書類|PDF)の数|受付日時|申請経路", re.I,
+)
+_HISTORY_INTENTS = {"case_info", "case_evidence", "expedited_risk", "unsupported_question", "eligibility", "history", "code"}
 
 
 def _due_answer(db: Session) -> str:
@@ -525,7 +537,7 @@ def _due_answer(db: Session) -> str:
     cases_at_risk = db.execute(select(Case, recommendation).outerjoin(
         Analysis, (Analysis.case_id == Case.id) & (Analysis.document_version == Case.document_version),
     ).where(
-        Case.urgency == "expedited", Case.status.notin_(FINAL_STATUSES),
+        Case.urgency == "expedited", Case.status.notin_(FINAL_STATUSES), Case.merged_into.is_(None),
         Case.deadline_at <= current + timedelta(hours=24),
     ).order_by(Case.deadline_at, Case.id).limit(25))
     rows = []
@@ -585,7 +597,7 @@ def copilot_history(case_id: str, db: Database, principal: Authenticated) -> dic
 
 
 @app.post("/api/cases/{case_id}/copilot")
-def copilot(case_id: str, body: CopilotRequest, db: Database, principal: Authenticated) -> dict:
+def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, principal: Authenticated) -> dict:
     item = _case(db, principal, case_id, "copilot")
     _capability(db, principal, "copilot", "copilot", item.id)
     question = redact(item, body.question)
@@ -598,20 +610,45 @@ def copilot(case_id: str, body: CopilotRequest, db: Database, principal: Authent
             if event.details.get("document_version") == item.document_version
             and event.details.get("intent") in {"case_evidence", "expedited_risk"}
         ), None)
+    version = item.document_version
+    # End the read snapshot before local inference. Queue polling writes its own audit.
+    db.commit()
+    metrics = {}
+    try:
+        intent, answer, citations = copilot_agent.run(
+            db, item, principal, question, previous_intent, _due_answer, _evidence_answer, metrics,
+        )
+        mode = "agent"
+    except AnalysisUnavailable:
+        intent, answer, citations = _fallback(db, item, principal, question, previous_intent, tool)
+        mode = "fallback"
+    db.commit()
+    if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
+        _deny(db, principal, "copilot", "session_required", status=401, case_id=item.id)
+    db.refresh(item)
+    if item.document_version != version or item.merged_into:
+        _deny(db, principal, "copilot", "case_changed", status=409, case_id=item.id)
+    _record(db, principal, "copilot", "allowed", case_id=item.id, details={
+        "intent": intent, "document_version": item.document_version, "citation_count": len(citations),
+        "mode": mode, **metrics,
+    })
+    return {"answer": answer, "citations": citations, "mode": mode}
+
+
+def _fallback(db, item, principal, question, previous_intent, tool):
     citations: list[dict] = []
-    if previous_intent == "expedited_risk" or _RISK_INTENT.search(question):
+    if _CASE_INFO.search(question):
+        tool = "case_info"
+    if tool != "case_info" and (previous_intent == "expedited_risk" or _RISK_INTENT.search(question)):
         intent = "expedited_risk"
         answer = _due_answer(db)
     elif tool is not None:
         intent = tool
-        answer = tool_answer(tool, run_read_tool(db, item, tool))
+        answer = tool_answer(tool, run_read_tool(db, item, tool, principal))
     elif previous_intent == "case_evidence" or _EVIDENCE_INTENT.search(question):
         intent = "case_evidence"
         answer, citations = _evidence_answer(item, active_analysis(db, item))
     else:
         intent = "unsupported_question"
         answer = "Ask about this case's policy evidence or expedited deadline risk."
-    _record(db, principal, "copilot", "allowed", case_id=item.id, details={
-        "intent": intent, "document_version": item.document_version, "citation_count": len(citations),
-    })
-    return {"answer": answer, "citations": citations}
+    return intent, answer, citations

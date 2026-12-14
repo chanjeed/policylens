@@ -195,7 +195,7 @@ def case_summary(case: Case, *, result: dict[str, Any] | None = None) -> dict[st
     }
 
 
-def _field_projection(case: Case, result: dict[str, Any], principal: Principal) -> dict[str, Any]:
+def field_projection(case: Case, result: dict[str, Any], principal: Principal) -> dict[str, Any]:
     field_names = REVIEW_FIELDS if principal.permits("review_documents") else INTAKE_FIELDS
     identifiers = known_identifiers(case.member_id, case.provider_id, case.extracted)
     analysis_fields = result.get("extracted", {})
@@ -291,7 +291,7 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     summary["information_request_fields"] = request
     summary["missing_fields"] = missing
     summary["intake_review_fields"] = review
-    summary["fields"] = _field_projection(case, result, principal)
+    summary["fields"] = field_projection(case, result, principal)
     preview = can_preview_fax(principal, case)
     documents = db.execute(select(Document.id, Document.version, Document.kind).where(Document.case_id == case.id).order_by(
         Document.created_at, Document.id,

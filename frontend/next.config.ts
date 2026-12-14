@@ -5,6 +5,8 @@ const apiOrigin = process.env.POLICYLENS_API_ORIGIN || process.env.POLICYLENS_AP
 const config: NextConfig = {
   output: "standalone",
   agentRules: false,
+  // Local generation may need a cold model load and one retry.
+  experimental: { proxyTimeout: 315_000 },
   turbopack: { root: __dirname },
   poweredByHeader: false,
   headers: async () => [
