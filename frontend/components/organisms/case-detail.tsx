@@ -150,9 +150,33 @@ function Criteria({ criteria, openCitation, openPolicy }: {
   openCitation: (value: Citation) => void;
   openPolicy?: (page: number, origin: HTMLButtonElement) => void;
 }) {
-  return criteria.length === 0 ? <p className="blank">No policy criteria are available yet.</p> : (
+  const [filter, setFilter] = useState("all");
+  if (!criteria.length) return <p className="blank">No policy criteria are available yet.</p>;
+
+  const notMet = criteria.filter(item => item.status === "not_met");
+  const unclear = criteria.filter(item => item.status === "unclear");
+  const groups = [
+    { id: "all", name: "All", items: criteria },
+    { id: "attention", name: "Needs attention", items: criteria.filter(item => item.status === "not_met" || item.status === "unclear") },
+    { id: "not_met", name: label("not_met"), items: notMet },
+    { id: "unclear", name: label("unclear"), items: unclear },
+    { id: "met", name: label("met"), items: criteria.filter(item => item.status === "met") },
+  ];
+  const selected = groups.find(group => group.id === filter && group.items.length) ?? groups[0];
+
+  return (
+    <>
+    <div role="group" aria-label="Filter policy criteria" className="mb-3 flex flex-wrap gap-2">
+      {groups.map(({ id, name, items }) => (
+        <button key={id} type="button" aria-pressed={selected.id === id} disabled={!items.length}
+          onClick={() => setFilter(id)}
+          className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-60 aria-pressed:border-indigo-700 aria-pressed:bg-indigo-700 aria-pressed:text-white">
+          {name} <span className="font-semibold tabular-nums">{items.length}</span>
+        </button>
+      ))}
+    </div>
     <ul className="criterion-list">
-      {criteria.map((criterion) => (
+      {selected.items.map((criterion) => (
         <li key={criterion.criterion_id}>
           <div className="criterion-heading"><h3>{criterion.description || criterion.criterion_id}</h3><Badge value={criterion.status} /></div>
           {criterion.description && <p className="criterion-id">{criterion.criterion_id}</p>}
@@ -178,6 +202,7 @@ function Criteria({ criteria, openCitation, openPolicy }: {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -390,7 +415,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 </div>
                 <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} />
               </div>
-              <Criteria criteria={entry.criteria ?? []} openCitation={openCitation} openPolicy={openPolicy} />
+              <Criteria key={`${entry.id}-${entry.document_version}`} criteria={entry.criteria ?? []} openCitation={openCitation} openPolicy={openPolicy} />
             </section>
           )}
           {tab === "documents" && (

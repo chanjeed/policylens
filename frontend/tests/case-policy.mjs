@@ -23,7 +23,8 @@ try {
       criterion_id: "C2", description: "Conservative care", status: "met",
       policy_page: 4, supporting_policy_pages: [5, 4],
       citation: { document_id: "chart", page: 2, text: "Clinical excerpt" },
-    }],
+    }, { criterion_id: "C3", description: "Duration", status: "not_met" },
+    { criterion_id: "C4", description: "Exam", status: "unclear" }],
   };
   let role = "nurse";
   let status = 200;
@@ -56,6 +57,19 @@ try {
   await page.goto("/cases/synthetic");
   await button("Policy & evidence").click();
   await page.getByText("Lumbar MRI · SYN-001 · Version 1").waitFor();
+  const filters = page.getByRole("group", { name: "Filter policy criteria" });
+  for (const [name, expected] of [
+    ["Needs attention 2", ["Duration", "Exam"]],
+    ["Not met 1", ["Duration"]],
+    ["Unclear 1", ["Exam"]],
+    ["Met 1", ["Conservative care"]],
+    ["All 3", ["Conservative care", "Duration", "Exam"]],
+  ]) {
+    const control = filters.getByRole("button", { name, exact: true });
+    await control.click();
+    assert.equal(await control.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(await page.locator(".criterion-list h3").allTextContents(), expected);
+  }
   assert.equal(requests.length, 0);
   const url = await jump("View policy", 1);
   assert.equal(await jump("Policy p.4", 4), url);
