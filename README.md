@@ -13,6 +13,8 @@ still requires a matching type, so it excludes unclassified policies.
 
 For local tracing of policy extraction, case analysis, retrieval, embeddings and Ollama retries, see the [Phoenix guide (日本語)](docs/phoenix.md). It also covers CPU, memory and token throughput. Tracing is off by default.
 
+For queue health, recent analysis outcomes and deadline risk, open **System Admin → Policy library → Operations**. See the [dashboard guide (日本語)](docs/operations.md) for metric definitions and recovery checks.
+
 Use Python 3, Bash, OpenSSL and Docker Compose v2. The local check used Docker Desktop with 12 GB allocated and one active 7B model. If Ollama reports insufficient free memory, unload idle models in other test projects before retrying. The check reused cached model weights with a fresh database.
 
 Use Docker with Compose, and work from the repository root. Building the images and provisioning the model weights require access to the configured package and image registries. Once those dependencies are available locally, run:

@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+System Admin opens /operations from the policy library. The dashboard polls GET /api/operations every 30 seconds for aggregate case and job data, lease evidence and Ollama reachability. The frontend uses POLICYLENS_PHOENIX_PORT for a loopback link. Phoenix is optional and separate from dashboard data.
+
 Reviewer notes are append-only case records shared by nurses and physicians. The API masks text before persistence. Notes stay separate from decisions, AI input and outbound notices.
 
 Public, CMS and long policy uploads use deterministic source excerpts and bounded Ollama classification. The draft stores review_summary and categorized criteria until manual editing replaces them with reviewed rules. Publishing still requires confirmation and the existing 12-rule and 24-path limits. Short synthetic PDFs retain structured extraction.

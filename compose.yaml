@@ -87,6 +87,7 @@ services:
       dockerfile: frontend/Dockerfile
     environment:
       POLICYLENS_API_URL: http://api:8000
+      POLICYLENS_PHOENIX_PORT: ${POLICYLENS_PHOENIX_PORT:-6006}
       HOSTNAME: 0.0.0.0
     ports:
       - "127.0.0.1:${POLICYLENS_UI_PORT:-3000}:3000"

@@ -1,5 +1,24 @@
 # PolicyLens の実装
 
+## Operations Dashboard ExecPlan
+
+### Purpose and context
+System Admin が処理滞留、期限リスク、障害を確認し、ローカル Phoenix で原因を追えるようにする。既存の FastAPI と Next.js を使い、新規インフラと外部送信を追加しない。
+
+### Progress
+- [x] backend/app で管理者専用の集計と稼働状況を提供し、権限と集計境界をテストする。
+- [x] frontend で30秒更新、失敗表示、Phoenix 導線を実装し型と画面を確認する。
+- [x] 運用資料と検証結果を更新する。
+
+### Decisions and discoveries
+Job に完了時刻がないため、所要時間の起点と終点を表示する。案件識別子や例外本文を返さない。既存の審査支援変更を維持する。
+
+### Validation and recovery
+backend で pytest、frontend で pnpm typecheck と関連テストを実行する。空データ、障害、非管理者を確認する。再実行は合成データで行い、切り戻しは追加画面とルートを外す。
+
+### Review
+Docker 内の pytest は247件成功、モデルと任意PDFに依存する2件はスキップ。ホストのOCR 3件の失敗はDockerで解消。pnpm typecheck、pnpm build、node tests/operations.mjs（合成応答、障害復旧・権限・390px幅・別ポート）、Compose設定検証に成功。実環境での結合・障害訓練は未実施。指標と復旧手順は docs/operations.md に記載。
+
 ## Reviewer Notes ExecPlan
 
 ### Purpose and progress
