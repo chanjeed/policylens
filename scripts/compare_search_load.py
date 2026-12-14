@@ -8,7 +8,7 @@ import httpx
 from app.analysis import _policy_passages
 from app.db import engine
 from app.model_client import OllamaClient
-from app.policy_search import load_policies, rank_passages
+from app.services.policies.search import load_policies, rank_passages
 from app.privacy import dataset_root
 from evals.run_quality import nearest_rank_p95
 

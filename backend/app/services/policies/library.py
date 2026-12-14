@@ -7,9 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import PolicyVersion
-from .policy_search import Criterion, Policy
-from .workflow import WorkflowError
+from app.models import PolicyVersion
+from app.services.policies.search import Criterion, Policy
+from app.core.errors import WorkflowError
 
 
 Source = Literal["synthetic", "cms", "public"]

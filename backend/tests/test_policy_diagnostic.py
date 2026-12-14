@@ -6,7 +6,7 @@ import pytest
 
 from app.analysis import analyze_case
 from app.models import Analysis, Case, PolicyVersion, now
-from app.policy_library import published_policies
+from app.services.policies.library import published_policies
 
 
 def edition(*, status="published", **changes):

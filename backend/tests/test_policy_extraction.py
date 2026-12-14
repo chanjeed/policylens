@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app.model_client import AnalysisUnavailable, OllamaClient
-from app.policy_extraction import extract_policy
+from app.services.policies.extraction import extract_policy
 
 
 RULE = "The submitted packet must include the signed referral."

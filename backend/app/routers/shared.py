@@ -1,0 +1,39 @@
+"""Shared case access checks, identifier parsing, and bounded uploads."""
+
+from uuid import UUID
+
+from fastapi import UploadFile
+from sqlalchemy.orm import Session
+
+from ..api_access import deny
+from ..api_auth import Principal
+from ..documents import MAX_DOCUMENT_BYTES
+from ..models import Case
+
+
+def parse_identifier(value: str) -> str | None:
+    try:
+        return str(UUID(value))
+    except ValueError:
+        return None
+
+
+def require_case(db: Session, principal: Principal, case_id: str, action: str) -> Case:
+    if principal.role == "systemadmin":
+        deny(db, principal, action, "permission_required")
+    reference = parse_identifier(case_id)
+    item = db.get(Case, reference) if reference else None
+    while item and item.merged_into:
+        item = db.get(Case, item.merged_into)
+    if item is None or (principal.role == "provider" and item.provider_id != principal.provider_id):
+        deny(db, principal, action, "case_not_found", status=404, case_id=reference)
+    return item
+
+
+def require_capability(db: Session, principal: Principal, role: str, action: str, case_id: str | None = None) -> None:
+    if not principal.permits(role):
+        deny(db, principal, action, "permission_required", case_id=case_id)
+
+
+def upload_bytes(file: UploadFile) -> bytes:
+    return file.file.read(MAX_DOCUMENT_BYTES + 1)

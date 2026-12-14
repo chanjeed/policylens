@@ -4,7 +4,7 @@ import pytest
 
 from app.api_auth import ACCOUNTS
 from app.models import Case, Document, now
-from app.policy_search import Criterion, Policy
+from app.services.policies.search import Criterion, Policy
 from app.request_suggestions import request_suggestions
 
 
@@ -41,7 +41,7 @@ def attach(db, case):
 
 def test_missing_plan_only_uses_verified_demo_analysis(packet, monkeypatch):
     from dataclasses import replace
-    from app.policy_match import DEFAULT_PLAN
+    from app.services.policies.match import DEFAULT_PLAN
     from app.request_suggestions import published_policies
 
     db, case = packet

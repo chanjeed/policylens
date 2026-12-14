@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+FastAPI registers feature routers in backend/app/main.py. Role-specific responses live in presenters/. Services under services/cases, services/information_requests, services/analysis and services/policies implement business operations. Shared errors, time helpers and constants live in core/. The worker entry point delegates lease handling, retries, case persistence and audit to workers/. The workflow and api_presenters modules retain existing public imports. Policy modules now use app.services.policies and app.routers.policies. The seed CLI remains app.policy_seed.
+
 Copilot uses native local Ollama function calls with a server-bound case and up to three read-only tools per turn. Evidence search ranks masked current analysis pages and version-matched policy passages on demand. Invalid calls and inference outages use the deterministic fallback.
 
 Revision 0008_content_match stores receipt aliases, separate-case decisions and per-submission external references. Portal/FHIR match at intake, FAX after OCR. Provider-scoped matching is serialized on PostgreSQL. Use the canonical receipt for active work and keep merged rows for history.

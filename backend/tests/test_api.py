@@ -305,7 +305,7 @@ def test_document_requirements_are_scoped_and_create_no_case(user, sessions, mon
     from datetime import date
 
     from app import document_requirements
-    from app.policy_search import load_policies
+    from app.services.policies.search import load_policies
 
     path = "/api/document-requirements"
     query = {"plan_id": " demo-health ", "service_code": "syn-svc-001"}

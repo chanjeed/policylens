@@ -17,6 +17,11 @@ docs/
 backend/
 ├── alembic/
 ├── app/
+│   ├── core/
+│   ├── presenters/
+│   ├── routers/
+│   ├── services/
+│   └── workers/
 ├── evals/
 └── tests/
     ├── bruno/

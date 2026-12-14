@@ -1,5 +1,29 @@
 # PolicyLens の実装
 
+## Backend 機能分割 ExecPlan
+
+### Purpose and Context
+backend/app の API・案件処理・分析を個別に変更できるようにする。既存の HTTP 契約、DB、監査、推論順序、起動方法を維持する。
+
+### Progress
+- [x] 2026-12-14 変更前の OpenAPI（API 定義）と pytest を記録。
+- [x] 機能別に移動し、既存の利用箇所と資料を更新した。
+- [x] OpenAPI 一致、全テスト、起動モジュールを確認した。
+
+### Plan of Work and Interfaces
+main.py は routers の登録、workflow.py は services/cases と information_requests の公開窓口、analysis.py は services/analysis の呼び出しを担う。Policy 処理は services/policies、表示は presenters、ジョブ管理は workers に移す。app.main:app と python -m app.worker を維持する。
+
+### Concrete Steps and Validation
+backend で .venv/bin/python -m pytest -q を実行。変更前に app.main の app.openapi() を JSON 保存した /tmp/policylens-before.json と再生成結果を比較する。OCR を含む試験は Tesseract 入りの既存 Docker イメージでも確認する。
+
+### Discoveries and Decision Log
+2026-12-14 ローカルは Tesseract がなく 166 passed, 3 failed, 1 skipped。Phoenix 対応の未コミット差分を保持し、新規依存を導入しない。
+
+### Recovery and Review
+失敗時は対象機能の import とテストのモック先を確認し、該当テストから再実行する。既存作業を含む一括リセットは避ける。
+
+2026-12-14 統合結果を追記。OpenAPI 全31パス・36操作が一致。worker と policy_seed の --help 成功。既存の policylens-api:local に作業中のコード・データとローカル Python 3.12 の site-packages を読み取り専用でマウントし、sys.path 末尾に追加してネットワークなしで pytest を実行。OCR と並行追加の計測試験を含め174件成功、実 Ollama の1件はスキップ。TestClient 非推奨警告1件。
+
 ## ポリシー抽出の進捗 ExecPlan
 
 管理者が一覧・詳細で処理段階、経過、予測の有無、再試行、失敗理由を確認できるようにする。

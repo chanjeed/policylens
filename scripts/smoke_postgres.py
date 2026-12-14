@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.main import app
-from app.policy_search import Passage, rank_passages
+from app.services.policies.search import Passage, rank_passages
 
 
 def verify_ranking() -> None:

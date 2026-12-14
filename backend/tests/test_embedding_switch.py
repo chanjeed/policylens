@@ -11,8 +11,8 @@ from app.analysis import PASSAGE_LENGTH, analyze_case
 from app.model_client import AnalysisUnavailable, OllamaClient
 from app.models import PolicyChunk, PolicyVersion
 from app.ocr import SourcePage
-from app.policy_index import index_status, process_index_once, profile
-from app.policy_search import embedding_functions, load_policies
+from app.services.policies.index import index_status, process_index_once, profile
+from app.services.policies.search import embedding_functions, load_policies
 
 
 @pytest.fixture

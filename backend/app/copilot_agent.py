@@ -7,12 +7,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .analysis import META_TEXT, _load_rules, _passages
-from .api_presenters import active_analysis, redact
+from .presenters import active_analysis, redact
 from .api_tools import run_read_tool, tool_answer
 from .model_client import AnalysisUnavailable, OllamaClient
 from .models import Document, PolicyVersion
-from .policy_library import published_policies
-from .policy_search import bm25, load_policies, rank_passages
+from app.services.policies.library import published_policies
+from app.services.policies.search import bm25, load_policies, rank_passages
 from .privacy import known_identifiers, sanitize_text
 
 

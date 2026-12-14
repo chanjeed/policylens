@@ -9,7 +9,7 @@ import sys
 from time import perf_counter
 
 from app.embedding import FILES, get_encoder, profile_name, rerank, root
-from app.policy_search import Passage, bm25, fuse
+from app.services.policies.search import Passage, bm25, fuse
 from evals.retrieval_cases import cases
 
 

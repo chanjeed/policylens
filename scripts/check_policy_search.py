@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.analysis import _policy_passages
 from app.db import engine
 from app.model_client import OllamaClient
-from app.policy_search import load_policies, policy_candidates, rank_passages
+from app.services.policies.search import load_policies, policy_candidates, rank_passages
 from app.privacy import dataset_root
 
 

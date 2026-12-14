@@ -10,14 +10,14 @@ import os
 from sqlalchemy import exists, or_, select, text, update
 from sqlalchemy.orm import Session
 
-from . import embedding
-from .analysis import MAX_PASSAGES, PASSAGE_LENGTH, policy_passages
-from .model_client import AnalysisUnavailable, OllamaClient
-from .models import PolicyChunk, PolicyVersion, now
-from .policy_search import (
+from app import embedding
+from app.services.analysis.passages import MAX_PASSAGES, PASSAGE_LENGTH, policy_passages
+from app.model_client import AnalysisUnavailable, OllamaClient
+from app.models import PolicyChunk, PolicyVersion, now
+from app.services.policies.search import (
     Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, embedding_functions, fuse, tokens,
 )
-from .workflow import audit
+from app.services.audit import audit
 
 logger = logging.getLogger(__name__)
 

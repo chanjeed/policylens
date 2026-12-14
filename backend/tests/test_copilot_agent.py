@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.model_client import OllamaClient
 from app.models import Analysis, Audit, Case, Document
-from app.policy_search import load_policies
+from app.services.policies.search import load_policies
 
 
 @pytest.fixture

@@ -40,7 +40,7 @@ def test_compose_scope_and_revision(user, sessions, path, role, monkeypatch):
         audit({"status": "complete"})
         return {"message": "Please provide the clinical note. SYN-MEMBER-007", "source": "ai"}
 
-    monkeypatch.setattr("app.main.compose_draft", generate)
+    monkeypatch.setattr("app.routers.information_requests.compose_draft", generate)
     for account in ("provider", "intake", "systemadmin"):
         assert user(account).post(url, json=payload).status_code == 403
     for changes in ({"revision": 2}, {"document_version": 2}, {"suggestion_ids": ["0" * 64]},
@@ -63,5 +63,5 @@ def test_compose_scope_and_revision(user, sessions, path, role, monkeypatch):
         db.commit()
         return {"message": "Stale text", "source": "ai"}
 
-    monkeypatch.setattr("app.main.compose_draft", concurrent_change)
+    monkeypatch.setattr("app.routers.information_requests.compose_draft", concurrent_change)
     assert staff.post(url, json=payload).status_code == 409

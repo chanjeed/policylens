@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .api_schemas import ShortCode
-from .policy_library import published_policies as catalog
-from .policy_search import policy_candidates
+from app.services.policies.library import published_policies as catalog
+from app.services.policies.search import policy_candidates
 
 
 class ServiceLookup(BaseModel):

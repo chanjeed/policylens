@@ -7,11 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .api_auth import Principal, demo_accounts_enabled
-from .policy_match import DEFAULT_PLAN
+from app.services.policies.match import DEFAULT_PLAN
 from .models import Case, Document
-from .policy_library import published_policies
-from .policy_search import Criterion, Policy, policy_candidates
-from .workflow import FINAL_STATUSES
+from app.services.policies.library import published_policies
+from app.services.policies.search import Criterion, Policy, policy_candidates
+from app.core.constants import FINAL_STATUSES
 
 
 def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = False,

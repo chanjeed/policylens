@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .workflow import WorkflowError, utc
+from app.core.errors import WorkflowError
+from app.core.time import utc
 
 
 BASE = "https://example.org/policylens"

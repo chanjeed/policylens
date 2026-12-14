@@ -13,18 +13,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from .analysis import MAX_PASSAGES, policy_passages
-from .api_access import Authenticated, Database, deny, record
-from .api_auth import Principal
-from .documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
-from .model_client import AnalysisUnavailable, OllamaClient
-from .models import Audit, PolicyVersion
-from .ocr import MAX_PAGES
-from .policy_extraction import EXTRACTION_LEASE
-from .policy_index import index_status, search_index
-from .policy_library import Definition, Source, blank_definition, publish
-from .policy_search import bm25, embedding_functions, rank_passages
-from .workflow import WorkflowError, utc
+from app.services.analysis.passages import MAX_PASSAGES, policy_passages
+from app.api_access import Authenticated, Database, deny, record
+from app.api_auth import Principal
+from app.documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
+from app.model_client import AnalysisUnavailable, OllamaClient
+from app.models import Audit, PolicyVersion
+from app.ocr import MAX_PAGES
+from app.services.policies.extraction import EXTRACTION_LEASE
+from app.services.policies.index import index_status, search_index
+from app.services.policies.library import Definition, Source, blank_definition, publish
+from app.services.policies.search import bm25, embedding_functions, rank_passages
+from app.core.errors import WorkflowError
+from app.core.time import utc
 
 
 router = APIRouter(prefix="/api/policies", tags=["Policy library"])

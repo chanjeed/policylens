@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 
 from .model_client import AnalysisUnavailable, Audit, OllamaClient
 from .models import Case
-from .policy_library import published_policies
-from .policy_match import DEFAULT_PLAN
-from .policy_search import Criterion, demo_titles, policy_candidates
-from .workflow import WorkflowError
+from app.services.policies.library import published_policies
+from app.services.policies.match import DEFAULT_PLAN
+from app.services.policies.search import Criterion, demo_titles, policy_candidates
+from app.core.errors import WorkflowError
 
 
 INSTRUCTIONS = """Compose a concise English request to a medical provider.

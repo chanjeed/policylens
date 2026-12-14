@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.analysis import Finding, Findings, Selections, _check_evidence, _resolve, _sources, _validate, analyze_case
-from app.policy_search import Passage, load_policies, rank_passages
+from app.services.policies.search import Passage, load_policies, rank_passages
 
 DATASET = Path(__file__).resolve().parents[2] / "dataset" / "synthetic_policies"
 POLICY = next(policy for policy in load_policies() if policy.id == "SYN-001")
@@ -153,7 +153,7 @@ def test_bm25_skips_term_overlap_and_keeps_vector_matches(monkeypatch):
     def embed(texts):
         return [[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]]
 
-    with patch("app.policy_search._term_overlap") as overlap:
+    with patch("app.services.policies.search._term_overlap") as overlap:
         assert rank_passages(["therapy"], passages, embed, mode="bm25") == [passages]
         overlap.assert_not_called()
 

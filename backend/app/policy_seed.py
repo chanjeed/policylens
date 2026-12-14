@@ -11,10 +11,10 @@ from .cms import cms_policies
 from .db import SessionLocal
 from .models import PolicyVersion
 from .ocr import read_pdf
-from .policy_library import Definition
-from .policy_search import load_policies
+from app.services.policies.library import Definition
+from app.services.policies.search import load_policies
 from .privacy import dataset_root
-from .workflow import audit
+from app.services.audit import audit
 
 
 DEMO_IDS = {f"SYN-{i:03}" for i in range(1, 21)}

@@ -1,6 +1,6 @@
 """Policy selection shared by analysis and the internal case detail view."""
 
-from .policy_search import Policy
+from app.services.policies.search import Policy
 
 DEFAULT_PLAN = "DEMO-HEALTH"
 

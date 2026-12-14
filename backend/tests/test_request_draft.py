@@ -6,7 +6,7 @@ import pytest
 from app.api_auth import ACCOUNTS
 from app.model_client import AnalysisUnavailable, OllamaClient
 from app.models import Case, Document, now
-from app.policy_search import load_policies
+from app.services.policies.search import load_policies
 from app.request_draft import compose_draft
 from app.request_suggestions import request_suggestions
 from app.workflow import WorkflowError

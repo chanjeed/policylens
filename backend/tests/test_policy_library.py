@@ -9,10 +9,10 @@ from sqlalchemy import select
 from app.db import SessionLocal, engine
 from app.model_client import AnalysisUnavailable
 from app.models import Analysis, Audit, PolicyChunk, PolicyVersion, now
-from app.policy_index import process_index_once, search_index
-from app.policy_extraction import process_policy_once
-from app.policy_library import published_policies
-from app.policy_search import policy_candidates
+from app.services.policies.index import process_index_once, search_index
+from app.services.policies.extraction import process_policy_once
+from app.services.policies.library import published_policies
+from app.services.policies.search import policy_candidates
 from app.policy_seed import seed_policies
 from app.privacy import dataset_root
 from app.worker import process_once
@@ -83,7 +83,7 @@ def test_policy_progress_estimate_uses_only_completed_durations(sessions, user, 
         assert admin.get(path).json()["estimated_duration_seconds"] == 65
         return RULE
 
-    monkeypatch.setattr("app.policy_extraction.extract_policy", extract)
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", extract)
     assert process_policy_once(sessions)
     assert "estimated_duration_seconds" not in admin.get(path).json()
 
@@ -92,8 +92,8 @@ def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
     def unavailable(*args, **kwargs):
         raise AnalysisUnavailable("Offline test")
 
-    monkeypatch.setattr("app.policy_extraction.extract_policy", unavailable)
-    monkeypatch.setattr("app.policy_api.OllamaClient.embed", unavailable)
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", unavailable)
+    monkeypatch.setattr("app.routers.policies.OllamaClient.embed", unavailable)
     admin = user("systemadmin")
     path = upload(admin)
     assert process_policy_once(sessions)
@@ -128,7 +128,7 @@ def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
 
 
 def test_worker_sees_current_version_and_preserves_old_results(sessions, user, monkeypatch):
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin, intake = user("systemadmin"), user("intake")
 
     def review(fields):
@@ -167,7 +167,7 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
 
 def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
     monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin = user("systemadmin")
     path = upload(admin)
     assert process_policy_once(sessions)
@@ -229,7 +229,7 @@ def test_seed_preserves_edits_and_stages_cms(sessions):
 
 def test_retry_retirement_and_model_change(sessions, user, monkeypatch):
     admin = user("systemadmin")
-    monkeypatch.setattr("app.policy_extraction.extract_policy", lambda pages, **kwargs: RULE)
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
     path = upload(admin)
     assert process_policy_once(sessions)
     assert not process_index_once(sessions)
@@ -270,7 +270,7 @@ def test_retry_retirement_and_model_change(sessions, user, monkeypatch):
 def test_saved_ranking_with_configured_database(sessions):
     # Exercise native pgvector in the migrated Compose test DB. Closing this
     # session rolls back both test editions without modifying the catalog.
-    from app.policy_index import profile
+    from app.services.policies.index import profile
 
     factory = SessionLocal if engine.dialect.name == "postgresql" else sessions
     with factory() as db:
