@@ -28,9 +28,28 @@ Plan ID: DEMO-HEALTH
 Service Code: SYN-SVC-002
 ```
 
-The manifest continues to reference the originals. Use the copies as alternative inputs for the same 20 policies and 200 cases.
+Each easy PDF marks every coverage rule with `Criterion:` followed by one sentence.
+For example, `Criterion: The clinician's note expressly requests Cataract Extraction.`
+The label identifies the rule even when a page contains no criterion ID. Explanations and
+references to other rules remain unlabelled. The manifest continues to reference the originals.
+Use the copies as alternative inputs for the same 20 policies and 200 cases.
+
+## Unlabelled coverage rules
+
+Run `python3 dataset/synthetic_policies/build.py --unlabelled` to rebuild the 20 PDFs in
+`variants/unlabelled/`. These copies keep the easy metadata header and the same 60 rule
+sentences on their original pages. The headings are “Requested service”, “Clinical evidence”
+and “Supporting document”. Guidance and cross-references use descriptive wording throughout,
+including the lumbar MRI alternative pathway on page 5. No rule IDs or occurrences of
+“criterion” or “criteria” appear in the PDF text.
 
 ## Evaluation coverage
+
+From `backend/`, run `python -m evals.run_synthetic_criteria --policy SYN-001 --policy SYN-002`
+with a configured local Ollama service to check unlabelled extraction. Omit the policy filters
+for all 20 policies or add `--variant easy` for the labelled set. The script compares the
+exact text and page of each extracted rule against the manifest after inference. It counts
+duplicate or unrelated passages as extra and does not write drafts.
 
 Variants A–C cover positive, contradictory, and absent clinical observations. D and E are lumbar MRI cases for the alternative pathway and missing documentation. Variants F–L add a request mismatch, a missing request, conflicting observations, an explicitly absent document, a multi-page packet, and evidence that belongs to a different episode. K uses separate pages for each citation. The lumbar MRI K packet contains eight pages.
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from string import Template
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -62,7 +63,26 @@ def pdf_pages(path, expected_count):
     return pages
 
 
-def build_policy(item, *, easy=False):
+def unlabelled_text(text, policy_id):
+    replacements = {
+        f"satisfy {policy_id}-C2": "satisfy the clinical evidence requirement",
+        f"{policy_id}-C1": "Requested service",
+        f"{policy_id}-C2": "Clinical evidence",
+        f"{policy_id}-C3": "Supporting document",
+        "three numbered criteria": "three requirements",
+        "Criterion 2": "The clinical evidence requirement",
+        "Alternative pathway for criterion 2": "Alternative pathway for clinical evidence",
+        "criterion by criterion": "one requirement at a time",
+        "all required criteria": "all requirements",
+        "criteria": "requirements",
+        "criterion": "requirement",
+    }
+    for phrase, replacement in replacements.items():
+        text = text.replace(phrase, replacement)
+    return text
+
+
+def build_policy(item, *, variant=None):
     code = f"SYN-SVC-{item['number']:03d}"
     policy_id = f"SYN-{item['number']:03d}"
     title = item["title"]
@@ -110,28 +130,42 @@ def build_policy(item, *, easy=False):
         criterion_pages = [1, 1, 1]
         documentation_page = 2
         limitations_page = 1
-    if easy:
-        policy_file = Path("variants/easy") / policy_file.name
+    limitations = item["limitations"]
+    if variant:
+        policy_file = Path("variants") / variant / policy_file.name
         header = (
             f"Policy Title: {title}\nPolicy ID: {policy_id}\nVersion: 1\n"
             f"Plan ID: {PLAN}\nService Code: {code}"
         )
         sections[0] = (sections[0][0], header)
+    if variant == "unlabelled":
+        limitations = unlabelled_text(limitations, policy_id)
+        sections = [
+            tuple(unlabelled_text(text, policy_id) for text in section) if section else None
+            for section in sections
+        ]
+    elif variant == "easy":
+        for i, section in enumerate(sections):
+            if section and section[1] in criteria:
+                sections[i] = (section[0], "Criterion: " + section[1])
     write_pdf(ROOT / policy_file, title, sections)
     pages = pdf_pages(ROOT / policy_file, page_count)
-    if easy and header not in PdfReader(ROOT / policy_file).pages[0].extract_text():
+    if variant and header not in PdfReader(ROOT / policy_file).pages[0].extract_text():
         raise ValueError(f"Missing labelled policy fields: {policy_id}")
+    if variant == "unlabelled" and re.search(r"criteri|\bC\d+\b", " ".join(pages), re.I):
+        raise ValueError(f"Unexpected rule label: {policy_id}")
     for excerpt in (policy_id, code):
         if excerpt not in pages[0]:
             raise ValueError(f"Missing policy identification: {policy_id}")
     for index, (criterion, page) in enumerate(zip(criteria, criterion_pages), 1):
-        if criterion not in pages[page-1]:
+        expected_text = "Criterion: " + criterion if variant == "easy" else criterion
+        if expected_text not in pages[page-1]:
             raise ValueError(f"Missing criterion {index} on page {page}: {policy_id}")
-    if item["limitations"] not in pages[limitations_page-1]:
+    if limitations not in pages[limitations_page-1]:
         raise ValueError(f"Missing limitations: {policy_id}")
     if item["documentation"] not in pages[documentation_page-1]:
         raise ValueError(f"Missing documentation guidance: {policy_id}")
-    if easy:
+    if variant:
         return
     metadata = {
         "policy_id": policy_id, "version": "1", "plan_id": PLAN,
@@ -263,17 +297,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pilot", action="store_true", help="Build only the first policy and its cases")
-    mode.add_argument("--easy", action="store_true", help="Build only the labelled policy variants")
+    mode.add_argument("--easy", dest="variant", action="store_const", const="easy",
+                      help="Build only the labelled policy variants")
+    mode.add_argument("--unlabelled", dest="variant", action="store_const", const="unlabelled",
+                      help="Build only the policies without rule labels or rule IDs")
     args = parser.parse_args()
     rows = json.loads(SOURCE.read_text(encoding="utf-8"))
     expected = [1] if args.pilot else list(range(1, 21))
     selected = rows[:1] if args.pilot else rows
     if [row["number"] for row in selected] != expected:
         raise ValueError("Unexpected source policy identifiers")
-    if args.easy:
+    if args.variant:
         for row in selected:
-            build_policy(row, easy=True)
-        print(f"Verified {len(selected)} easy policy PDFs")
+            build_policy(row, variant=args.variant)
+        print(f"Verified {len(selected)} {args.variant} policy PDFs")
         return
     policies = []
     cases = []
