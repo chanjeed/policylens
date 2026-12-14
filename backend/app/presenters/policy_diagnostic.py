@@ -4,7 +4,7 @@ import re
 
 from sqlalchemy.orm import Session
 
-from ..models import Case
+from app.database.models import Case
 from app.services.policies.library import published_policies
 from app.services.policies.match import DEFAULT_PLAN, select_policy, service_code_for_match
 from app.services.policies.search import effective_policies

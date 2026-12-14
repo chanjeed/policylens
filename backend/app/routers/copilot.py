@@ -7,14 +7,14 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import copilot_agent
-from ..api_access import Authenticated, Database, deny, record
-from ..api_auth import COOKIE_NAME, Principal, authenticate
+from app.agents.copilot import agent as copilot_agent
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.services.auth import COOKIE_NAME, Principal, authenticate
 from ..presenters import FINAL_STATUSES, active_analysis, case_summary, criteria_projection, redact, utc
-from ..api_schemas import CopilotRequest
-from ..api_tools import ReadTool, policy_summary, run_read_tool, tool_answer
-from ..model_client import AnalysisUnavailable
-from ..models import Analysis, Audit, Case
+from app.schemas import CopilotRequest
+from app.agents.copilot.tools import ReadTool, policy_summary, run_read_tool, tool_answer
+from app.libs.ai.model_client import AnalysisUnavailable
+from app.database.models import Analysis, Audit, Case
 from .shared import require_capability, require_case
 
 

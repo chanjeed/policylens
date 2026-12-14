@@ -1,9 +1,9 @@
 """M11: check four real-model review paths using synthetic policy labels."""
 import json
 
-from app.analysis import analyze_case
-from app.db import engine
-from app.model_client import AnalysisUnavailable
+from app.services.analysis.pipeline import analyze_case
+from app.database.session import engine
+from app.libs.ai.model_client import AnalysisUnavailable
 from evals.run_quality import DATASET, measure
 
 

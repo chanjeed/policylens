@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
-from ...ocr import SourcePage, UnreadableDocument, read_pdf
+from app.libs.ocr import SourcePage, UnreadableDocument, read_pdf
 from app.services.policies.search import Policy, demo_titles, load_policies
 from ...privacy import as_date, known_identifiers, sanitize_text
 

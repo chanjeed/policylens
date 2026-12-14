@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from ..models import Case
+from app.database.models import Case
 from ..privacy import known_identifiers, sanitize_text
 
 

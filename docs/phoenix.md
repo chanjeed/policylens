@@ -73,7 +73,7 @@ Phoenix と API・ワーカーは専用の内部ネットワークで通信す�
 docker ps --format '{{.Names}}' | grep 'ollama-1$'
 cd backend
 POLICYLENS_PHOENIX_ENDPOINT=http://127.0.0.1:6006/v1/traces \
-  .venv/bin/python -m app.resource_monitor --container policylens-ollama-1 --interval 5
+  .venv/bin/python -m app.observability.resource_monitor --container policylens-ollama-1 --interval 5
 ```
 
 標準出力に数値が出たら抽出を開始する。1 回だけ確認する場合は `--once` を付ける。連続計測は Ctrl+C で停止する。送信先が未設定なら標準出力のみ。ローカルの Unix ソケットを使い、対象は `policylens-ollama-1` または `policylens-*-ollama-1` に限る。Docker の取得失敗時には警告を出し、その回の記録を省く。

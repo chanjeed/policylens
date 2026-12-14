@@ -236,7 +236,7 @@ with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as api:
 - `submission_id` は送信単位の重複判定キー。省略時は内容のハッシュを使う。同じ内容の再送では初回の受付時刻を維持する。内容を変えて同じ送信キーを使うと409。
 - `urgency` は `standard`（既定、168時間）または `expedited`（72時間）。期限は初回受付から計算する。
 - `diagnosis_codes` は最大30件。`documents` は最大4件の配列で、各要素に `filename` とPDFをBase64化した `content_base64` を指定する。デコード後の上限は1ファイル40MiB。
-- `estimated_cost` は0〜10,000,000の整数。第二審査の判定に使う。その他の入力制約は[リクエスト定義](../backend/app/api_schemas.py)を参照。
+- `estimated_cost` は0〜10,000,000の整数。第二審査の判定に使う。その他の入力制約は[リクエスト定義](../backend/app/schemas/__init__.py)を参照。
 
 ### FAX申請
 
@@ -424,4 +424,4 @@ Ollama の Function Calling で案件概要、提出履歴、資格確認（模�
 
 ## 実装とテストの参照先
 
-[ルート定義](../backend/app/main.py) ・ [認証と権限](../backend/app/api_auth.py) ・ [レスポンスの生成](../backend/app/api_presenters.py) ・ [受付と判断の業務ルール](../backend/app/workflow.py) ・ [参照ツール](../backend/app/api_tools.py) ・ [APIテスト](../backend/tests/test_api.py) ・ [実モデルを使う画面テスト](../frontend/tests/live-review.mjs)
+[ルート定義](../backend/app/main.py) ・ [認証と権限](../backend/app/services/auth.py) ・ [レスポンスの生成](../backend/app/presenters/__init__.py) ・ [受付と判断の業務ルール](../backend/app/services/cases/decisions.py) ・ [参照ツール](../backend/app/agents/copilot/tools.py) ・ [APIテスト](../backend/tests/api/test_api.py) ・ [実モデルを使う画面テスト](../frontend/tests/live-review.mjs)

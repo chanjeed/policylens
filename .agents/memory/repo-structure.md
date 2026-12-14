@@ -1,8 +1,8 @@
 # Repository structure
 
-backend/app/resource_monitor.py is the optional host-side Ollama CPU and memory sampler.
+backend/app/observability/resource_monitor.py is the optional host-side Ollama CPU and memory sampler.
 
-Shared API and worker tracing lives in backend/app/telemetry.py. See docs/phoenix.md for opt-in local Compose setup and diagnostics.
+Shared API and worker tracing lives in backend/app/observability/telemetry.py. See docs/phoenix.md for opt-in local Compose setup and diagnostics.
 
 ## Purpose
 
@@ -21,17 +21,34 @@ docs/
 backend/
 ├── alembic/
 ├── app/
+│   ├── agents/
+│   ├── cli/
 │   ├── core/
+│   ├── database/
+│   ├── dependencies/
+│   ├── integrations/
+│   ├── libs/
+│   ├── observability/
 │   ├── presenters/
+│   ├── privacy/
 │   ├── routers/
+│   ├── schemas/
 │   ├── services/
 │   └── workers/
 ├── evals/
 └── tests/
+    ├── agents/
+    ├── api/
     ├── bruno/
     ├── bruno-documents/
     ├── bruno-fhir/
-    └── bruno-requests/
+    ├── bruno-requests/
+    ├── evals/
+    ├── integrations/
+    ├── observability/
+    ├── privacy/
+    ├── retrieval/
+    └── services/
 frontend/
 ├── app/
 │   ├── cases/

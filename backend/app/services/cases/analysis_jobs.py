@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...core.errors import WorkflowError
-from ...models import Analysis, Case, Job, now
+from app.database.models import Analysis, Case, Job, now
 from ..audit import audit
 from .common import locked_case
 

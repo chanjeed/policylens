@@ -3,12 +3,13 @@
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from .. import workflow
-from ..api_access import Authenticated, Database, deny, record
+from app.core.errors import WorkflowError
+from app.services.cases import decisions
+from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, case_detail, criteria_projection, redact, utc
-from ..api_schemas import DecisionRequest
-from ..api_tools import ReadTool, policy_summary, run_read_tool
-from ..models import Audit
+from app.schemas import DecisionRequest
+from app.agents.copilot.tools import ReadTool, policy_summary, run_read_tool
+from app.database.models import Audit
 from .shared import require_capability, require_case
 
 
@@ -54,9 +55,9 @@ def decide(case_id: str, body: DecisionRequest, db: Database, principal: Authent
     reference = item.id
     reason = redact(item, body.reason) if body.reason else None
     try:
-        workflow.decide(db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
+        decisions.decide(db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
                         outcome=body.outcome, reason=reason, document_version=body.document_version)
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, "decision", error.code, status=error.status_code, case_id=reference)
     db.commit()
     return case_detail(db, item, principal)

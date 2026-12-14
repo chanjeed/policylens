@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Analysis, Audit, Case, Decision
+from app.database.models import Analysis, Audit, Case, Decision
 from .common import redact, utc
 
 

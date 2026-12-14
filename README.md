@@ -37,7 +37,7 @@ The policy detail response includes `index_status`. Analysis results record `pol
 
 ## Reproduce the review flow
 
-Only for a disposable evaluation database, run `docker compose run --rm --no-deps migrate python -m app.policy_seed --fixtures` after migration to publish 20 labelled synthetic editions and stage up to 10 matching local Medicare PDFs as drafts. This opt-in command uses the test manifest. Skip it to evaluate extraction from PDFs alone.
+Only for a disposable evaluation database, run `docker compose run --rm --no-deps migrate python -m app.cli.policy_seed --fixtures` after migration to publish 20 labelled synthetic editions and stage up to 10 matching local Medicare PDFs as drafts. This opt-in command uses the test manifest. Skip it to evaluate extraction from PDFs alone.
 
 1. Prepare the image-only FAX and matching portal JSON from the tracked fixtures. Run once with a fresh output directory.
 
@@ -53,6 +53,12 @@ Only for a disposable evaluation database, run `docker compose run --rm --no-dep
 4. Switch to **Physician** to reveal identifiers or record a final decision where entitled. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
 
 Provider scope is enforced by the API. The demo has a second provider and a second physician account for controlled access and second-review checks. The clinical deficiency text is a draft. Eligibility and outbound notice delivery are simulated, and the FAX interface is a PDF upload.
+
+## Backend layout
+
+The API and worker still start with `app.main:app` and `python -m app.worker`. From `backend/`, use `python -m app.cli.policy_seed --help` and `python -m app.observability.resource_monitor --help` for the relocated management commands.
+
+API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Import case operations from `app.services.cases` and information request commands from `app.services.information_requests`. The analysis pipeline lives in `app.services.analysis.pipeline`. Database models and sessions live under `app.database`. Tests follow the same feature groups.
 
 ## Implementation and verification
 

@@ -28,7 +28,7 @@ case "$gate" in
     docker compose up --no-build --pull never -d api frontend
     python3 ops/smoke.py --frontend --intake | tee "$evidence/smoke.txt"
     docker compose exec -T api python -m pytest -q \
-      tests/test_core.py tests/test_api.py | tee "$evidence/tests.txt"
+      tests/services/cases/test_core.py tests/api/test_api.py | tee "$evidence/tests.txt"
     ;;
   security)
     for scanner in bandit trivy gitleaks; do
@@ -69,7 +69,7 @@ case "$gate" in
       --report-format json --report-path "$evidence/secrets.json"
     # Use the same Compose file as the VEX check. Privacy tests require migrated pgvector.
     docker compose -f compose.yaml run --rm --pull never --entrypoint python api -m pytest -q -p no:cacheprovider \
-      tests/test_privacy.py tests/test_api.py | tee "$evidence/access-and-privacy.txt"
+      tests/privacy/test_privacy.py tests/api/test_api.py | tee "$evidence/access-and-privacy.txt"
     if (( trivy_failed )); then
       printf '%s\n' "Security gate blocked. Check Trivy reports and scanner logs." >&2
       exit 1
@@ -81,7 +81,7 @@ case "$gate" in
     docker compose exec -T ollama ollama show "${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}" > /dev/null
     docker compose exec -T ollama ollama show "${POLICYLENS_EMBED_MODEL:-all-minilm}" > /dev/null
     docker compose exec -T api python -m pytest -q -p no:cacheprovider \
-      tests/test_quality_report.py tests/test_core.py | tee "$evidence/decision-safety.txt"
+      tests/evals/test_quality_report.py tests/services/cases/test_core.py | tee "$evidence/decision-safety.txt"
     docker compose exec -T api python -m evals.run_extraction \
       --enforce | tee "$evidence/extraction.json"
     # run_quality writes the same JSON to stdout, including failed evaluations.

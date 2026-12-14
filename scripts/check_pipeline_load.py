@@ -15,10 +15,10 @@ from uuid import uuid4
 import httpx
 from sqlalchemy import select
 
-from app.db import SessionLocal
-from app import analysis as pipeline
-from app.models import Analysis, Audit, Case, Job, now
-from app.worker import LEASE_SECONDS, process_once
+from app.database.session import SessionLocal
+from app.services.analysis import pipeline as pipeline
+from app.database.models import Analysis, Audit, Case, Job, now
+from app.workers.processor import LEASE_SECONDS, process_once
 from evals.run_quality import nearest_rank_p95
 
 sys.path.insert(0, "/workspace/scripts")

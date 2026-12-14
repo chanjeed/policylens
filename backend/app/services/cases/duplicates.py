@@ -5,11 +5,11 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from ... import content_match
+from app.services.cases import content_match
 from ...core.constants import URGENCY_HOURS
 from ...core.errors import WorkflowError
 from ...core.time import utc
-from ...models import Case, Document, Submission
+from app.database.models import Case, Document, Submission
 from ..audit import audit
 from .analysis_jobs import queue_analysis
 from .common import locked_case

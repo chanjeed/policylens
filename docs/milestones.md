@@ -95,7 +95,7 @@ ComposeのAPIに合成Eの画像PDFを送信し、202応答とPostgreSQL保存�
 
 ## 15 拒否境界と監査証跡
 
-`docker compose exec -T api python -m pytest -q tests/test_api.py tests/test_privacy.py` で10件合格。他提供者の案件を非表示、受付担当の原本取得と看護師の否認を拒否、失効セッションは401、権限なしの識別子表示を403とし、各拒否イベントの増加を確認した。
+`docker compose exec -T api python -m pytest -q tests/api/test_api.py tests/privacy/test_privacy.py` で10件合格。他提供者の案件を非表示、受付担当の原本取得と看護師の否認を拒否、失効セッションは401、権限なしの識別子表示を403とし、各拒否イベントの増加を確認した。
 
 `docker compose exec -T api python - < scripts/check_document_boundary.py` で合成PDFの承認指示を処理し、実ワーカーのモデル呼び出し記録、document_instruction の拒否、要審査、最終判断なしを確認した。文言検知には限界がある。最終判断の認可はAPIとDBのトランザクションで独立して検査する。
 
@@ -154,7 +154,7 @@ M20で検証した `6638537` の `m20b2` イメージで `FAILED_GATE=clinical b
 
 `087e985` の追跡ファイルを別ディレクトリに展開。オフラインビルドはpnpmキャッシュ不足で停止したため、READMEの通常ビルドでAPIと画面を作成した。空のDB（案件・方針とも0件、`0008_content_match`）、検証専用サブネット、読取専用の既存モデルを使用。pgvector 0.8.2、384次元、7B疎通と20方針の公開、合成200件の整合、FAX・JSON・正解データの生成を確認した。M20のVEXはこのビルドに適用していない。
 
-pytestは113件合格、任意のMedicare PDFを必要とする1件はスキップ。その後ローカル資料を読取専用でマウントし、`tests/test_cms.py` の両テストが合格。Starletteの非推奨警告あり。型検査とChromium受付・追送・権限も合格。合成FAXとポータルJSONを同じ提供者でAPIに提出し、再送の一意性、抽出後の重複候補、受付担当による統合、初回受付・迅速期限維持を確認した。
+pytestは113件合格、任意のMedicare PDFを必要とする1件はスキップ。その後ローカル資料を読取専用でマウントし、`tests/integrations/test_cms.py` の両テストが合格。Starletteの非推奨警告あり。型検査とChromium受付・追送・権限も合格。合成FAXとポータルJSONを同じ提供者でAPIに提出し、再送の一意性、抽出後の重複候補、受付担当による統合、初回受付・迅速期限維持を確認した。
 
 ### 初回の確認
 
@@ -177,17 +177,17 @@ M21〜M25の `m20b2` とM26の `087e985` を区別してリスクを更新した
 
 - M07 の再現は、合成データ用の画面とAPIを起動してリポジトリ直下で `node frontend/tests/browser-smoke.mjs` を実行する。Chromiumで受付担当が不足資料の依頼案を確認し、Documentsから合成PDFを1件追送した。画面に資料が表示され、APIで不足項目から添付が消え、版が1増えた。案件ID・初回受付時刻・期限は不変。コアとAPIの回帰14件も合格した。追送後のAI再判定はM11で検証する。
 
-- `backend/tests/test_core.py` の7テストが通過した。重複、期限優先、リース引き継ぎ、追送後の旧結果の無効化、第二審査、訂正、指定再処理が対象。
+- `backend/tests/services/cases/test_core.py` の7テストが通過した。重複、期限優先、リース引き継ぎ、追送後の旧結果の無効化、第二審査、訂正、指定再処理が対象。
 - キャッシュ済みPostgreSQL 16／pgvectorの一時DBにAlembicを適用した。FAXとJSONのHTTP受付を実行し、案件1件・提出2件・迅速72時間の期限を確認した。ここではFAXの保存までを確認し、Tesseractによる認識精度は別の確認項目とした。
 
 ## 09 マスキングと根拠の回帰
 
-- `backend/tests/test_analysis.py` と `backend/tests/test_privacy.py` の6テストが通過した。版付きPDFの解析、許可されていない引用の拒否、モデル・埋め込みの境界を合成データと記録型テストトランスポートで確認した。
+- `backend/tests/services/analysis/test_analysis.py` と `backend/tests/privacy/test_privacy.py` の6テストが通過した。版付きPDFの解析、許可されていない引用の拒否、モデル・埋め込みの境界を合成データと記録型テストトランスポートで確認した。
 - Tesseractとローカルモデルを使用する実処理、全200ケースの精度、臨床家の評価は別途確認する。
 
 ## 03・08・13–15 受付と審査API
 
-- `backend/tests/test_api.py` で受付・スコープ・監査の回帰を確認した。認証失効、越権アクセス、看護師による否認、受付資料の範囲、識別子の認可を含む。
+- `backend/tests/api/test_api.py` で受付・スコープ・監査の回帰を確認した。認証失効、越権アクセス、看護師による否認、受付資料の範囲、識別子の認可を含む。
 - 保存済みの合成分析を使用したAPIの操作確認で、基準・期限に関する2種の対話、案件内の追加質問、医師の決定を確認した。OCR・モデルから始まる端から端までの確認は実行環境待ち。
 
 ## 02・12 作業台のブラウザ確認

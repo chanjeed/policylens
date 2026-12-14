@@ -9,13 +9,14 @@ from fastapi import APIRouter, File, Response, UploadFile
 from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import select
 
-from .. import workflow
-from ..api_access import Authenticated, Database, deny, record
+from app.core.errors import WorkflowError
+from app.services.cases.documents import add_document
+from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, can_preview_fax, redact
-from ..fax_fields import render_fax_field
-from ..model_client import AnalysisUnavailable
-from ..models import Case, Document
-from ..ocr import UnreadableDocument
+from app.services.documents.fax_fields import render_fax_field
+from app.libs.ai.model_client import AnalysisUnavailable
+from app.database.models import Case, Document
+from app.libs.ocr import UnreadableDocument
 from .shared import parse_identifier, require_capability, require_case, upload_bytes
 
 
@@ -28,11 +29,11 @@ def upload_document(case_id: str, db: Database, principal: Authenticated, file: 
     require_capability(db, principal, "upload", "document_upload", item.id)
     reference = item.id
     try:
-        document = workflow.add_document(
+        document = add_document(
             db, case_id=reference, actor_id=principal.account, actor_role=principal.role,
             filename=file.filename or "clinical-document.pdf", data=upload_bytes(file),
         )
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, "document_upload", error.code, status=error.status_code, case_id=reference)
     db.commit()
     return {"id": document.id, "document_version": document.version}

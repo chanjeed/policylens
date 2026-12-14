@@ -31,9 +31,9 @@ PlaywrightとChromiumを準備し、リポジトリ直下で `POLICYLENS_UI_URL=
 | 項目 | 判定と根拠 |
 | --- | --- |
 | p.5 必須の受付・OCR・重複・期限・審査一覧 | [M26](../milestones.md) で画像FAXとポータルJSONを確認。新規DB、生成資料、追送、期限順、重複統合を検査。 |
-| p.2・5 PHIとアクセス制御 | [APIテスト](../../backend/tests/test_api.py) で他提供者の案件、受付の原本閲覧、看護師の否認、失効したセッション、権限のない識別子表示を拒否し、各監査の増加を確認。[PHIテスト](../../backend/tests/test_privacy.py) でモデル・埋め込み・監査への直接識別子の混入を検査。合成例に限定。 |
+| p.2・5 PHIとアクセス制御 | [APIテスト](../../backend/tests/api/test_api.py) で他提供者の案件、受付の原本閲覧、看護師の否認、失効したセッション、権限のない識別子表示を拒否し、各監査の増加を確認。[PHIテスト](../../backend/tests/privacy/test_privacy.py) でモデル・埋め込み・監査への直接識別子の混入を検査。合成例に限定。 |
 | p.2 文書内指示 | `docker compose exec -T api python - < scripts/check_document_boundary.py` で実モデルに接続。文書内の承認指示を拒否し、拒否監査・要審査・最終判断なしを確認。 |
-| p.3・5 方針検索、引用、判断、対話 | 20方針を公開。上記2問と医師役の判断が合格。[コアテスト](../../backend/tests/test_core.py) は高額案件の別医師による第二審査を確認。精度は旧版の[合成200件](m21-clinical.json)であり、現行版や医師ラベルへの一般化は未検証。 |
+| p.3・5 方針検索、引用、判断、対話 | 20方針を公開。上記2問と医師役の判断が合格。[コアテスト](../../backend/tests/services/cases/test_core.py) は高額案件の別医師による第二審査を確認。精度は旧版の[合成200件](m21-clinical.json)であり、現行版や医師ラベルへの一般化は未検証。 |
 | p.2・5 配布シード | 未受領。M16の修正報告と独立確認が必要。[M20の依存関係評価](m20-security.md)とは別の提出項目。 |
 | p.3・5 リリース検査 | [ワークフロー](../../.github/workflows/release.yml)・[M22のローカル結果](m22-local.json)。旧版の3ゲートで失敗と合格を確認。実CIの実行URLと昇格停止・再実行の証跡は保留。[M26ビルドの90件](m27-scope.json)はVEX適用範囲外。 |
 | p.3・5 障害対応・性能 | [停止時](m23-ocr-outage.json)・[同一2件の復旧](m24-ocr-recovery.json)・[工程別P95](m25-timed.json)。短時間の障害と小規模負荷。本番ピーク、200ページ、可用性、15分の切り戻しは未検証。 |

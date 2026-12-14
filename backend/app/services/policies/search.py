@@ -13,10 +13,10 @@ from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
 
-from app import embedding
-from app.model_client import AnalysisUnavailable, OllamaClient
+from app.libs.ai import embedding
+from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.privacy import as_date, dataset_root, sanitize_text
-from app.telemetry import span
+from app.observability.telemetry import span
 
 TOKEN = re.compile(r"[a-z0-9]+", re.I)
 STOP = set("the a an for of and or to this that with in on is was it which at its be".split())
@@ -170,7 +170,7 @@ def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
     from sqlalchemy.exc import SQLAlchemyError
 
     try:
-        from app.db import engine
+        from app.database.session import engine
 
         values = []
         parameters = {"qvec": _vector(query_vector)}

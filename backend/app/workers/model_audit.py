@@ -2,7 +2,7 @@
 
 import re
 
-from ..workflow import audit
+from app.services.audit import audit
 
 MASKED_PROMPT_LABELS = {
     "coverage criteria assessment with clinical evidence omitted",

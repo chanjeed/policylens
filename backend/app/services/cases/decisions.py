@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ...core.constants import FINAL_STATUSES, REVIEW_OUTCOMES
 from ...core.errors import WorkflowError
-from ...models import Analysis, Case, Decision
+from app.database.models import Analysis, Case, Decision
 from ..audit import audit
 from .common import locked_case, require_no_pending_request
 

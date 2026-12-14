@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from ..api_auth import Principal
-from ..models import Case
+from app.services.auth import Principal
+from app.database.models import Case
 from ..privacy import known_identifiers, sanitized_value
 
 

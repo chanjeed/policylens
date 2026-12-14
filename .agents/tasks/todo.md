@@ -1,5 +1,24 @@
 # PolicyLens の実装
 
+## Backend 配置整理 ExecPlan
+
+### Purpose and Progress
+変更先を機能から探せるようにする。外部 API、DB 定義、データ参照先、既存の Phoenix 作業を維持する。
+- [x] 2026-12-14 変更前の OpenAPI、PostgreSQL 定義、標準パスを /tmp/policylens-layout2.json に記録。188 passed, 1 skipped。
+- [x] backend/app の起動処理以外を機能別パッケージに移し、テストと利用箇所を更新した。
+- [x] 変更前との比較、全テスト、CLI と資料の確認を完了した。
+
+### Context, Plan and Interfaces
+main.py と worker.py を起動用に維持。DB と認証モデルを database に集約し、Alembic に登録。機能ごとの services、agents、libs、integrations、observability を利用し、旧 workflow と api_presenters の参照を置換。管理 CLI は app.cli.policy_seed と app.observability.resource_monitor に移行する。
+
+### Validation and Recovery
+backend で python -m pytest -q と各 CLI の --help を実行し、変更前と同じテスト結果、app.openapi() と Base.metadata の一致を確認する。失敗時は該当モジュールの依存とパスを確認し個別に再試験する。
+
+### Decision Log and Review
+2026-12-14 画面の案内とブラウザ試験の参照を維持するため FHIR サンプルは元の場所に残した。
+
+統合検証ではネットワークを切った既存 Docker イメージにローカル依存を読み取り専用で追加し、変更前後とも188件成功、実モデル1件スキップ、TestClient 非推奨警告1件。OpenAPI 全31パス、PostgreSQL 向け11テーブルとインデックスの生成 SQL、標準パスが一致。SQLite で Alembic head、全100モジュールの import、3つの CLI の --help、資料リンク、運用シェル構文、git diff --check を確認。実 PostgreSQL 接続は未検証。
+
 ## Phoenix Phase 4 ExecPlan
 
 ### Progress

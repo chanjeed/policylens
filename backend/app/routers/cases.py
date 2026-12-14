@@ -3,11 +3,12 @@
 from fastapi import APIRouter
 from sqlalchemy import case as sql_case, select
 
-from .. import workflow
-from ..api_access import Authenticated, Database, deny, record
+from app.core.errors import WorkflowError
+from app.services.cases import analysis_jobs
+from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
-from ..api_schemas import AnalysisRetry
-from ..models import Case, InformationRequest
+from app.schemas import AnalysisRetry
+from app.database.models import Case, InformationRequest
 from .shared import require_capability, require_case
 
 
@@ -64,9 +65,9 @@ def retry_analysis(case_id: str, body: AnalysisRetry, db: Database, principal: A
     item = require_case(db, principal, case_id, "analysis_retry")
     require_capability(db, principal, "retry_analysis", "analysis_retry", item.id)
     try:
-        workflow.retry_analysis(db, case_id=item.id, document_version=body.document_version,
+        analysis_jobs.retry_analysis(db, case_id=item.id, document_version=body.document_version,
                                 actor_id=principal.account, actor_role=principal.role)
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, "analysis_retry", error.code, status=error.status_code, case_id=item.id)
     db.commit()
     return {"analysis_status": "queued", "document_version": body.document_version}

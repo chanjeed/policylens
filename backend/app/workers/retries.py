@@ -5,8 +5,10 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Case, Job, now
-from ..workflow import FINAL_STATUSES, audit, requeue_job
+from app.database.models import Case, Job, now
+from app.core.constants import FINAL_STATUSES
+from app.services.audit import audit
+from app.services.cases.analysis_jobs import requeue_job
 from .leases import MAX_ATTEMPTS, claimed_rows, is_stale, release
 
 

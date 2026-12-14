@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
 from app.services.analysis.intake import META_TEXT
-from app.model_client import AnalysisUnavailable, InferenceTimeout, OllamaClient
-from app.models import PolicyVersion, now
-from app.ocr import UnreadableDocument, read_pdf
+from app.libs.ai.model_client import AnalysisUnavailable, InferenceTimeout, OllamaClient
+from app.database.models import PolicyVersion, now
+from app.libs.ocr import UnreadableDocument, read_pdf
 from app.services.policies.search import demo_titles
 from app.privacy import DATE, as_date, sanitize_text
-from app.telemetry import span
+from app.observability.telemetry import span
 from app.services.audit import audit
 
 EXTRACTION_LEASE = timedelta(minutes=15)

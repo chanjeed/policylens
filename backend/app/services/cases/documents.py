@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from ...core.constants import FINAL_STATUSES
 from ...core.errors import WorkflowError
-from ...documents import document_identity, safe_filename
-from ...models import Case, Document
+from app.services.documents.validation import document_identity, safe_filename
+from app.database.models import Case, Document
 from ..audit import audit
 from .analysis_jobs import queue_analysis
 from .common import locked_case, require_no_pending_request

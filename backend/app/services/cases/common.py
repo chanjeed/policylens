@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...core.errors import WorkflowError
-from ...models import Case
+from app.database.models import Case
 
 
 def locked_case(db: Session, case_id: str) -> Case:

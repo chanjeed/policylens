@@ -9,8 +9,8 @@ import json
 import httpx
 from sqlalchemy import text
 
-from app.db import engine
-from app.model_client import OllamaClient
+from app.database.session import engine
+from app.libs.ai.model_client import OllamaClient
 
 
 with engine.connect() as db:

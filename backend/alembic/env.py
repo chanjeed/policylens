@@ -2,8 +2,8 @@
 
 from alembic import context
 
-from app import api_auth, models  # noqa: F401 — register model tables
-from app.db import Base, engine
+from app.database import models  # noqa: F401 — register model tables
+from app.database.session import Base, engine
 
 
 if context.is_offline_mode():

@@ -9,12 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ... import content_match
+from app.services.cases import content_match
 from ...core.constants import FINAL_STATUSES, URGENCY_HOURS
 from ...core.errors import WorkflowError
 from ...core.time import utc
-from ...documents import MAX_PORTAL_DOCUMENTS, document_identity, portal_document, safe_filename
-from ...models import Case, Document, Submission, now
+from app.services.documents.validation import MAX_PORTAL_DOCUMENTS, document_identity, portal_document, safe_filename
+from app.database.models import Case, Document, Submission, now
 from ..audit import audit
 from .analysis_jobs import queue_analysis
 from .common import locked_case, require_no_pending_request

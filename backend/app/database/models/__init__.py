@@ -1,0 +1,13 @@
+"""Register all mapped classes for the API, worker and Alembic."""
+
+from app.database.models.auth import APIAuthState
+from app.database.models.cases import Case, Document, InformationRequest, Submission
+from app.database.models.common import new_id, now
+from app.database.models.policies import PolicyChunk, PolicyVersion, Vector
+from app.database.models.review import Analysis, Audit, Decision, Job
+
+__all__ = [
+    "APIAuthState", "Analysis", "Audit", "Case", "Decision", "Document",
+    "InformationRequest", "Job", "PolicyChunk", "PolicyVersion", "Submission",
+    "Vector", "new_id", "now",
+]

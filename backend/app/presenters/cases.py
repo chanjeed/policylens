@@ -6,11 +6,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import content_match
-from ..api_auth import Principal, demo_fax_preview_enabled
-from ..models import Case, Document, Job
+from app.services.cases import content_match
+from app.services.auth import Principal, demo_fax_preview_enabled
+from app.database.models import Case, Document, Job
 from ..privacy import known_identifiers
-from ..request_suggestions import request_suggestions
+from app.services.information_requests.suggestions import request_suggestions
 from .common import FINAL_STATUSES, redact, utc
 from .fields import DOCUMENT_FIELDS, VISIBLE_GAPS, field_projection
 from .information_requests import exchanges

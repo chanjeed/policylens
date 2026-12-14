@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app.db import engine
+from app.database.session import engine
 from app.main import app
 from app.services.policies.search import Passage, rank_passages
 

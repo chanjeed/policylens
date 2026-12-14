@@ -10,15 +10,15 @@ import os
 from sqlalchemy import exists, or_, select, text, update
 from sqlalchemy.orm import Session
 
-from app import embedding
+from app.libs.ai import embedding
 from app.services.analysis.passages import MAX_PASSAGES, PASSAGE_LENGTH, policy_passages
-from app.model_client import AnalysisUnavailable, OllamaClient
-from app.models import PolicyChunk, PolicyVersion, now
+from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
+from app.database.models import PolicyChunk, PolicyVersion, now
 from app.services.policies.search import (
     Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, embedding_functions, fuse, tokens,
 )
 from app.services.audit import audit
-from app.telemetry import span
+from app.observability.telemetry import span
 
 logger = logging.getLogger(__name__)
 

@@ -5,11 +5,11 @@ import os
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 
-from ..api_access import Authenticated, Database, deny, record
-from ..api_auth import (
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.services.auth import (
     COOKIE_NAME, SESSION_SECONDS, Principal, authenticate, demo_accounts_enabled, end_sessions, start_session,
 )
-from ..api_schemas import SessionRequest
+from app.schemas import SessionRequest
 
 
 router = APIRouter()

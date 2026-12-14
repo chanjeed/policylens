@@ -6,11 +6,14 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from .. import document_requirements, fhir, workflow
-from ..api_access import Authenticated, Database, deny, record
-from ..api_auth import Principal
+from app.services.documents import requirements as document_requirements
+from app.integrations import fhir
+from app.core.errors import WorkflowError
+from app.services.cases.intake import intake_fax, intake_json
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.services.auth import Principal
 from ..presenters import case_summary
-from ..api_schemas import PortalRequest, Reference
+from app.schemas import PortalRequest, Reference
 from .shared import require_capability, upload_bytes
 
 
@@ -39,9 +42,9 @@ def required_documents(
 def submit_json(body: PortalRequest, db: Database, principal: Authenticated) -> dict:
     provider_id = _submitter(db, principal, body.provider_id or principal.provider_id or body.provider_npi)
     try:
-        item = workflow.intake_json(db, provider_id=provider_id, actor_id=principal.account,
-                                    actor_role=principal.role, payload=body.payload())
-    except workflow.WorkflowError as error:
+        item = intake_json(db, provider_id=provider_id, actor_id=principal.account,
+                           actor_role=principal.role, payload=body.payload())
+    except WorkflowError as error:
         deny(db, principal, "submit", error.code, status=error.status_code)
     db.commit()
     return case_summary(item)
@@ -55,12 +58,12 @@ def submit_fhir(body: fhir.RequestBundle, db: Database, principal: Authenticated
         resources = fhir.Resources(body)
         payload = resources.payload(body.identifier)
         sender = _submitter(db, principal, payload["provider_id"])
-        item = workflow.intake_json(
+        item = intake_json(
             db, provider_id=sender, actor_id=principal.account, actor_role=principal.role,
             payload=payload, channel="fhir",
         )
         receipt = fhir.receipt(item, resources.claim)
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, "submit", error.code, status=error.status_code)
     db.commit()
     return JSONResponse(receipt, media_type="application/fhir+json", headers={"Location": f"/api/cases/{item.id}"})
@@ -75,11 +78,11 @@ def submit_fax(
 ) -> dict:
     sender = _submitter(db, principal, provider_id)
     try:
-        item = workflow.intake_fax(
+        item = intake_fax(
             db, provider_id=sender, actor_id=principal.account, actor_role=principal.role,
             filename=file.filename or "fax.pdf", data=upload_bytes(file), external_id=external_id, urgency=urgency,
         )
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, "submit", error.code, status=error.status_code)
     db.commit()
     return case_summary(item)

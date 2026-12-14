@@ -5,9 +5,9 @@ from collections.abc import Callable
 from time import perf_counter
 from typing import NamedTuple
 
-from ... import embedding
-from ...telemetry import span
-from ...model_client import AnalysisUnavailable, Audit, OllamaClient
+from app.libs.ai import embedding
+from app.observability.telemetry import span
+from app.libs.ai.model_client import AnalysisUnavailable, Audit, OllamaClient
 from app.services.policies.search import Passage, Policy, embedding_functions, rank_passages, rank_with_queries
 from ...privacy import sanitize_text
 from .passages import MAX_PASSAGES, _load_rules

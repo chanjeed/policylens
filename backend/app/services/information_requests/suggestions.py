@@ -1,0 +1,104 @@
+"""Internal review aids. No model calls, state changes or automatic requests."""
+
+from hashlib import sha256
+import json
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.services.auth import Principal, demo_accounts_enabled
+from app.services.policies.match import DEFAULT_PLAN
+from app.database.models import Case, Document
+from app.services.policies.library import published_policies
+from app.services.policies.search import Criterion, Policy, policy_candidates
+from app.core.constants import FINAL_STATUSES
+
+
+def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = False,
+          policy: Policy | None = None, rule: Criterion | None = None, source: str | None = None) -> dict:
+    item = {
+        "kind": kind, "label": label, "message": message, "requires_pdf": requires_pdf,
+        **({"source": source} if source else {}),
+        "policy_id": policy.id if policy else None, "policy_page": rule.page if rule else None,
+        "criterion_id": rule.id if rule else None,
+    }
+    if message and kind != "internal":
+        edition = [policy.version, policy.path] if policy else []
+        item["suggestion_id"] = sha256(json.dumps([item, edition], sort_keys=True).encode()).hexdigest()
+    return item
+
+
+def request_suggestions(db: Session, case: Case, result: dict, principal: Principal) -> list[dict]:
+    """Use only the current document version's analysis supplied by the presenter."""
+    if case.status in FINAL_STATUSES | {"partial", "withdrawn", "pended_info", "awaiting_second_review"}:
+        return []
+    clinical = principal.role in {"nurse", "physician"} and principal.permits("review_documents")
+    if not clinical and principal.role != "intake":
+        return []
+
+    attached = db.scalar(select(Document.id).where(Document.case_id == case.id).limit(1)) is not None
+    items = []
+    if not attached and {"attachment", "attachments", "documents"}.intersection(case.missing_fields):
+        items.append(_item(
+            "administrative", "No supporting PDF attached",
+            "Please provide the supporting records for this prior authorization request as a PDF.",
+            requires_pdf=True, source="administrative",
+        ))
+    if not clinical:
+        return items
+    if attached:
+        if not result:
+            return [_item("internal", "Check analysis status and review the submitted files before requesting records.")]
+        flags = set(result.get("review_flags", [])) - {"public_policy_review_required"}
+        if flags or not result.get("pages") or "attachments" in result.get("missing_fields", []):
+            return [_item("internal", "Check document readability and review flags before requesting records.")]
+        if not result.get("model_calls") or not result.get("criteria"):
+            return [_item("internal", "Verify the applicable policy and review the submitted records manually.")]
+    elif not items:
+        return []
+
+    plan_id = case.plan_id
+    if not plan_id:
+        if not (attached and demo_accounts_enabled() and (result.get("policy") or {}).get("plan_id") == DEFAULT_PLAN):
+            return items + [_item("internal", "Verify the missing plan ID before selecting clinical records.")]
+        plan_id = DEFAULT_PLAN
+        items.append(_item("internal", f"Plan ID missing. Analysis used the demo plan {plan_id}. Verify the plan before sending."))
+    matches = policy_candidates(
+        plan_id=plan_id, service_code=case.service_code, received_at=case.received_at.isoformat(),
+        policies=published_policies(db),
+    )
+    if case.policy_id:
+        matches = [p for p in matches if p.id.casefold() == case.policy_id.casefold()]
+    selected = result.get("policy") or {}
+    if len(matches) != 1 or ((attached or selected) and (
+        selected.get("id"), selected.get("version"), selected.get("path")
+    ) != (matches[0].id, matches[0].version, matches[0].path)):
+        return items + [_item("internal", "Confirm the applicable policy and edition before selecting documents.")]
+
+    policy = matches[0]
+    findings = {row["criterion_id"]: row for row in result.get("criteria", [])}
+    seen = set()
+    for rule in policy.criteria:
+        finding = findings.get(rule.id, {})
+        if attached:
+            if finding.get("result") in {"met", "not_met"}:
+                continue
+            if finding.get("result") != "unclear" or finding.get("citation"):
+                items.append(_item("internal", "Review this criterion and its evidence for ambiguity or conflict.",
+                                   policy=policy, rule=rule))
+                continue
+        if not rule.required_documents:
+            items.append(_item("internal", "Check the policy for acceptable evidence.", policy=policy, rule=rule))
+        for raw in rule.required_documents:
+            name = " ".join(raw.split())
+            if not name or name.casefold() in seen:
+                continue
+            seen.add(name.casefold())
+            message = (
+                f"To complete our review, please send the {name}. "
+                "If you already submitted it, please tell us the document name and page number."
+                if attached else f"To complete our review, please send the {name} as a PDF."
+            )
+            items.append(_item("clinical", name, message, requires_pdf=not attached, policy=policy, rule=rule,
+                               source="analysis" if attached else "policy"))
+    return items

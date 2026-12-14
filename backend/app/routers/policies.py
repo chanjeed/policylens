@@ -14,13 +14,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.services.analysis.passages import MAX_PASSAGES, policy_passages
-from app.api_access import Authenticated, Database, deny, record
-from app.api_auth import Principal
-from app.documents import MAX_DOCUMENT_BYTES, document_identity, safe_filename
-from app.model_client import AnalysisUnavailable, OllamaClient
-from app.models import Audit, PolicyVersion
-from app.ocr import MAX_PAGES
-from app.telemetry import span
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.services.auth import Principal
+from app.services.documents.validation import MAX_DOCUMENT_BYTES, document_identity, safe_filename
+from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
+from app.database.models import Audit, PolicyVersion
+from app.libs.ocr import MAX_PAGES
+from app.observability.telemetry import span
 from app.services.policies.extraction import EXTRACTION_LEASE
 from app.services.policies.index import index_status, search_index
 from app.services.policies.library import Definition, Source, blank_definition, publish

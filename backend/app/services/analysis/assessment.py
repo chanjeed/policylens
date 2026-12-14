@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...model_client import Audit, OllamaClient
+from app.libs.ai.model_client import Audit, OllamaClient
 from app.services.policies.search import Passage, Policy
 from .passages import _normalized
 

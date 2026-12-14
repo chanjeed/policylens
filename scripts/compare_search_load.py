@@ -5,9 +5,9 @@ from uuid import uuid4
 
 import httpx
 
-from app.analysis import _policy_passages
-from app.db import engine
-from app.model_client import OllamaClient
+from app.services.analysis.pipeline import _policy_passages
+from app.database.session import engine
+from app.libs.ai.model_client import OllamaClient
 from app.services.policies.search import load_policies, rank_passages
 from app.privacy import dataset_root
 from evals.run_quality import nearest_rank_p95

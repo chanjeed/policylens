@@ -5,8 +5,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..api_auth import Principal
-from ..models import Case, InformationRequest
+from app.services.auth import Principal
+from app.database.models import Case, InformationRequest
 from .common import FINAL_STATUSES, utc
 
 

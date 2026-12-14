@@ -1,0 +1,288 @@
+"""Policy library authorization, review, version selection and worker integration."""
+
+from base64 import b64encode
+from uuid import uuid4
+
+import httpx
+from sqlalchemy import select
+
+from app.database.session import SessionLocal, engine
+from app.libs.ai.model_client import AnalysisUnavailable
+from app.database.models import Analysis, Audit, PolicyChunk, PolicyVersion, now
+from app.services.policies.index import process_index_once, search_index
+from app.services.policies.extraction import process_policy_once
+from app.services.policies.library import published_policies
+from app.services.policies.search import policy_candidates
+from app.cli.policy_seed import seed_policies
+from app.privacy import dataset_root
+from app.workers.processor import process_once
+
+
+PDF = dataset_root() / "synthetic_policies/pdf/SYN-001_v1_Lumbar_MRI.pdf"
+RULE = {
+    "source": "public", "plan_id": "TEST-PLAN", "policy_id": "TEST-LUMBAR", "title": "Lumbar MRI",
+    "service_codes": ["TEST-MRI"], "version": "1", "effective_date": "2025-01-01",
+    "service_type": "imaging", "criteria": [{"id": "C1", "text": "Requested service is Lumbar MRI.", "page": 3}],
+}
+
+
+def upload(admin):
+    response = admin.post("/api/policies", data={"source": "public"}, files={"file": (PDF.name, PDF.read_bytes())})
+    assert response.status_code == 202
+    assert response.json()["status"] == "pending"
+    return "/api/policies/" + response.json()["id"]
+
+
+def test_admin_and_case_access_are_separate(user):
+    admin = user("systemadmin")
+    nurse = user("nurse")
+    case = user("intake").post("/api/intakes/json", json={"external_id": str(uuid4())}).json()
+    assert admin.get("/api/cases").status_code == 403
+    assert admin.get("/api/cases/" + case["id"]).status_code == 403
+    assert admin.post("/api/intakes/json", json={}).status_code == 403
+    assert nurse.get("/api/policies").status_code == 403
+    path = upload(admin)
+    assert admin.get(path + "/pdf").content == PDF.read_bytes()
+    assert nurse.get(path + "/pdf").status_code == 403
+    assert nurse.post(path + "/publish", json={"revision": 1, "confirmed": True}).status_code == 403
+    assert admin.post("/api/policies", data={"source": "public"}, files={"file": ("bad.pdf", b"bad")}).status_code == 422
+
+
+def test_policy_progress_and_timeout(sessions, user, monkeypatch):
+    admin = user("systemadmin")
+    path = upload(admin)
+    stages = []
+
+    def timeout(*args, **kwargs):
+        detail = admin.get(path).json()
+        item = admin.get("/api/policies").json()["policies"][0]
+        for field in ("extraction_started_at", "extraction_stage", "extraction_stage_started_at"):
+            assert detail[field] == item[field]
+        assert "estimated_duration_seconds" not in item
+        stages.append(item["extraction_stage"])
+        raise httpx.ReadTimeout("test timeout")
+
+    monkeypatch.setattr("app.libs.ai.model_client.OllamaClient._attempt", timeout)
+    assert process_policy_once(sessions)
+    assert stages == ["analyzing", "retrying"]
+    draft = admin.get(path).json()
+    assert draft["error_code"] == "suggestions_timeout"
+    assert "extraction_stage" not in draft
+
+
+def test_policy_progress_estimate_uses_only_completed_durations(sessions, user, monkeypatch):
+    admin = user("systemadmin")
+    path = upload(admin)
+    with sessions.begin() as db:
+        for seconds in (30, 65, 150, 300):
+            db.add(Audit(actor_id="analysis-worker", actor_role="system", action="policy_extract",
+                         outcome="completed" if seconds < 300 else "suggestions_timeout",
+                         details={"duration_seconds": seconds}))
+
+    def extract(pages, **kwargs):
+        assert admin.get(path).json()["estimated_duration_seconds"] == 65
+        return RULE
+
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", extract)
+    assert process_policy_once(sessions)
+    assert "estimated_duration_seconds" not in admin.get(path).json()
+
+
+def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise AnalysisUnavailable("Offline test")
+
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", unavailable)
+    monkeypatch.setattr("app.routers.policies.OllamaClient.embed", unavailable)
+    admin = user("systemadmin")
+    path = upload(admin)
+    assert process_policy_once(sessions)
+    draft = admin.get(path).json()
+    assert draft["status"] == "draft" and draft["error_code"] == "suggestions_unavailable"
+    assert "Lumbar" in draft["pages"][0]
+    assert admin.post(path + "/search", json={"query": "Lumbar"}).json()["hits"]
+    revision = {"revision": draft["revision"]}
+    assert admin.post(path + "/publish", json={**revision, "confirmed": True}).status_code == 422
+    assert admin.post(path + "/retry", json=revision).status_code == 202
+    assert process_policy_once(sessions)
+    assert admin.put(path, json={**revision, "definition": RULE}).status_code == 409
+    revision = {"revision": admin.get(path).json()["revision"]}
+    bad_page = {**RULE, "criteria": [{**RULE["criteria"][0], "page": 199}]}
+    assert admin.put(path, json={**revision, "definition": bad_page}).status_code == 422
+    saved = admin.put(path, json={**revision, "definition": RULE}).json()
+    revision = {"revision": saved["revision"]}
+    assert admin.post(path + "/publish", json={**revision, "confirmed": False}).status_code == 422
+    with sessions() as db:
+        assert not published_policies(db)
+    result = admin.post(path + "/publish", json={**revision, "confirmed": True}).json()
+    assert result["status"] == "published"
+    assert admin.put(path, json={"revision": result["revision"], "definition": RULE}).status_code == 409
+    retired = admin.post(path + "/retire", json={"revision": result["revision"]}).json()
+    assert retired["status"] == "retired"
+    with sessions() as db:
+        assert not published_policies(db)
+    assert admin.post(path + "/publish", json={"revision": retired["revision"], "confirmed": True}).status_code == 200
+    assert {e["action"] for e in admin.get(path).json()["history"]} >= {
+        "policy_upload", "policy_extract", "policy_publish", "policy_retire", "policy_edit",
+    }
+
+
+def test_worker_sees_current_version_and_preserves_old_results(sessions, user, monkeypatch):
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
+    admin, intake = user("systemadmin"), user("intake")
+
+    def review(fields):
+        path = upload(admin)
+        assert process_policy_once(sessions)
+        draft = admin.get(path).json()
+        saved = admin.put(path, json={"revision": draft["revision"], "definition": fields}).json()
+        return admin.post(path + "/publish", json={"revision": saved["revision"], "confirmed": True})
+
+    def analyze():
+        response = intake.post("/api/intakes/json", json={
+            "external_id": str(uuid4()), "plan_id": "TEST-PLAN", "service_code": "TEST-MRI",
+        })
+        assert response.status_code == 202
+        assert process_once(sessions)
+        with sessions() as db:
+            return db.scalar(select(Analysis).where(Analysis.case_id == response.json()["id"]))
+
+    assert analyze().result["policy"] is None
+    assert review(RULE).status_code == 200
+    old = analyze()
+    assert old.result["policy"]["version"] == "1"
+    assert "public_policy_review_required" in old.result["review_flags"]
+    assert review(RULE).json()["detail"] == "duplicate_version"
+    assert review({**RULE, "version": "2"}).json()["detail"] == "duplicate_effective_date"
+    current = review({**RULE, "version": "2", "effective_date": "2025-03-01"}).json()
+    assert analyze().result["policy"]["version"] == "2"
+    with sessions() as db:
+        candidates = policy_candidates(policies=published_policies(db), plan_id="TEST-PLAN",
+                                       service_code="TEST-MRI", received_at="2025-02-01")
+        assert [p.version for p in candidates] == ["1"]
+        assert db.get(Analysis, old.id).result["policy"]["version"] == "1"
+    assert admin.post(f"/api/policies/{current['id']}/retire", json={"revision": current["revision"]}).is_success
+    assert analyze().result["policy"]["version"] == "1"
+
+
+def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
+    monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
+    admin = user("systemadmin")
+    path = upload(admin)
+    assert process_policy_once(sessions)
+    revision = admin.get(path).json()["revision"]
+    assert admin.post(path + "/publish", json={"revision": revision, "confirmed": True}).is_success
+
+    excerpts = []
+
+    def record_request(self, schema, *, payload, **kwargs):
+        excerpts.extend(payload["criteria"][0]["policy_excerpts"])
+        return schema(findings=[])
+
+    monkeypatch.setattr("app.libs.ai.model_client.OllamaClient.generate", record_request)
+    batches = []
+
+    def embed(self, texts, **kwargs):
+        batches.append(texts)
+        return [[0.5, 0.5] for text in texts]
+
+    monkeypatch.setattr("app.libs.ai.model_client.OllamaClient.embed", embed)
+    assert admin.get(path).json()["index_status"] == "queued"
+    assert process_index_once(sessions)
+    assert not process_index_once(sessions)
+    assert admin.get(path).json()["index_status"] == "ready"
+    batches.clear()
+    assert admin.post(path + "/search", json={"query": "Lumbar"}).json()["mode"] == "Hybrid · saved index"
+    assert batches == [["Lumbar"]]
+    batches.clear()
+    clinical = dataset_root() / "synthetic_policies/evaluation/attachments/CASE-SYN-001-A.pdf"
+    request = user("intake").post("/api/intakes/json", json={
+        "external_id": str(uuid4()), "plan_id": "TEST-PLAN", "service_code": "TEST-MRI",
+        "documents": [{"filename": clinical.name, "content_base64": b64encode(clinical.read_bytes()).decode()}],
+    })
+    assert request.status_code == 202
+    assert process_once(sessions)
+    assert "Verification of the request" in " ".join(excerpts)
+    assert len(batches) == 1
+    assert "Verification of the request" not in str(batches)
+    with sessions() as db:
+        result = db.scalars(select(Analysis)).one().result
+        assert result["policy_search"] == "indexed"
+        assert result["criteria"][0]["policy_page"] == 3
+        assert result["recommendation"] == "manual_review"
+
+
+def test_seed_preserves_edits_and_stages_cms(sessions):
+    with sessions.begin() as db:
+        count = seed_policies(db, dataset_root())
+        assert count >= 20 and len(published_policies(db)) == 20
+        rows = db.scalars(select(PolicyVersion)).all()
+        drafts = [r for r in rows if r.definition["source"] == "cms"]
+        assert all(r.status == "draft" and r.pages for r in drafts)
+        first = next(r for r in rows if r.status == "published")
+        first.status, first.effective_key = "retired", None
+    with sessions.begin() as db:
+        assert seed_policies(db, dataset_root()) == 0
+        assert len(published_policies(db)) == 19
+
+
+def test_retry_retirement_and_model_change(sessions, user, monkeypatch):
+    admin = user("systemadmin")
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
+    path = upload(admin)
+    assert process_policy_once(sessions)
+    assert not process_index_once(sessions)
+    draft = admin.get(path).json()
+    published = admin.post(path + "/publish", json={"revision": draft["revision"], "confirmed": True}).json()
+
+    def offline(self, texts, **kwargs):
+        raise AnalysisUnavailable("Offline")
+
+    monkeypatch.setattr("app.libs.ai.model_client.OllamaClient.embed", offline)
+    assert process_index_once(sessions)
+    assert not process_index_once(sessions)
+    assert admin.get(path).json()["index_status"] == "retrying"
+    with sessions.begin() as db:
+        assert db.scalar(select(PolicyChunk)) is None
+        db.get(PolicyVersion, draft["id"]).index_due_at = now()
+    monkeypatch.setattr("app.libs.ai.model_client.OllamaClient.embed", lambda self, texts, **kw: [[1., 0.] for _ in texts])
+    assert process_index_once(sessions)
+    with sessions() as db:
+        hits = search_index(db, draft["id"], ["request"], [[1., 0.]], pages={3})[0]
+        assert hits and {hit.page for hit in hits} == {3}
+        assert search_index(db, "other-edition", ["request"], [[1., 0.]]) is None
+        assert search_index(db, draft["id"], ["request"], [[1., 0.]], pages={199}) is None
+    monkeypatch.setenv("POLICYLENS_EMBED_MODEL", "another-model")
+    assert admin.get(path).json()["index_status"] == "queued"
+    assert process_index_once(sessions)
+    assert admin.get(path).json()["index_status"] == "ready"
+    revision = admin.get(path).json()["revision"]
+    assert revision == published["revision"] + 1  # Only the test's ORM update advanced the revision.
+    retired = admin.post(path + "/retire", json={"revision": revision}).json()
+    assert admin.get(path).json()["index_status"] == "inactive"
+    assert not process_index_once(sessions)
+    assert admin.post(path + "/publish", json={"revision": retired["revision"], "confirmed": True}).is_success
+    assert admin.get(path).json()["index_status"] == "ready"
+    assert not process_index_once(sessions)
+
+
+def test_saved_ranking_with_configured_database(sessions):
+    # Exercise native pgvector in the migrated Compose test DB. Closing this
+    # session rolls back both test editions without modifying the catalog.
+    from app.services.policies.index import profile
+
+    factory = SessionLocal if engine.dialect.name == "postgresql" else sessions
+    with factory() as db:
+        for label in ("other", "target"):
+            row = PolicyVersion(filename="sample.pdf", data=b"", definition={}, pages=[], status="published")
+            db.add(row)
+            db.flush()
+            for i, body in enumerate(("signed referral", "clinical history")):
+                db.add(PolicyChunk(edition=row.id, ordinal=i, profile=profile(), page=i + 1,
+                                   body=label + " " + body, embedding=[[1., 0.], [0., 1.]][i]))
+        db.flush()
+        for mode in ("fts", "bm25"):
+            hits = search_index(db, row.id, ["referral", "history"], [[1., 0.], [0., 1.]], mode=mode)
+            assert [group[0].text for group in hits] == ["target signed referral", "target clinical history"]
+            assert all(hit.document_id == row.id for group in hits for hit in group)

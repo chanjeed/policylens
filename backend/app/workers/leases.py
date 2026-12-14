@@ -7,8 +7,10 @@ from threading import Event
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
-from ..models import Case, Job, new_id, now
-from ..workflow import FINAL_STATUSES, audit, utc
+from app.database.models import Case, Job, new_id, now
+from app.core.constants import FINAL_STATUSES
+from app.core.time import utc
+from app.services.audit import audit
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4

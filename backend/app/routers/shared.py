@@ -5,10 +5,10 @@ from uuid import UUID
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
-from ..api_access import deny
-from ..api_auth import Principal
-from ..documents import MAX_DOCUMENT_BYTES
-from ..models import Case
+from app.dependencies.access import deny
+from app.services.auth import Principal
+from app.services.documents.validation import MAX_DOCUMENT_BYTES
+from app.database.models import Case
 
 
 def parse_identifier(value: str) -> str | None:

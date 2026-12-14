@@ -209,8 +209,8 @@ def main() -> int:
     if args.enforce and args.search_mode == "both":
         parser.error("enforce the release search mode separately from comparisons")
 
-    from app.analysis import analyze_case
-    from app.model_client import AnalysisUnavailable
+    from app.services.analysis.pipeline import analyze_case
+    from app.libs.ai.model_client import AnalysisUnavailable
 
     labels = json.loads((args.dataset / "evaluation" / "labelled_cases.json").read_text())
     modes = ("fts", "bm25") if args.search_mode == "both" else (args.search_mode,)

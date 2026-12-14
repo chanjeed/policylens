@@ -9,9 +9,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db import Base, get_session
+from app.database.session import Base, get_session
 from app.main import app
-from app import telemetry
+from app.observability import telemetry
 
 
 @pytest.fixture

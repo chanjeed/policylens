@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ...core.errors import WorkflowError
 from ...core.time import utc
-from ...models import Case, Document, InformationRequest, now
+from app.database.models import Case, Document, InformationRequest, now
 from ..audit import audit
 from ..cases.analysis_jobs import queue_analysis
 from ..cases.common import locked_case

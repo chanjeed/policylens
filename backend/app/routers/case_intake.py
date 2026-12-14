@@ -2,10 +2,12 @@
 
 from fastapi import APIRouter
 
-from .. import workflow
-from ..api_access import Authenticated, Database, deny, record
+from app.core.errors import WorkflowError
+from app.services.cases import duplicates
+from app.services.cases import intake
+from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import case_detail
-from ..api_schemas import DuplicateDecision, IntakeCorrection
+from app.schemas import DuplicateDecision, IntakeCorrection
 from .shared import parse_identifier, require_capability, require_case
 
 
@@ -20,8 +22,8 @@ def resolve_duplicate(case_id: str, body: DuplicateDecision, db: Database, princ
     if item.id != parse_identifier(case_id):
         deny(db, principal, "duplicate", "case_merged", status=409, case_id=item.id)
     try:
-        item = workflow.resolve_duplicate(db, item, body.candidate_id, body.decision, principal.account)
-    except workflow.WorkflowError as error:
+        item = duplicates.resolve_duplicate(db, item, body.candidate_id, body.decision, principal.account)
+    except WorkflowError as error:
         deny(db, principal, "duplicate", error.code, status=error.status_code, case_id=case_id)
     db.commit()
     return case_detail(db, item, principal)
@@ -37,8 +39,8 @@ def correct_intake(case_id: str, body: IntakeCorrection, db: Database, principal
     if not fields:
         deny(db, principal, "intake_correction", "no_intake_corrections", status=422, case_id=reference)
     try:
-        item = workflow.correct_intake(db, case_id=reference, actor_id=principal.account, corrections=fields)
-    except workflow.WorkflowError as error:
+        item = intake.correct_intake(db, case_id=reference, actor_id=principal.account, corrections=fields)
+    except WorkflowError as error:
         deny(db, principal, "intake_correction", error.code, status=error.status_code, case_id=reference)
     db.commit()
     return case_detail(db, item, principal)

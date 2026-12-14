@@ -4,8 +4,8 @@ from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
-from ...model_client import AnalysisUnavailable
-from ...ocr import UnreadableDocument, read_pdf
+from app.libs.ai.model_client import AnalysisUnavailable
+from app.libs.ocr import UnreadableDocument, read_pdf
 from app.services.policies.search import Passage, Policy
 from ...privacy import dataset_root
 

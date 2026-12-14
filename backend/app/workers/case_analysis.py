@@ -6,9 +6,13 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import analysis, content_match
-from ..models import Analysis, Case, Document, Job
-from ..workflow import URGENCY_HOURS, audit, reconcile_fax, utc
+from app.services.analysis import pipeline as analysis
+from app.services.cases import content_match
+from app.database.models import Analysis, Case, Document, Job
+from app.core.constants import URGENCY_HOURS
+from app.core.time import utc
+from app.services.audit import audit
+from app.services.cases.duplicates import reconcile_fax
 from .leases import claimed_rows, is_stale, release
 
 MIN_EXPEDITED_CONFIDENCE = 0.85

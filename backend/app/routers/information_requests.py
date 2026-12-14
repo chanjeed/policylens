@@ -5,14 +5,15 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile
 from sqlalchemy import select
 
-from .. import workflow
-from ..api_access import Authenticated, Database, deny, record
-from ..api_auth import ACCOUNTS
+from app.core.errors import WorkflowError
+from app.services.information_requests.commands import respond_to_request, save_request
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.services.auth import ACCOUNTS
 from ..presenters import active_analysis, case_detail, redact
-from ..api_schemas import ComposeRequest, InformationRequestInput
-from ..models import InformationRequest
-from ..request_draft import compose_draft
-from ..request_suggestions import request_suggestions
+from app.schemas import ComposeRequest, InformationRequestInput
+from app.database.models import InformationRequest
+from app.services.information_requests.draft import compose_draft
+from app.services.information_requests.suggestions import request_suggestions
 from .shared import parse_identifier, require_case, upload_bytes
 
 
@@ -50,7 +51,7 @@ def compose_information_request(
     calls = []
     try:
         preview = compose_draft(db, case, result, items, calls.append)
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, action, error.code, status=error.status_code, case_id=case.id)
     except ValueError:
         deny(db, principal, action, "draft_too_long", status=422, case_id=case.id)
@@ -79,11 +80,11 @@ def information_request(
     if not any(account.provider_id == case.provider_id for account in ACCOUNTS.values()):
         deny(db, principal, action, "provider_inbox_unavailable", status=409, case_id=reference)
     try:
-        item = workflow.save_request(
+        item = save_request(
             db, case_id=reference, actor_id=principal.account, actor_role=principal.role,
             message=redact(case, body.message), **body.model_dump(exclude={"message"}),
         )
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
     db.commit()
     return case_detail(db, item, principal)
@@ -101,12 +102,12 @@ def information_response(
     if principal.role != "provider" or not principal.provider_id:
         deny(db, principal, action, "permission_required", case_id=reference)
     try:
-        item = workflow.respond_to_request(
+        item = respond_to_request(
             db, case_id=reference, request_id=parse_identifier(request_id) or "", provider_id=principal.provider_id,
             actor_id=principal.account, message=redact(case, message.strip()),
             filename=(file.filename if file else None) or "response.pdf", data=upload_bytes(file) if file else None,
         )
-    except workflow.WorkflowError as error:
+    except WorkflowError as error:
         deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
     db.commit()
     return case_detail(db, item, principal)

@@ -14,9 +14,9 @@ from uuid import uuid4
 import httpx
 from sqlalchemy import select
 
-from app.db import SessionLocal
-from app.models import Analysis, Audit, Case, Job
-from app.worker import MAX_ATTEMPTS, process_once
+from app.database.session import SessionLocal
+from app.database.models import Analysis, Audit, Case, Job
+from app.workers.processor import MAX_ATTEMPTS, process_once
 
 sys.path.insert(0, "/workspace/scripts")
 from prepare_demo import raster_page
