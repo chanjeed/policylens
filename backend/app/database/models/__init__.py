@@ -4,10 +4,10 @@ from app.database.models.auth import APIAuthState
 from app.database.models.cases import Case, Document, InformationRequest, Submission
 from app.database.models.common import new_id, now
 from app.database.models.policies import PolicyChunk, PolicyVersion, Vector
-from app.database.models.review import Analysis, Audit, Decision, Job
+from app.database.models.review import Analysis, Audit, Decision, Job, ReviewerNote
 
 __all__ = [
     "APIAuthState", "Analysis", "Audit", "Case", "Decision", "Document",
-    "InformationRequest", "Job", "PolicyChunk", "PolicyVersion", "Submission",
+    "InformationRequest", "Job", "PolicyChunk", "PolicyVersion", "ReviewerNote", "Submission",
     "Vector", "new_id", "now",
 ]

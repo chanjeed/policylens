@@ -16,11 +16,13 @@ import { useWorkbenchSession } from "./workbench";
 import { useFaxPreview } from "./fax-preview";
 import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
+import ReviewerNotes from "./reviewer-notes";
 import "./review-panels.css";
 
 const tabs = [
   { id: "overview", label: "Overview" },
   { id: "evidence", label: "Policy & evidence" },
+  { id: "notes", label: "Reviewer Notes" },
   { id: "documents", label: "Documents" },
   { id: "history", label: "History" },
 ] as const;
@@ -316,6 +318,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   }
 
   const canReview = session.capabilities.includes("review_documents");
+  const canUseNotes = canReview && (session.role === "nurse" || session.role === "physician");
   const closed = entry ? closedStatuses.has(entry.status) || Boolean(entry.final_decision) : false;
   const editable = !closed && entry?.status !== "pended_info";
   const canDecide = session.role === "physician" && session.capabilities.includes("decide") && editable;
@@ -360,7 +363,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
       {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
-        {tabs.filter(({ id }) => canReview || id !== "evidence").map(({ id, label }) => (
+        {tabs.filter(({ id }) => (id !== "evidence" || canReview) && (id !== "notes" || canUseNotes)).map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => {
             if (id !== "evidence") setPolicySelection(null);
             setTab(id);
@@ -370,6 +373,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       <Group className="review-panels" orientation="horizontal">
         <Panel id="case-record" defaultSize={hasAside ? "60%" : "100%"} minSize="40%" className="detail-main">
           {tab === "overview" && overview}
+          {canUseNotes && <ReviewerNotes key={`${session.account}-${entry.id}`} caseId={entry.id} active={tab === "notes"} />}
           {tab === "evidence" && canReview && (
             <section className="panel detail-panel">
               <div className="section-heading">

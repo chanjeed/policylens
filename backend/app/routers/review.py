@@ -1,4 +1,4 @@
-"""Review criteria, read-only tools, case audit, and decisions."""
+"""Review criteria, read-only tools, case audit, reviewer notes, and decisions."""
 
 from fastapi import APIRouter, Response
 from sqlalchemy import select
@@ -8,9 +8,9 @@ from app.services.cases import decisions
 from app.services.policies.library import applied_edition
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, case_detail, criteria_projection, redact, utc
-from app.schemas import DecisionRequest
+from app.schemas import DecisionRequest, ReviewerNoteRequest
 from app.agents.copilot.tools import ReadTool, policy_summary, run_read_tool
-from app.database.models import Audit
+from app.database.models import Audit, Case, ReviewerNote
 from .shared import require_capability, require_case
 
 
@@ -68,6 +68,43 @@ def case_audit(case_id: str, db: Database, principal: Authenticated) -> dict:
                "role": e.actor_role, "outcome": e.outcome} for e in events]
     record(db, principal, "audit_view", "allowed", case_id=item.id)
     return {"events": result}
+
+
+def _note_view(item: Case, note: ReviewerNote) -> dict:
+    return {
+        "id": note.id, "account": note.account, "role": note.role, "created_at": utc(note.created_at),
+        "text": redact(item, note.text, review_text=True),
+    }
+
+
+@router.get("/reviewer-notes")
+def reviewer_notes(case_id: str, db: Database, principal: Authenticated) -> dict:
+    action = "reviewer_notes_view"
+    item = require_case(db, principal, case_id, action)
+    require_capability(db, principal, "review_documents", action, item.id)
+    # Include prior receipts after merges without rewriting the original notes.
+    receipts = select(Case.id).where(Case.id == item.id).cte(recursive=True)
+    receipts = receipts.union_all(select(Case.id).where(Case.merged_into == receipts.c.id))
+    notes = db.scalars(select(ReviewerNote).where(ReviewerNote.case_id.in_(select(receipts.c.id)))
+                       .order_by(ReviewerNote.created_at, ReviewerNote.id))
+    result = [_note_view(item, note) for note in notes]
+    record(db, principal, action, "allowed", case_id=item.id)
+    return {"notes": result}
+
+
+@router.post("/reviewer-notes")
+def add_reviewer_note(case_id: str, body: ReviewerNoteRequest, db: Database, principal: Authenticated) -> dict:
+    action = "reviewer_note_add"
+    item = require_case(db, principal, case_id, action)
+    require_capability(db, principal, "review_documents", action, item.id)
+    text = redact(item, body.text, review_text=True).strip()
+    if not text or "\x00" in text:
+        deny(db, principal, action, "invalid_request", status=422, case_id=item.id)
+    note = ReviewerNote(case_id=item.id, account=principal.account, role=principal.role, text=text)
+    db.add(note)
+    db.flush()
+    record(db, principal, action, "allowed", case_id=item.id, details={"note_id": note.id})
+    return _note_view(item, note)
 
 
 @router.post("/decisions")

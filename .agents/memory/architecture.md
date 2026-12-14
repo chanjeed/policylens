@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+Reviewer notes are append-only case records shared by nurses and physicians. The API masks text before persistence. Notes stay separate from decisions, AI input and outbound notices.
+
 Public, CMS and long policy uploads use deterministic source excerpts and bounded Ollama classification. The draft stores review_summary and categorized criteria until manual editing replaces them with reviewed rules. Publishing still requires confirmation and the existing 12-rule and 24-path limits. Short synthetic PDFs retain structured extraction.
 
 The optional host monitor samples one local Ollama container using Docker CLI. Independent ollama.resources spans are correlated by time with inference spans. API and worker containers have no Docker socket access.

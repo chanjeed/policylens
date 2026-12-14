@@ -13,6 +13,7 @@ export function serviceLabel(entry: { service_name?: string | null; service_code
 const labels: Record<string, string> = {
   analysis: "AI Analysis",
   clinical_analysis: "AI Analysis",
+  reviewer_note_add: "Reviewer note added",
   received: "Received",
   analyzing: "Analyzing",
   queued: "Queued",

@@ -59,6 +59,18 @@ class Decision(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ReviewerNote(Base):
+    __tablename__ = "reviewer_notes"
+    __table_args__ = (Index("ix_reviewer_notes_case_created", "case_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"))
+    account: Mapped[str] = mapped_column(String(128))
+    role: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Audit(Base):
     __tablename__ = "audit_events"
     __table_args__ = (Index("ix_audit_case_created", "case_id", "created_at"),)

@@ -55,11 +55,14 @@ def criteria_projection(case: Case, result: dict[str, Any]) -> list[dict[str, An
 
 
 def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[str, Any]:
+    workflow_events = {
+        "submit", "intake", "intake_fax", "intake_json", "add_document",
+        "information_request", "information_response", "analysis", "clinical_analysis",
+        "decision", "decision_recorded", "decision_finalized",
+    }
+    note_added = (Audit.action == "reviewer_note_add") & (Audit.outcome == "allowed")
     records = db.scalars(select(Audit).where(
-        Audit.case_id == case.id, Audit.action.in_({"submit", "intake", "intake_fax", "intake_json", "add_document",
-                                                  "information_request", "information_response",
-                                                  "analysis", "clinical_analysis", "decision",
-                                                  "decision_recorded", "decision_finalized"}),
+        Audit.case_id == case.id, Audit.action.in_(workflow_events) | note_added,
     ).order_by(Audit.created_at.desc()).limit(20)).all()
     decisions = db.scalars(select(Decision).where(Decision.case_id == case.id).order_by(
         Decision.created_at.desc(), Decision.id,

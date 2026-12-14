@@ -1,5 +1,11 @@
 # PolicyLens workbench
 
+## Reviewer Notes
+
+Open a case as a nurse or physician and select **Reviewer Notes**. Write up to 2,000 characters and select **Add note**. Notes appear oldest first with the author, role and UTC time. They are permanent and separate from the decision reason. Changing tabs keeps an unsaved draft. Changing accounts clears it.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/reviewer-notes.mjs` against a local frontend. The browser test mocks all API requests.
+
 ## Request more information
 
 Select the relevant clinical items and choose **Generate AI draft**. The local model orders the records and chooses wording grounded in the published policy and unresolved findings. Review **AI draft** or **Template draft**, then choose **Create draft**. For a saved draft, **Add selected items** appends the preview. Check for duplicates and confirm the PDF requirement before signing.
