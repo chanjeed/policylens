@@ -51,7 +51,8 @@ def _masked_pdf(item: Case, result: dict, document_id: str) -> bytes | None:
     for number in range(1, max(pages) + 1):
         canvas.setFont("Helvetica-Bold", 12)
         canvas.drawString(40, 752, f"Redacted clinical evidence | Source page {number}")
-        content = redact(item, pages[number]) if number in pages else "No validated text available on this page."
+        content = (redact(item, pages[number], review_text=True) if number in pages
+                   else "No validated text available on this page.")
         lines = [line for paragraph in content.splitlines() for line in wrap(paragraph, width=95)]
         text_object = canvas.beginText(40, 725)
         text_object.setFont("Helvetica", 9)

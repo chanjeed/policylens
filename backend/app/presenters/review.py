@@ -33,7 +33,8 @@ def criteria_projection(case: Case, result: dict[str, Any]) -> list[dict[str, An
             projected_citation = {
                 "document_id": citation["document_id"],
                 "page": citation["page"],
-                "text": redact(case, str(citation.get("text") or citation.get("excerpt") or citation.get("quote") or "")),
+                "text": redact(case, str(citation.get("text") or citation.get("excerpt") or citation.get("quote") or ""),
+                               review_text=True),
             }
         if status == "met" and not projected_citation:
             status = "unclear"
@@ -45,9 +46,9 @@ def criteria_projection(case: Case, result: dict[str, Any]) -> list[dict[str, An
             "description": redact(case, str(
                 criterion.get("description") or criterion.get("criterion_text")
                 or criterion.get("label") or criterion.get("explanation") or criterion_id
-            )),
+            ), review_text=True),
             "citation": projected_citation,
-            "required_documents": [redact(case, label) for label in criterion.get("required_documents", [])
+            "required_documents": [redact(case, label, review_text=True) for label in criterion.get("required_documents", [])
                                    if isinstance(label, str)],
         })
     return output
@@ -72,7 +73,7 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
         if record.action in {"decision", "decision_recorded", "decision_finalized"}:
             decision = decisions_by_id.get(record.details.get("decision_id"))
             if decision and decision.reason:
-                event["reason"] = redact(case, decision.reason)
+                event["reason"] = redact(case, decision.reason, review_text=True)
         history.append(event)
     policy = result.get("policy") or {}
     edition = applied_edition(db, result)

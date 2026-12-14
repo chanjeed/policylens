@@ -1,5 +1,14 @@
 # PolicyLens の実装
 
+## 審査時のサービス名保護
+
+- 固定サービス名を審査理由と根拠に保持し、個人情報は優先してマスクする。既存履歴は変更しない。
+- API、保存値、PDF、個人情報の回帰テストとバックエンド全体を確認する。
+
+### Review
+
+- 隔離環境で保存値、履歴、引用、PDFと患者名優先の回帰テストを確認。対象23件成功、全体237件成功、2件スキップ。
+
 ## Case Review applied policy ExecPlan
 ### Purpose and progress
 - [x] 解析時の policy.path が library/{レコードID} を保持し、公開後のPDFが変更不可であることを確認。

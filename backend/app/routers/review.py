@@ -75,7 +75,7 @@ def decide(case_id: str, body: DecisionRequest, db: Database, principal: Authent
     item = require_case(db, principal, case_id, "decision")
     require_capability(db, principal, "decide", "decision", item.id)
     reference = item.id
-    reason = redact(item, body.reason) if body.reason else None
+    reason = redact(item, body.reason, review_text=True) if body.reason else None
     try:
         decisions.decide(db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
                         outcome=body.outcome, reason=reason, document_version=body.document_version)

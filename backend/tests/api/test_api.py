@@ -7,11 +7,12 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 from sqlalchemy import select
 
 from app.services.auth import revoke_account
-from app.database.models import Audit, Case, Document, Job, Submission
+from app.database.models import Analysis, Audit, Case, Decision, Document, Job, Submission
+from app.presenters.common import redact
 
 
 def intake(client, *, external_id=None, urgency="standard"):
@@ -46,6 +47,53 @@ def sample_pdf():
     writer.add_blank_page(width=300, height=300)
     writer.write(content)
     return content.getvalue()
+
+
+def test_review_titles_do_not_override_patient_identity():
+    case = Case(extracted={})
+    assert "Wound Care" not in redact(case, "Wound Care requested.")
+    assert "Wound Care" not in redact(case, "Patient name: Wound Care", review_text=True)
+    case.extracted = {"patient_name": "Wound Care"}
+    assert "Wound Care" not in redact(case, "Wound Care requested.", review_text=True)
+
+
+def test_service_title_survives_review_with_identifiers_masked(user, sessions):
+    case_id = intake(user("intake"))["id"]
+    path = f"/api/cases/{case_id}"
+    physician = user("physician")
+    physician.post(path + "/documents", files={"file": ("note.pdf", sample_pdf(), "application/pdf")})
+    detail = physician.get(path).json()
+    version = detail["document_version"]
+    doc_id = detail["documents"][0]["id"]
+    identifiers = ["Alex Example", "SYN-MEMBER-004", "provider-demo", "test@example.invalid",
+                   "202-555-0101", "123 Pine Street"]
+    text = "Wound Care requested. " + ", ".join(identifiers)
+    source = {"page": 1, "document_id": doc_id, "text": text}
+    with sessions.begin() as db:
+        db.get(Case, case_id).status = "ready"
+        db.add(Analysis(case_id=case_id, document_version=version, result={
+            "pages": [source], "recommendation": "approve",
+            "criteria": [{"criterion_id": "C1", "criterion_text": "Wound Care requested.",
+                          "result": "met", "citation": source}],
+        }))
+    nurse = user("nurse")
+    criterion = nurse.get(path).json()["criteria"][0]
+    assert criterion["description"] == "Wound Care requested."
+    pdf = nurse.get(f"{path}/documents/{doc_id}")
+    assert pdf.status_code == 200
+    page = PdfReader(BytesIO(pdf.content)).pages[0].extract_text()
+    response = physician.post(path + "/decisions", json={
+        "document_version": version, "outcome": "approved", "reason": text,
+    })
+    assert response.status_code == 200, response.text
+    with sessions() as db:
+        saved = db.scalar(select(Decision.reason).where(Decision.case_id == case_id))
+    history = nurse.get(path).json()["history"]
+    assert next(event["reason"] for event in history if "reason" in event) == saved
+    for value in (saved, page, criterion["citation"]["text"]):
+        assert "Wound Care requested." in value
+        assert "[redacted]" in value
+        assert all(identifier not in value for identifier in identifiers)
 
 
 def test_duplicate_json_intake_keeps_first_receipt_and_expedited_deadline(user):
