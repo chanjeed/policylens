@@ -244,32 +244,32 @@ Check the sequence of submissions and analysis events before handing the request
 @ history | Recent case events under History
 - Select *History*. Read the latest event and its time, then trace back to the upload or correction that preceded it.
 : Analysis completed | Reopen Policy & evidence and check the criteria against the current documents.
-: Analysis failed | Check for a later successful attempt. If there is none, keep the deadline in view and follow the manual review process.
+: Analysis failed | Select *Retry AI analysis* if available. The case updates automatically. If it fails again, continue manual review. The deadline stays the same.
 : New material | Confirm the newest document is listed. Review its effect before relying on an older assessment.
 + You can explain which records were available at review time and what still needs attention.
 ! In the practice case, earlier processing attempts may appear in History. The latest applicable result matters for the handoff.
 
 ## Information requests | Nurse and physician reviewers | Create, sign and review provider replies
-# Find the suggested message
-On *Overview*, look under *Information request draft*. With a saved draft, open *Review suggested items* if it is collapsed.
-@ analysis-choice | An AI-assisted suggestion for an unverified request note
-- Check *Verify internally* first. In this example the plan is a demo fallback. Confirm the plan before using any suggested text.
-- Read the source under each item. *AI-assisted analysis* means the analysis found no verified citation for a requirement. Check the policy page and the submitted files yourself.
-- Select a record. *Selected wording* previews the template for that item. Clear all selections to see example text again.
-: Other sources | *Administrative template* covers a missing attachment. *Policy template* uses published requirements when no records were attached.
-+ The preview changes with your selection. Nothing has been saved or sent.
-! If only internal checks appear, verify document readability, the analysis status and the applicable policy. Do not ask the provider to resolve internal errors.
+# Generate one request for several records
+Open *Overview* and find *Information request draft*. For a saved draft, expand *Review suggested items*.
+@ analysis-choice | Two selected records combined in one provider message
+- Check *Verify internally*. Confirm the plan before relying on this training example. Internal warnings stay out of the message.
+- Select only the records still needed. *AI-assisted analysis* means no supporting citation was verified. Compare the referenced policy pages with *Documents*.
+- Choose *Generate AI draft*. Wait for *AI draft* or *Template draft*. Changing the selection clears the generated text.
+- Check that each record appears once, acceptable alternatives remain clear and the message explains how to identify records already submitted.
++ Choose *Create draft* to edit the text. For a saved request, *Add selected items* appends the wording. Remove any duplicates before signing.
+! If generation is unavailable or fails validation, review the template. A preview never saves or sends a request.
 
 # Start a request directly
-Open the case on *Overview*. You can start without an intake draft. If a draft already exists, follow the next page.
+Open *Overview*. You can start without an intake draft. This example uses published policy requirements for a case with no attached records.
 @ direct-choice | Suggested records from the applicable policy
 @ direct-compose | Editable wording for the selected record
 - Compare *Suggested items* with *Documents* and *Policy & evidence*. Check the cited policy page and select only records still needed.
-- Choose *Create draft*. Leave all items unchecked to write your own message.
+- Choose *Create draft* to use the current preview. Leave all items unchecked to write your own message.
 - Edit *Message to provider*. Specify what is missing and why. If the record may already be on file, ask for its document name and page.
 - Check *Response due (UTC)* and *Require a new PDF*. Save for later or continue to sign-off on the next page.
 + Check that the message matches your selection. *Save draft* keeps it private to clinical reviewers.
-! Suggestions use published requirements and available analysis. Verify any gap yourself. Resolve *Verify internally* items such as unreadable pages before contacting the provider.
+! *Administrative template* flags a missing attachment. *Policy template* uses published requirements. Resolve internal issues before contacting the provider.
 
 # Sign and follow a request
 Continue in the open form or select *Request drafts* in the queue. Open the case and check the assigned provider.
