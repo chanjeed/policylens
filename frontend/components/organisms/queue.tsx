@@ -21,6 +21,38 @@ const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
 const isExpedited = ({ urgency }: ReviewCase) => urgency === "expedited" || urgency === "urgent";
 const hour = 3_600_000;
 const caseId = (entry: ReviewCase) => entry.external_id || entry.id;
+const caseReference = (entry: ReviewCase) => {
+  const id = caseId(entry);
+  return id.length > 18 ? `#${id.slice(-8).toUpperCase()}` : id;
+};
+
+// Titles from dataset/synthetic_policies/policy_manifest.json.
+const demoServices = new Map([
+  ["SYN-SVC-001", "Lumbar MRI"],
+  ["SYN-SVC-002", "Cataract Extraction"],
+  ["SYN-SVC-003", "Total Knee Arthroplasty"],
+  ["SYN-SVC-004", "Epidural Steroid Injection"],
+  ["SYN-SVC-005", "Botulinum Toxin Injection"],
+  ["SYN-SVC-006", "Positive Airway Pressure Device"],
+  ["SYN-SVC-007", "Home Oxygen Equipment"],
+  ["SYN-SVC-008", "Wheelchair Seating"],
+  ["SYN-SVC-009", "Wound Care"],
+  ["SYN-SVC-010", "Outpatient Physical Therapy"],
+  ["SYN-SVC-011", "Shoulder MRI"],
+  ["SYN-SVC-012", "Spinal Fusion"],
+  ["SYN-SVC-013", "Knee Brace"],
+  ["SYN-SVC-014", "Home Sleep Apnea Test"],
+  ["SYN-SVC-015", "Continuous Glucose Monitor"],
+  ["SYN-SVC-016", "Outpatient Occupational Therapy"],
+  ["SYN-SVC-017", "Outpatient Speech Therapy"],
+  ["SYN-SVC-018", "Home Nebulizer"],
+  ["SYN-SVC-019", "Compression Garment"],
+  ["SYN-SVC-020", "Low Vision Rehabilitation"],
+]);
+
+function queueService(entry: ReviewCase) {
+  return entry.service_name?.trim() || demoServices.get(entry.service_code ?? "") || serviceLabel(entry);
+}
 const casePath = (id: string) => `/cases/${encodeURIComponent(id)}`;
 
 async function copyId(id: string) {
@@ -53,13 +85,13 @@ function CaseTable({ cases, now, sorting, remember }: {
   const session = useWorkbenchSession();
   const columns: ColumnDef<ReviewCase>[] = [
     {
-      id: "case", header: "Case", accessorFn: caseId,
+      id: "case", header: "Case", accessorFn: caseReference,
       cell: ({ row }) => {
         const id = caseId(row.original);
         return (
           <div className="queue-id">
-            <Link className="case-link" href={casePath(row.original.id)} title={id} aria-label={id}>
-              {id.length > 18 ? `${id.slice(0, 9)}…${id.slice(-5)}` : id}
+            <Link className="case-link" href={casePath(row.original.id)} title={id}>
+              {caseReference(row.original)}
             </Link>
             <button type="button" aria-label={`Copy case ID ${id}`} title="Copy full case ID" onClick={() => void copyId(id)}>
               <Copy size={14} aria-hidden />
@@ -68,7 +100,9 @@ function CaseTable({ cases, now, sorting, remember }: {
         );
       },
     },
-    { id: "service", header: "Service", accessorFn: serviceLabel },
+    { id: "service", header: "Service", accessorFn: queueService,
+      cell: ({ row }) => <span title={row.original.service_code ?? undefined}>{queueService(row.original)}</span>,
+    },
     {
       accessorKey: "urgency", header: "Urgency",
       cell: ({ row }) => <Badge value={row.original.urgency} fallback="Pending" />,
@@ -215,7 +249,7 @@ export default function Queue() {
   const lookup = search.trim().toLowerCase();
   const visible = subset.filter((entry) => (
     (!actionable || reviewAction(entry, session)) &&
-    [entry.external_id, entry.id, entry.service_code, entry.service_name]
+    [entry.external_id, entry.id, caseReference(entry), entry.service_code, queueService(entry)]
       .some((value) => value?.toLowerCase().includes(lookup)) &&
     (urgency === "all" || (urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
     (status === "all" || entry.status === status)
