@@ -11,12 +11,14 @@ export function serviceLabel(entry: { service_name?: string | null; service_code
 }
 
 const labels: Record<string, string> = {
+  analysis: "AI Analysis",
+  clinical_analysis: "AI Analysis",
   received: "Received",
   analyzing: "Analyzing",
   queued: "Queued",
   pended_info: "Awaiting information",
-  needs_review: "Needs review",
-  ready: "Ready for review",
+  needs_review: "Manual review required",
+  ready: "AI recommends approval",
   in_review: "In review",
   pending_second_review: "Second review",
   awaiting_second_review: "Second review",

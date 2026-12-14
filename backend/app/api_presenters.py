@@ -178,13 +178,25 @@ def _reason(case: Case, result: dict[str, Any]) -> str:
     return "Waiting for intake or clinical review."
 
 
+def display_external_id(case: Case) -> str | None:
+    value = case.external_id
+    if not value:
+        return None
+    # Only standalone workbench references may bypass the case-number mask.
+    if re.fullmatch(r"CASE-SYN-\d{3}-[A-Z]|(?:PA|FAX)-\d{4,8}", value, re.I | re.ASCII):
+        identifiers = known_identifiers(case.member_id, case.provider_id, case.extracted)
+        if not any(item.casefold() in value.casefold() for item in identifiers):
+            return value
+    return redact(case, value)
+
+
 def case_summary(case: Case, *, result: dict[str, Any] | None = None) -> dict[str, Any]:
     result = result or {}
     service_code = redact(case, case.service_code) if case.service_code else None
     return {
         "id": case.id,
         "case_id": case.id,
-        "external_id": redact(case, case.external_id) if case.external_id else None,
+        "external_id": display_external_id(case),
         "status": "partial" if case.status == "partially_approved" else case.status,
         "urgency": case.urgency,
         "received_at": utc(case.received_at),
@@ -313,6 +325,16 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
         Decision.created_at.desc(), Decision.id,
     )).all()
     final = next((decision for decision in decisions if decision.confirmed), None)
+    decisions_by_id = {decision.id: decision for decision in decisions}
+    history = []
+    for record in records:
+        event = {"event": record.action, "at": utc(record.created_at),
+                 "outcome": record.outcome, "actor": record.actor_id}
+        if record.action in {"decision", "decision_recorded", "decision_finalized"}:
+            decision = decisions_by_id.get(record.details.get("decision_id"))
+            if decision and decision.reason:
+                event["reason"] = redact(case, decision.reason)
+        history.append(event)
     policy = result.get("policy") or {}
     recommendation = result.get("ai_recommendation", result.get("recommendation"))
     summary.update(
@@ -322,6 +344,6 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
         criteria=criteria_projection(case, result),
         final_decision=("partial" if final.outcome == "partially_approved" else final.outcome) if final else None,
         second_review_pending=case.status == "awaiting_second_review",
-        history=[{"event": record.action, "at": utc(record.created_at), "outcome": record.outcome} for record in records],
+        history=history,
     )
     return summary

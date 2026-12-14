@@ -277,6 +277,7 @@ export function DecisionForm({ entry, onComplete }: { entry: ReviewCase; onCompl
 }
 
 const prompts = [
+  "What is this case about?",
   "What information is missing to satisfy the policy for this case?",
   "Which expedited cases are at risk, and what is holding them up?",
 ];

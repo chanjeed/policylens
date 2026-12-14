@@ -48,7 +48,7 @@ try {
   const original = await page.request.get(await page.getByRole("link", { name: "Download original" }).getAttribute("href"));
   assert.deepEqual(await original.body(), pdf);
   await tab("History");
-  await page.locator(".history-list").getByText(/Analysis · Completed/i).waitFor();
+  await page.locator(".history-list").getByText("AI Analysis · Completed", { exact: true }).waitFor();
   console.log("PASS: real worker analysis, deadline, quoted evidence, masked PDF, original and history", externalId);
 
   const ask = async (question, expected) => {
@@ -56,10 +56,16 @@ try {
     await tab("Ask copilot");
     await page.getByRole("log").locator(".exchange-answer").filter({ hasText: expected }).waitFor();
   };
+  await tab("What is this case about?");
+  await tab("Ask copilot");
+  const summary = page.getByRole("log").locator(".exchange-answer").filter({ hasText: intake.id });
+  await summary.waitFor();
+  assert.match(await summary.innerText(), /SYN-SVC-001/);
+  assert.doesNotMatch(await summary.innerText(), /SYN-REVIEW-01|provider-demo/);
   await ask("What is missing for this lumbar MRI?", /Documentation to verify: conservative care summary/i);
   await ask("Which expedited cases are at risk?", /expedited cases (are )?due within 24 hours/i);
   const history = await page.request.get("/api" + path + "/copilot");
-  assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence"]);
+  assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence", "case_info"]);
   console.log("PASS: lumbar MRI missing document, expedited risk and recorded intents");
 
   // The synthetic case must still be undecided after analysis and copilot use.

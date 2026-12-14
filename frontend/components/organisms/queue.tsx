@@ -164,7 +164,7 @@ export default function Queue() {
     { name: "Open requests", items: open, icon: Inbox },
     { name: "Expedited", items: expedited, icon: Zap },
     { name: "Due within 24h or overdue", items: risk, icon: Clock3 },
-    { name: "Needs review", items: open.filter((entry) => entry.status === "needs_review"), icon: ClipboardCheck },
+    { name: label("needs_review"), items: open.filter((entry) => entry.status === "needs_review"), icon: ClipboardCheck },
   ];
   const subset = metrics.find(({ name }) => name === metric)?.items ?? cases;
   const lookup = search.trim().toLowerCase();

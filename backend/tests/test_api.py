@@ -124,6 +124,20 @@ def test_unreadable_fax_is_an_internal_check_only(user, sessions):
     assert "intake_review_fields" not in external
 
 
+def test_workbench_case_references(user):
+    from app.privacy import sanitize_text
+
+    client = user("provider")
+    for reference in ("CASE-SYN-001-A", "PA-12345", "FAX-12345"):
+        case_id = intake(client, external_id=reference)["id"]
+        assert client.get(f"/api/cases/{case_id}").json()["external_id"] == reference
+        assert reference in client.get("/api/cases").text
+        assert sanitize_text(reference) == "[redacted]"
+    for reference in ("SYN-MEMBER-004", "PA-12345-SYN-MEMBER-004", "FAX-1234567890"):
+        case_id = intake(client, external_id=reference)["id"]
+        assert "[redacted]" in client.get(f"/api/cases/{case_id}").json()["external_id"]
+
+
 def test_provider_case_visibility_respects_assignment(user, sessions):
     assigned = user("provider")
     other = user("other-provider")
