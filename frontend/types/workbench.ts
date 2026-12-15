@@ -134,5 +134,5 @@ export interface WorkspaceAnswer extends Pick<CopilotAnswer, "provider" | "answe
   mode: CopilotAnswer["mode"] | "page" | "clarify";
   context: string;
   links: { id: string; label: string }[];
-}
   more?: boolean;
+}
