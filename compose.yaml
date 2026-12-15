@@ -43,6 +43,7 @@ services:
       <<: *backend-environment
       POLICYLENS_PHOENIX_ENDPOINT: ${POLICYLENS_PHOENIX_ENDPOINT:-}
       POLICYLENS_TRACE_ROLE: api
+      POLICYLENS_COPILOT_ENGINE: ${POLICYLENS_COPILOT_ENGINE:-legacy}
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -60,6 +61,7 @@ services:
 
   worker:
     <<: *backend
+    restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *backend-environment
@@ -68,6 +70,26 @@ services:
       migrate:
         condition: service_completed_successfully
     networks: [internal, tracing]
+
+  fax-watcher:
+    profiles: [fax]
+    image: policylens-api:${POLICYLENS_IMAGE_TAG:-local}
+    init: true
+    user: "${FAX_USER:-policylens}"
+    command: ["python", "/workspace/scripts/fax_watcher.py", "--root", "/inbox"]
+    environment:
+      FAX_API_URL: http://api:8000
+      FAX_PROVIDER_ID: ${FAX_PROVIDER_ID:-provider-demo}
+    volumes:
+      - type: bind
+        source: ./.artifacts/fax
+        target: /inbox
+        bind:
+          create_host_path: false
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
 
   phoenix:
     image: arizephoenix/phoenix:version-11.0.0
@@ -85,6 +107,8 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_COPILOT_STREAMING: ${POLICYLENS_COPILOT_STREAMING:-true}
     environment:
       POLICYLENS_API_URL: http://api:8000
       POLICYLENS_PHOENIX_PORT: ${POLICYLENS_PHOENIX_PORT:-6006}
