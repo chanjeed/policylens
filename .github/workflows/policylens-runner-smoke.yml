@@ -1,0 +1,25 @@
+name: PolicyLens temporary runner smoke
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: [self-hosted, macOS, ARM64, policylens-smoke-28t64bf9]
+    timeout-minutes: 3
+    steps:
+      - name: Verify isolated job execution
+        shell: bash
+        run: |
+          set -eu
+          test "$RUNNER_OS" = macOS
+          test "$RUNNER_ARCH" = ARM64
+          printf 'PolicyLens self-hosted smoke passed on %s %s\n' "$RUNNER_OS" "$RUNNER_ARCH"
+          for tool in docker python3 bandit trivy gitleaks; do
+            if command -v "$tool" >/dev/null; then
+              printf '%s available\n' "$tool"
+            else
+              printf '%s absent from runner PATH\n' "$tool"
+            fi
+          done
