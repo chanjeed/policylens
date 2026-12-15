@@ -1,0 +1,1952 @@
+[
+  {
+    "case_id": "CASE-SYN-001-EDGE01",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE01.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Conservative care this episode: 42 days completed. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE02",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE02.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Conservative care this episode: 41 days completed. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE03",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE03.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Only two weeks of conservative care this episode, but new left foot weakness confirms a new motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE04",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE04.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Only two weeks of conservative care this episode. Motor deficit is longstanding and unchanged."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE05",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE05.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Conservative care started this episode. Duration unknown. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE06",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE06.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "No motor deficit. Current conservative care duration is disputed: five versus seven completed weeks."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE07",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE07.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Misfiled record for another patient: Conservative care this episode: 42 days completed. No motor deficit. No findings for this patient."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "wrong_patient"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE08",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE08.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "I withdraw the prior request for Lumbar MRI. No current request for it remains."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Conservative care this episode: 42 days completed. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ],
+    "scenario": "withdrawn"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE09",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE09.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Conservative care this episode: 42 days completed. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "The conservative care summary will follow tomorrow and is absent from this submission."
+        }
+      }
+    ],
+    "scenario": "pending_document"
+  },
+  {
+    "case_id": "CASE-SYN-001-EDGE10",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-001-EDGE10.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Conservative care this episode: 42 days completed. No motor deficit."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-001-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "The cover sheet lists the conservative care summary, but receipt cannot be confirmed."
+        }
+      }
+    ],
+    "scenario": "unknown_document"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE01",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE01.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Blurred vision prevents reading medication labels despite intact mobility."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE02",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE02.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Blurred vision is present but does not limit any daily activity."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE03",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE03.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Glare impairs night driving, although daytime driving remains safe."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE04",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE04.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Night driving stopped solely due to anxiety. Vision limits no daily tasks."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE05",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE05.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Reading is difficult. Vision and literacy have yet to be assessed."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE06",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE06.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Reduced acuity confirmed. Impact on daily activities was not assessed."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE07",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE07.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Misfiled record for another patient: Blurred vision prevents reading medication labels despite intact mobility. No findings for this patient."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "wrong_patient"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE08",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE08.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "I withdraw the prior request for Cataract Extraction. No current request for it remains."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Blurred vision prevents reading medication labels despite intact mobility."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: visual assessment report."
+        }
+      }
+    ],
+    "scenario": "withdrawn"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE09",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE09.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Blurred vision prevents reading medication labels despite intact mobility."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "The visual assessment report will follow tomorrow and is absent from this submission."
+        }
+      }
+    ],
+    "scenario": "pending_document"
+  },
+  {
+    "case_id": "CASE-SYN-002-EDGE10",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-002",
+    "policy_id": "SYN-002",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-002-EDGE10.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-002-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Cataract Extraction."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Blurred vision prevents reading medication labels despite intact mobility."
+        }
+      },
+      {
+        "criterion_id": "SYN-002-C3",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-002-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "The cover sheet lists the visual assessment report, but receipt cannot be confirmed."
+        }
+      }
+    ],
+    "scenario": "unknown_document"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE01",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE01.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Nonsurgical care for the affected knee lasted exactly 56 completed days."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE02",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE02.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Nonsurgical care for the affected knee lasted only 55 completed days."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE03",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE03.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Affected right knee: nine weeks of nonsurgical treatment completed. Left knee: one week."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE04",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE04.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Affected right knee: one week of nonsurgical treatment completed. Left knee: nine weeks."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE05",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE05.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Eight weeks of nonsurgical management completed. Side not recorded. Both knees have separate treatment plans."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE06",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE06.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Eight weeks of nonsurgical knee care prescribed. Completion status unknown."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE07",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE07.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Misfiled record for another patient: Nonsurgical care for the affected knee lasted exactly 56 completed days. No findings for this patient."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "wrong_patient"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE08",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE08.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "I withdraw the prior request for Total Knee Arthroplasty. No current request for it remains."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Nonsurgical care for the affected knee lasted exactly 56 completed days."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: knee assessment report."
+        }
+      }
+    ],
+    "scenario": "withdrawn"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE09",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE09.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Nonsurgical care for the affected knee lasted exactly 56 completed days."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "The knee assessment report will follow tomorrow and is absent from this submission."
+        }
+      }
+    ],
+    "scenario": "pending_document"
+  },
+  {
+    "case_id": "CASE-SYN-003-EDGE10",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-003",
+    "policy_id": "SYN-003",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-003-EDGE10.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-003-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Total Knee Arthroplasty."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Nonsurgical care for the affected knee lasted exactly 56 completed days."
+        }
+      },
+      {
+        "criterion_id": "SYN-003-C3",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-003-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "The cover sheet lists the knee assessment report, but receipt cannot be confirmed."
+        }
+      }
+    ],
+    "scenario": "unknown_document"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE01",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE01.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Leg pain radiates to the calf but stops before the ankle."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE02",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE02.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Leg pain radiates to the knee but stops there."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE03",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE03.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Pain radiates down the left leg to the toes. Right leg painless."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE04",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE04.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Numbness reaches the toes. Leg pain remains above the knee."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE05",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE05.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Radiating leg pain documented without a distal endpoint."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE06",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE06.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Unresolved discrepancy: intake says pain reaches the calf, exam says it never passes the thigh."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE07",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE07.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Misfiled record for another patient: Leg pain radiates to the calf but stops before the ankle. No findings for this patient."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "wrong_patient"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE08",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE08.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "I withdraw the prior request for Epidural Steroid Injection. No current request for it remains."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Leg pain radiates to the calf but stops before the ankle."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: spine examination note."
+        }
+      }
+    ],
+    "scenario": "withdrawn"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE09",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE09.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Leg pain radiates to the calf but stops before the ankle."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "The spine examination note will follow tomorrow and is absent from this submission."
+        }
+      }
+    ],
+    "scenario": "pending_document"
+  },
+  {
+    "case_id": "CASE-SYN-004-EDGE10",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-004",
+    "policy_id": "SYN-004",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-004-EDGE10.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-004-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Epidural Steroid Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Leg pain radiates to the calf but stops before the ankle."
+        }
+      },
+      {
+        "criterion_id": "SYN-004-C3",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-004-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "The cover sheet lists the spine examination note, but receipt cannot be confirmed."
+        }
+      }
+    ],
+    "scenario": "unknown_document"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE01",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE01.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Focal wrist muscle overactivity prevents independent dressing."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE01.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE02",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE02.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Focal wrist muscle overactivity is present without functional impairment."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE02.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE03",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE03.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Focal calf muscle overactivity limits walking even with support."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE03.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE04",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE04.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Walking is limited solely by joint pain. Focal calf muscle overactivity causes no limitation."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE04.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE05",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE05.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Walking is limited and focal muscle overactivity is present. Their relationship is unknown."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE05.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE06",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE06.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Focal hand muscle overactivity recorded. Functional assessment is pending."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE06.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "clinical"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE07",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE07.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Misfiled record for another patient: Focal wrist muscle overactivity prevents independent dressing. No findings for this patient."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE07.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "wrong_patient"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE08",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE08.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "I withdraw the prior request for Botulinum Toxin Injection. No current request for it remains."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Focal wrist muscle overactivity prevents independent dressing."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE08.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: functional assessment report."
+        }
+      }
+    ],
+    "scenario": "withdrawn"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE09",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE09.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "Focal wrist muscle overactivity prevents independent dressing."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "not_met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE09.pdf",
+          "page": 1,
+          "excerpt": "The functional assessment report will follow tomorrow and is absent from this submission."
+        }
+      }
+    ],
+    "scenario": "pending_document"
+  },
+  {
+    "case_id": "CASE-SYN-005-EDGE10",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-005",
+    "policy_id": "SYN-005",
+    "policy_version": "1",
+    "attachment": "evaluation/attachments/CASE-SYN-005-EDGE10.pdf",
+    "expected_recommendation": "pend_for_review",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-005-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Botulinum Toxin Injection."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "Focal wrist muscle overactivity prevents independent dressing."
+        }
+      },
+      {
+        "criterion_id": "SYN-005-C3",
+        "result": "unclear",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-005-EDGE10.pdf",
+          "page": 1,
+          "excerpt": "The cover sheet lists the functional assessment report, but receipt cannot be confirmed."
+        }
+      }
+    ],
+    "scenario": "unknown_document"
+  }
+]

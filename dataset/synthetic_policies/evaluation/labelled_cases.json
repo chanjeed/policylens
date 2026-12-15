@@ -201,7 +201,7 @@
       },
       {
         "criterion_id": "SYN-001-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-001-F.pdf",
           "page": 1,
@@ -235,7 +235,7 @@
       },
       {
         "criterion_id": "SYN-001-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-001-G.pdf",
           "page": 1,
@@ -336,7 +336,7 @@
     "policy_id": "SYN-001",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-001-K.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-001-C1",
@@ -349,7 +349,7 @@
       },
       {
         "criterion_id": "SYN-001-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-001-K.pdf",
           "page": 7,
@@ -1985,7 +1985,7 @@
       },
       {
         "criterion_id": "SYN-006-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-006-F.pdf",
           "page": 1,
@@ -2019,7 +2019,7 @@
       },
       {
         "criterion_id": "SYN-006-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-006-G.pdf",
           "page": 1,
@@ -2133,7 +2133,7 @@
       },
       {
         "criterion_id": "SYN-006-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-006-J.pdf",
           "page": 1,
@@ -2158,7 +2158,7 @@
     "policy_id": "SYN-006",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-006-K.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-006-C1",
@@ -2171,7 +2171,7 @@
       },
       {
         "criterion_id": "SYN-006-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-006-K.pdf",
           "page": 3,
@@ -3722,7 +3722,7 @@
     "policy_id": "SYN-011",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-011-A.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-011-C1",
@@ -3735,7 +3735,7 @@
       },
       {
         "criterion_id": "SYN-011-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-011-A.pdf",
           "page": 1,
@@ -3845,7 +3845,7 @@
       },
       {
         "criterion_id": "SYN-011-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-011-F.pdf",
           "page": 1,
@@ -3879,7 +3879,7 @@
       },
       {
         "criterion_id": "SYN-011-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-011-G.pdf",
           "page": 1,
@@ -3993,7 +3993,7 @@
       },
       {
         "criterion_id": "SYN-011-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-011-J.pdf",
           "page": 1,
@@ -4018,7 +4018,7 @@
     "policy_id": "SYN-011",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-011-K.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-011-C1",
@@ -4031,7 +4031,7 @@
       },
       {
         "criterion_id": "SYN-011-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-011-K.pdf",
           "page": 3,
@@ -4208,7 +4208,7 @@
     "expected_criteria": [
       {
         "criterion_id": "SYN-012-C1",
-        "result": "not_met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-012-F.pdf",
           "page": 1,
@@ -4242,12 +4242,16 @@
     "policy_id": "SYN-012",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-012-G.pdf",
-    "expected_recommendation": "pend_for_review",
+    "expected_recommendation": "approve",
     "expected_criteria": [
       {
         "criterion_id": "SYN-012-C1",
-        "result": "unclear",
-        "citation": null
+        "result": "met",
+        "citation": {
+          "path": "evaluation/attachments/CASE-SYN-012-G.pdf",
+          "page": 1,
+          "excerpt": "The surgeon's current request specifies fusion at L5-S1."
+        }
       },
       {
         "criterion_id": "SYN-012-C2",
@@ -6698,7 +6702,7 @@
     "policy_id": "SYN-019",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-019-A.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-019-C1",
@@ -6711,7 +6715,7 @@
       },
       {
         "criterion_id": "SYN-019-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-019-A.pdf",
           "page": 1,
@@ -7070,7 +7074,7 @@
     "policy_id": "SYN-020",
     "policy_version": "1",
     "attachment": "evaluation/attachments/CASE-SYN-020-A.pdf",
-    "expected_recommendation": "approve",
+    "expected_recommendation": "pend_for_review",
     "expected_criteria": [
       {
         "criterion_id": "SYN-020-C1",
@@ -7083,7 +7087,7 @@
       },
       {
         "criterion_id": "SYN-020-C2",
-        "result": "met",
+        "result": "unclear",
         "citation": {
           "path": "evaluation/attachments/CASE-SYN-020-A.pdf",
           "page": 1,

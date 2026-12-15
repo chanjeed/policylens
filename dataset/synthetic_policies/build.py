@@ -227,9 +227,35 @@ def build_evaluation_cases(item, policy):
         )
 
     return [
-        write_evaluation_case(policy, suffix, findings)
+        review_label(write_evaluation_case(policy, suffix, findings))
         for suffix, findings in sorted(scenarios.items())
     ]
+
+
+def review_label(case):
+    """Apply evidence-specific decisions without changing the source notes."""
+    key = case["case_id"]
+    request, clinical, _ = case["expected_criteria"]
+    # Attachment names cannot supply a missing clinical qualifier. Apply each
+    # correction to all scenarios that reuse the same incomplete observation.
+    if key in {
+        "CASE-SYN-001-F", "CASE-SYN-001-G", "CASE-SYN-001-K",  # type of care
+        "CASE-SYN-006-F", "CASE-SYN-006-G", "CASE-SYN-006-J", "CASE-SYN-006-K",  # study type
+        "CASE-SYN-011-A", "CASE-SYN-011-F", "CASE-SYN-011-G", "CASE-SYN-011-J", "CASE-SYN-011-K",
+        "CASE-SYN-019-A",  # limb measured
+        "CASE-SYN-020-A",  # visual cause
+    }:
+        clinical["result"] = "unclear"
+    elif key == "CASE-SYN-012-F":
+        # Explicit denial conflicts with the surgeon's current fusion request.
+        request["result"] = "unclear"
+    elif key == "CASE-SYN-012-G":
+        request.update(result="met", citation=clinical["citation"].copy())
+    case["expected_recommendation"] = (
+        "approve" if all(c["result"] == "met" for c in case["expected_criteria"])
+        else "pend_for_review"
+    )
+    return case
 
 
 def write_evaluation_case(policy, suffix, findings):
