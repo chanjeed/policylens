@@ -59,12 +59,13 @@ The model checks expect the weights to be provisioned on the local Ollama servic
 Use only synthetic PDFs. After building the current API image and starting the stack above, run the following from the repository root. The optional watcher uses the existing intake demo account and submits standard-priority requests for `provider-demo` (override with `FAX_PROVIDER_ID`). Run one watcher per inbox. Each new case can trigger worker analysis.
 
 ~~~sh
-mkdir -p .artifacts/fax/incoming
-export FAX_USER="$(id -u):$(id -g)"
-docker compose --profile fax up -d --no-deps --pull never fax-watcher
-python3 scripts/fax_simulator.py --root .artifacts/fax --count 3 --interval 30
-docker compose logs --tail 20 fax-watcher
+make fax-demo  # Start the watcher and queue 3 synthetic PDFs, 30 seconds apart
+make fax-logs  # Follow uploads in another terminal. Ctrl-C exits the log view.
 ~~~
+
+Use `make fax-up` for monitoring alone and `make fax-stop` to stop only the watcher.
+With the watcher running, use `make fax-send FAX_COUNT=1` for a single arrival.
+Both `fax-demo` and `fax-send` accept overrides such as `FAX_COUNT=5 FAX_INTERVAL=0` for a batch.
 
 The simulator copies from the local `dataset/fax_packets/packets` directory. Use `--source DIR` for another synthetic sample or `--interval 0` for a batch. For manual delivery, finish writing a temporary file before renaming it to a unique `.pdf` name in `incoming`. The watcher polls every five seconds and recovers files left in `processing` on restart. Check `processed` for API acceptance and the workbench for subsequent OCR and analysis. Resending identical bytes for the same provider and priority returns the original case. Inspect `error` after failures and copy corrected PDFs back under fresh names.
 

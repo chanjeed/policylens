@@ -1,4 +1,5 @@
 .PHONY: help setup build up stop ps logs smoke demo-files test test-backend test-frontend quality
+.PHONY: fax-demo fax-up fax-send fax-logs fax-stop
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  make %-15s %s\n", $$1, $$2}' Makefile
@@ -32,6 +33,26 @@ demo-files: ## Prepare synthetic review files in .artifacts/demo
 	docker compose exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
 	mkdir -p .artifacts/demo
 	docker compose cp api:/tmp/m26-demo/. .artifacts/demo/
+
+FAX_COUNT ?= 3
+FAX_INTERVAL ?= 30
+
+fax-demo: fax-up ## Start the watcher and simulate incoming faxes after make up
+
+fax-up: ## Start the fax watcher only
+	mkdir -p .artifacts/fax/incoming
+	FAX_USER="$$(id -u):$$(id -g)" docker compose --profile fax up -d --no-deps --pull never fax-watcher
+
+fax-send: ## Queue synthetic PDFs (FAX_COUNT=3 FAX_INTERVAL=30 seconds)
+
+fax-demo fax-send:
+	python3 scripts/fax_simulator.py --root .artifacts/fax --count "$(FAX_COUNT)" --interval "$(FAX_INTERVAL)"
+
+fax-logs: ## Follow fax watcher logs (Ctrl-C to exit)
+	docker compose --profile fax logs --tail 20 -f fax-watcher
+
+fax-stop: ## Stop only the fax watcher and keep local files
+	docker compose --profile fax stop fax-watcher
 
 test: test-backend test-frontend ## Run backend and frontend checks
 
