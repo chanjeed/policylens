@@ -1,5 +1,6 @@
 """Optional offline CPU encoders. The default Ollama path never imports torch."""
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -12,6 +13,12 @@ def root():
     return Path(os.environ.get("POLICYLENS_MODEL_DIR", ".artifacts/retrieval-models")).resolve()
 
 
+def _validate_revision(revision: str) -> str:
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise AnalysisUnavailable("Expected an immutable local model revision.")
+    return revision
+
+
 def profile_name():
     name = os.environ.get("POLICYLENS_EMBED_BACKEND", "ollama")
     if name == "ollama":
@@ -22,9 +29,7 @@ def profile_name():
         revisions = [(root() / part / "revision").read_text().strip() for part in FILES[name]]
     except OSError as exc:
         raise AnalysisUnavailable("Missing local embedding revision.") from exc
-    if not all(revisions):
-        raise AnalysisUnavailable("Empty local embedding revision.")
-    return ":".join([name, "pool1", *revisions])
+    return ":".join([name, "pool1", *map(_validate_revision, revisions)])
 
 
 def get_encoder(model):
@@ -35,12 +40,15 @@ def get_encoder(model):
 @lru_cache(maxsize=3)
 def load(path: Path, revision: str, cross=False):
     """Cache by immutable checkpoint path and revision."""
+    revision = _validate_revision(revision)
+    if not path.is_dir():
+        raise AnalysisUnavailable("Missing local model directory.")
     from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(path, revision=revision, local_files_only=True)
     factory = AutoModelForSequenceClassification if cross else AutoModel
     network = factory.from_pretrained(
-        path, local_files_only=True, use_safetensors=not cross, weights_only=True,
+        path, revision=revision, local_files_only=True, use_safetensors=not cross, weights_only=True,
     ).eval()
     return tokenizer, network
 

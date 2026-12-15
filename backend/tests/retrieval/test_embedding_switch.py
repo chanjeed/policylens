@@ -17,6 +17,28 @@ from app.services.policies.index import index_status, process_index_once, profil
 from app.services.policies.search import embedding_functions, load_policies
 
 
+@pytest.mark.parametrize("revision", ["", "main", "v1.0", "a" * 39, "z" * 40])
+def test_offline_load_rejects_unpinned_revision(tmp_path, revision):
+    with pytest.raises(AnalysisUnavailable, match="immutable"):
+        embedding.load(tmp_path, revision)
+
+
+@pytest.mark.parametrize("cross", [True, False])
+def test_offline_checkpoint_uses_same_revision_for_both_loaders(monkeypatch, tmp_path, cross):
+    import sys
+    from unittest.mock import Mock
+
+    library = Mock()
+    monkeypatch.setitem(sys.modules, "transformers", library)
+    revision = "b" * 40
+    embedding.load(tmp_path, revision, cross)
+    library.AutoTokenizer.from_pretrained.assert_called_once_with(tmp_path, revision=revision, local_files_only=True)
+    factory = library.AutoModelForSequenceClassification if cross else library.AutoModel
+    factory.from_pretrained.assert_called_once_with(
+        tmp_path, revision=revision, local_files_only=True, use_safetensors=not cross, weights_only=True,
+    )
+
+
 @pytest.fixture
 def calls(monkeypatch, tmp_path):
     observed = []
