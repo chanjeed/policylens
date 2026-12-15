@@ -11,7 +11,11 @@ RUN apt-get update \
 WORKDIR /workspace/backend
 COPY backend/pyproject.toml ./
 ARG BACKEND_EXTRAS=""
-RUN python -m pip install --no-cache-dir -e ".${BACKEND_EXTRAS}" 'pytest>=8,<10'
+# The Linux ARM64 PyPI wheels from torch 2.11 onward also install CUDA.
+RUN if [ "$BACKEND_EXTRAS" = "[retrieval]" ]; then \
+        set -- torch==2.10.0 transformers==4.57.6; \
+    else set --; fi \
+    && python -m pip install --no-cache-dir -e ".${BACKEND_EXTRAS}" 'pytest>=8,<10' "$@"
 COPY backend/ ./
 COPY scripts/ /workspace/scripts/
 COPY docs/backend/ /workspace/docs/backend/
