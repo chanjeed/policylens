@@ -1,5 +1,6 @@
 "use client";
 
+import FileInput from "@/components/atoms/file-input";
 import { useRef, useState, type FormEvent } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
@@ -214,7 +215,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
         {channel === "fax" ? (
           <>
             <IntakeLabel htmlFor="fax-file" label="Scanned PDF" />
-            <input id="fax-file" name="file" type="file" accept="application/pdf,.pdf" required />
+            <FileInput id="fax-file" name="file" accept="application/pdf,.pdf" required />
             {intakeCoordinator && (
               <>
                 <IntakeLabel htmlFor="provider-id" label="Provider ID" optional />
@@ -227,7 +228,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           <>
             <p className="muted">Test an EHR submission with one FHIR R4 collection Bundle. Include one preauthorization Claim and embed any PDFs in the Bundle.</p>
             <IntakeLabel htmlFor="fhir-file" label="FHIR Bundle file" />
-            <input id="fhir-file" name="file" type="file" accept="application/fhir+json,application/json,.json" />
+            <FileInput id="fhir-file" name="file" accept="application/fhir+json,application/json,.json" />
             <IntakeLabel htmlFor="fhir-json" label="Or paste a FHIR Bundle" />
             <textarea id="fhir-json" name="json" rows={5} spellCheck={false} />
             <small className="muted">A selected file takes priority. Use synthetic data only.</small>
@@ -238,13 +239,13 @@ export default function Intake({ complete, close, intakeCoordinator }: {
               <>
                 <p className="muted">For demos and integration testing. A selected file takes priority over pasted JSON.</p>
                 <IntakeLabel htmlFor="portal-file" label="Portal JSON file" />
-                <input id="portal-file" name="file" type="file" accept="application/json,.json" />
+                <FileInput id="portal-file" name="file" accept="application/json,.json" />
                 <IntakeLabel htmlFor="portal-json" label="Or paste a JSON submission" />
                 <textarea id="portal-json" name="json" rows={5} spellCheck={false} />
               </>
             )}
             <IntakeLabel htmlFor="portal-attachments" label="Supporting PDFs" optional={channel === "json"} />
-            <input id="portal-attachments" name="attachments" type="file" multiple accept="application/pdf,.pdf" aria-describedby="attachment-help" />
+            <FileInput id="portal-attachments" name="attachments" multiple accept="application/pdf,.pdf" aria-describedby="attachment-help" />
             <small id="attachment-help" className="muted">Up to four PDFs, 40 MiB each.</small>
             {channel === "form" && <DocumentChecklist checklist={checklist} />}
           </>

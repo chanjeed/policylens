@@ -13,7 +13,7 @@ const submissions = [];
 
 async function open(account, mobile = false) {
   const page = await browser.newPage({
-    baseURL: base.href, hasTouch: mobile, isMobile: mobile,
+    baseURL: base.href, hasTouch: mobile, isMobile: mobile, locale: "ja-JP",
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 980 },
   });
   page.setDefaultTimeout(10000);
@@ -33,9 +33,17 @@ async function open(account, mobile = false) {
     const { width, height } = page.viewportSize();
     assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height, label);
   };
+  if (process.env.POLICYLENS_MOCK_SESSION === "1") {
+    await page.route("**/api/session", route => route.fulfill({
+      json: { role: account, account, capabilities: ["intake"] },
+    }));
+    await page.route("**/api/cases*", route => route.fulfill({ json: { cases: [] } }));
+  }
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Demo account" }).selectOption(account);
-  await button("Open workbench").click();
+  if (process.env.POLICYLENS_MOCK_SESSION !== "1") {
+    await page.getByRole("combobox", { name: "Demo account" }).selectOption(account);
+    await button("Open workbench").click();
+  }
   await button(account === "provider" ? "New Authorization Request" : "New intake").click();
   return { page, button, help, tip, check };
 }
@@ -75,6 +83,20 @@ try {
   assert.equal(await member.inputValue(), "SYN-MEMBER-004");
   console.log("PASS provider fields, hover, keyboard, click, dismissal and preserved input");
 
+  const files = page.locator("#portal-attachments");
+  const picker = files.locator("..");
+  const pdf = name => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-") });
+  await picker.getByText("Choose files", { exact: true }).waitFor();
+  await picker.getByText("No file selected").waitFor();
+  const chooser = page.waitForEvent("filechooser");
+  await files.press("Enter");
+  await (await chooser).setFiles([pdf("one.pdf"), pdf("two.pdf")]);
+  await picker.getByText("2 files selected").waitFor();
+  assert.equal(await files.evaluate(el => new FormData(el.form).getAll("attachments").length), 2);
+  await files.evaluate(el => el.form.reset());
+  await picker.getByText("No file selected").waitFor();
+  console.log("PASS English multiple file control, keyboard selection and reset");
+
   const intake = await open("intake", true);
   for (const [tab, fields] of [
     ["FAX PDF", { "Scanned PDF": "fax-request.pdf", "Provider ID": "provider-demo", Urgency: "7 days" }],
@@ -82,6 +104,17 @@ try {
     ["Import FHIR Bundle (test)", { "FHIR Bundle file": "fhir-request.json", "Or paste a FHIR Bundle": "backend/tests/fhir-request.json" }],
   ]) {
     await intake.button(tab).tap();
+    if (tab === "FAX PDF") {
+      const fax = intake.page.locator("#fax-file");
+      await fax.locator("..").getByText("Choose file", { exact: true }).waitFor();
+      assert(await fax.evaluate(el => el.validity.valueMissing));
+      const chooser = intake.page.waitForEvent("filechooser");
+      await fax.tap();
+      await (await chooser).setFiles(pdf("scan.pdf"));
+      await fax.locator("..").getByText("scan.pdf").waitFor();
+      await fax.setInputFiles([]);
+      await fax.locator("..").getByText("No file selected").waitFor();
+    }
     for (const [label, example] of Object.entries(fields)) {
       const trigger = intake.help(label);
       await trigger.tap();

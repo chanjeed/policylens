@@ -1,5 +1,14 @@
 # PolicyLens の実装
 
+## English file controls ExecPlan
+
+2026-12-15. Seven native file inputs in frontend/components/organisms show browser-localized labels. Share one FileInput atom and styles in frontend/app/globals.css, retaining native input attributes and form behavior. Revert only these changes to restore native display.
+
+- [x] Replace all seven controls and verify single, multiple, reset and keyboard behavior with Japanese Chromium.
+
+### Review
+2026-12-15. pnpm typecheck and git diff --check passed. Live login did not reach the request form. POLICYLENS_MOCK_SESSION=1 POLICYLENS_UI_URL=http://127.0.0.1:3147 node tests/intake-hints.mjs passed for desktop multiple selection, keyboard, reset and mobile single selection and clearing. Non-intake screens share the atom and were not individually exercised.
+
 ## Provider service selection ExecPlan
 
 ### Purpose and progress

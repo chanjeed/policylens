@@ -1,5 +1,6 @@
 "use client";
 
+import FileInput from "@/components/atoms/file-input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,7 +36,7 @@ function UploadPolicy({ close }: { close: () => void }) {
           {Object.entries(policySources).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
         </select>
         <label htmlFor="pdf">PDF file</label>
-        <input id="pdf" name="file" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" required />
+        <FileInput id="pdf" name="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" required />
         <p id="pdf-help" className="muted text-sm">Up to 40 MB and 200 pages. AI will suggest a draft for you to review.</p>
         <p className="muted text-sm">For a new version, reuse the plan and policy IDs and assign a new version and effective date.</p>
         {upload.isError && <p className="error-panel" role="alert">{errorText(upload.error)}</p>}

@@ -1,5 +1,6 @@
 "use client";
 
+import FileInput from "@/components/atoms/file-input";
 import { useState, type FormEvent, type ReactNode } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
@@ -34,7 +35,7 @@ export function DocumentUpload({ caseId, onComplete }: { caseId: string; onCompl
   return (
     <form className="stack action-form" onSubmit={upload}>
       <label htmlFor="supporting-document">Add supporting document</label>
-      <input id="supporting-document" type="file" name="file" accept="application/pdf,.pdf" required />
+      <FileInput id="supporting-document" name="file" accept="application/pdf,.pdf" required />
       <button type="submit" className="button" disabled={pending}><Icon name="plus" /> {pending ? "Uploading…" : "Upload PDF"}</button>
       {notice && <p className={failed ? "error-panel" : "notice"} role={failed ? "alert" : "status"}>{notice}</p>}
     </form>

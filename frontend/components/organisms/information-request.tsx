@@ -1,5 +1,6 @@
 "use client";
 
+import FileInput from "@/components/atoms/file-input";
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -209,7 +210,7 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
           <label htmlFor="response-note">Response to reviewer</label>
           <textarea id="response-note" name="message" rows={3} maxLength={2000} placeholder="Explain what you are providing. Omit personal identifiers." />
           <label htmlFor="response-file">Supporting PDF {latest.requires_pdf ? "(required)" : "(optional)"}</label>
-          <input id="response-file" name="file" type="file" accept="application/pdf,.pdf" required={latest.requires_pdf} />
+          <FileInput id="response-file" name="file" accept="application/pdf,.pdf" required={latest.requires_pdf} />
           <p className="muted">{latest.requires_pdf ? "Attach the requested PDF." : "Write a response or attach a new PDF."} A reviewer reads your note. Only documents enter automated analysis.</p>
           {error}
           <button className="button primary" disabled={mutation.isPending}>Submit response</button>
