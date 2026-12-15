@@ -25,6 +25,7 @@ class Case(Base):
     provider_id: Mapped[str] = mapped_column(String(128), nullable=False)
     external_id: Mapped[str | None] = mapped_column(String(128))
     merged_into: Mapped[str | None] = mapped_column(String(36))
+    assigned_to: Mapped[str | None] = mapped_column(String(64))
     separate_from: Mapped[list[str] | None] = mapped_column(JSON)
     member_id: Mapped[str | None] = mapped_column(String(128))
     service_code: Mapped[str | None] = mapped_column(String(64))

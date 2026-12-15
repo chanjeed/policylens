@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+Optional reviewer assignment uses cases.assigned_to (0011_case_assignment). The queue filters before limiting results. Assignment changes compare the previous account atomically and are audited independently of access and decision permissions.
+
 Copilot uses a per-request snapshot of patient directory names and explicit names from case extraction fields with local qwen2.5:7b entity recognition for both providers. Inference and lookup failures block the affected model call. This is synthetic-demo protection, not verified anonymization.
 
 Patient context joins cases.member_id to patients.id without a case foreign key. Historical decisions reference the directory. Only nurse and physician reviewers see the receipt-time profile and previous decisions. The API computes answers locally after model tool selection. See docs/patient-history.md for the opt-in import.

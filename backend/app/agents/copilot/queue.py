@@ -90,7 +90,7 @@ def _plan(db, body, previous, metrics):
         return plan.model_copy(update={"offset": plan.offset + plan.limit}), previous.as_of
     if action == "unsupported":
         raise queue_query.Clarify("I can't query that field. I can filter dates, service, status, urgency "
-                                  "and document availability. Physician assignments aren't recorded.")
+                                  "and document availability. Use the case queue to view reviewer assignments.")
     if action == "clarify":
         if previous:
             raise queue_query.Clarify("I kept your previous search. Which filter would you like to change?")

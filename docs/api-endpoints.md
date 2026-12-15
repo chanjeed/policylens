@@ -143,6 +143,8 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | POST | `/api/fhir/Claim/$submit` | 200 | △ | ○ | × | × | FHIR申請を受け付け、受付用ClaimResponseを返す |
 | POST | `/api/intakes/fax` | 202 | △ | ○ | × | × | FAXのPDFを受け付ける |
 | GET | `/api/cases` | 200 | △ | ○ | ○ | ○ | 審査キューを取得する |
+| GET | `/api/cases/assignees` | 200 | × | ○ | ○ | ○ | 指定可能な審査担当者を取得する |
+| POST | `/api/cases/{case_id}/assignment` | 200 | × | ○ | ○ | ○ | 担当者を変更・解除する |
 | GET | `/api/cases/{case_id}` | 200 | △ | ○ | ○ | ○ | ロールに応じた案件詳細を取得する |
 | POST | `/api/cases/{case_id}/analysis/retry` | 202 | × | ○ | ○ | ○ | 現行版の失敗ジョブを再実行する |
 | POST | `/api/cases/{case_id}/information-requests` | 200 | × | ○ | ○ | ○ | 受付は下書き保存、看護師・医師は確認後の発行のみ |
@@ -162,6 +164,12 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/audit` | 200 | × | × | ○ | ○ | 案件の監査イベントを取得する |
 
 ## 受付と重複処理
+
+### 任意の担当者設定
+
+DBを `0011_case_assignment` に更新する。受付は看護師・医師を指定でき、看護師は自分または医師、医師は自分を指定できる。受付または現在の担当者が解除できる。担当の有無は閲覧・決裁権限に影響しない。
+
+変更時は `{"assigned_to":"nurse","expected_assigned_to":null}` のように変更先と現在値を送る。未割当は `null`。競合や決裁済みの場合は409となるため、再取得して確認する。キューは `?assignment=mine` または `?assignment=unassigned` で絞り込める。
 
 ### 申請内容の照合と受付担当者による確認
 

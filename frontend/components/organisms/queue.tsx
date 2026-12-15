@@ -11,6 +11,7 @@ import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, deadline, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { reviewAction } from "@/lib/review-action";
+import { assigneeLabel } from "@/lib/assignment";
 import { api, casePath as caseApiPath } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
@@ -65,6 +66,7 @@ async function copyId(id: string) {
 }
 
 interface QueueView {
+  assignment: string;
   search: string;
   urgency: string;
   status: string;
@@ -145,6 +147,11 @@ function CaseTable({ cases, now, sorting, remember }: {
       },
     },
   ];
+  if (session.role !== "provider") {
+    columns.splice(-1, 0, {
+      id: "assignment", header: "Assigned to", accessorFn: entry => assigneeLabel(entry.assigned_to),
+    });
+  }
   const table = useReactTable({
     initialState: { sorting },
     columns, data: cases, getRowId: (entry) => entry.id, enableMultiSort: false,
@@ -202,6 +209,7 @@ export default function Queue() {
   const [status, setStatus] = useState(saved?.status ?? "all");
   const [metric, setMetric] = useState(saved?.metric ?? "");
   const [inbox, setInbox] = useState(saved?.inbox ?? false);
+  const [assignment, setAssignment] = useState(saved?.assignment ?? "all");
   const [actionable, setActionable] = useState(saved?.actionable ?? false);
   const [restoreY, setRestoreY] = useState(saved?.scrollY);
   const inboxName = session.role === "provider" ? "Provider inbox" : "Request drafts";
@@ -209,8 +217,11 @@ export default function Queue() {
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = useQuery({
-    queryKey: ["cases", session.account, inbox],
-    queryFn: ({ signal }) => api<{ cases: ReviewCase[] }>(inbox ? "/api/cases?inbox=true" : "/api/cases", { signal }),
+    queryKey: ["cases", session.account, inbox, assignment],
+    queryFn: ({ signal }) => {
+      const filter = inbox ? "?inbox=true" : assignment === "all" ? "" : `?assignment=${assignment}`;
+      return api<{ cases: ReviewCase[] }>(`/api/cases${filter}`, { signal });
+    },
     refetchInterval: 15_000,
   });
 
@@ -267,6 +278,7 @@ export default function Queue() {
         <div className="button-row">
           <button type="button" className="button" onClick={() => {
             setInbox(!inbox); setSearch(""); setUrgency("all"); setStatus("all"); setMetric(""); setActionable(false);
+            setAssignment("all");
             setIntakeOpen(false); setReceivedCaseId(null);
           }}>
             <Inbox size={16} aria-hidden />{inbox ? "Review queue" : inboxName}
@@ -314,8 +326,9 @@ export default function Queue() {
                 <button type="button" aria-pressed={actionable} className={actionable ? "button primary" : "button"}
                   onClick={() => setActionable(!actionable)}>Available to review</button>
               )}
-              {(metric || search || actionable || urgency !== "all" || status !== "all") && (
+              {(metric || search || actionable || urgency !== "all" || status !== "all" || assignment !== "all") && (
                 <button type="button" className="queue-clear" onClick={() => {
+                  setAssignment("all");
                   setMetric(""); setSearch(""); setUrgency("all"); setStatus("all"); setActionable(false);
                 }}>Clear filters</button>
               )}
@@ -336,13 +349,26 @@ export default function Queue() {
                   {caseStatuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}
                 </select>
               </label>
+              {!inbox && session.role !== "provider" && (
+                <label>
+                  <span className="sr-only">Assignment</span>
+                  <select value={assignment} onChange={event => {
+                    setAssignment(event.target.value);
+                    setStatus("all");
+                  }}>
+                    <option value="all">All assignments</option>
+                    {session.role !== "intake" && <option value="mine">My cases</option>}
+                    <option value="unassigned">Unassigned</option>
+                  </select>
+                </label>
+              )}
             </div>
             {visible.length === 0 ? (
               <p className="blank">{cases.length ? "No cases match these filters." : "No requests in this queue yet."}</p>
             ) : (
               <CaseTable cases={visible} now={now} sorting={saved?.sorting ?? []}
                 remember={sorting => client.setQueryData<QueueView>(viewKey, {
-                  search, urgency, status, metric, inbox, actionable, sorting, scrollY: window.scrollY,
+                  search, urgency, status, metric, inbox, actionable, assignment, sorting, scrollY: window.scrollY,
                 })} />
             )}
           </section>

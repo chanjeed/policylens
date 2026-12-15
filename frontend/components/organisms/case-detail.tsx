@@ -21,6 +21,7 @@ import { useFaxPreview } from "./fax-preview";
 import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
 import ReviewerNotes from "./reviewer-notes";
+import CaseAssignment from "./case-assignment";
 import "./review-panels.css";
 
 const tabs = [
@@ -481,6 +482,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <span><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
         </div>
       </section>
+      {entry.assigned_to !== undefined && ["intake", "nurse", "physician"].includes(session.role) && (
+        <CaseAssignment key={`${session.account}-${entry.id}-${entry.assigned_to}`} entry={entry} closed={closed} />
+      )}
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
       {(!entry.analysis_status || entry.analysis_status === "completed") && (entry.reason || action) && (
         <section aria-label="Next action" className="notice flex flex-wrap items-center justify-between gap-2">

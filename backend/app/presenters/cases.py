@@ -91,6 +91,7 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
         if case.status == "pended_info":
             summary["reason"] = "Respond to the information request."
         return summary
+    summary["assigned_to"] = case.assigned_to
     if principal.permits("retry_analysis"):
         state = "completed" if analysis else db.scalar(select(Job.status).where(
             Job.case_id == case.id, Job.document_version == case.document_version,

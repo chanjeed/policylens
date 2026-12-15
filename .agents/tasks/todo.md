@@ -1,5 +1,16 @@
 # PolicyLens の実装
 
+## Optional case assignment ExecPlan
+
+2026-12-15. Intake can delegate to a nurse or physician, nurses can refer to physicians and clinicians can claim work. Assignment never grants access, blocks review or changes decision rules. Add nullable ownership via Alembic, audited API writes, queue filters and a case control. Keep unrelated local work out of release. Roll back by restoring the prior application with the additive schema retained.
+
+### Progress
+- [x] Verify authorization, stale updates, persistence, filtering and unassigned review in pytest.
+- [x] Check types, build and exercise the browser flow before deploying locally and checking health.
+
+### Review
+2026-12-15. Isolated Docker pytest 391 passed, 3 skipped. Typecheck and build passed. Playwright verified intake to nurse to physician and release with a temporary SQLite API after matching the allowed origin to port 3181. Local port 3000 health, reviewer directory and both filters passed after migration 0011.
+
 ## English file controls ExecPlan
 
 2026-12-15. Seven native file inputs in frontend/components/organisms show browser-localized labels. Share one FileInput atom and styles in frontend/app/globals.css, retaining native input attributes and form behavior. Revert only these changes to restore native display.

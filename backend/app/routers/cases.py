@@ -1,10 +1,13 @@
 """Case queue, case details, and analysis retries."""
 
+from typing import Literal
+
 from fastapi import APIRouter
 from sqlalchemy import case as sql_case, select
 
 from app.core.errors import WorkflowError
-from app.services.cases import analysis_jobs
+from app.services.cases import analysis_jobs, assignments
+from app.schemas.review import CaseAssignment
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
 from app.schemas import AnalysisRetry
@@ -15,8 +18,35 @@ from .shared import require_capability, require_case
 router = APIRouter(prefix="/api/cases")
 
 
+def require_assignment_access(db: Database, principal: Authenticated, action: str) -> None:
+    if principal.role not in {"intake", "nurse", "physician"}:
+        deny(db, principal, action, "permission_required")
+
+
+@router.get("/assignees")
+def assignees(db: Database, principal: Authenticated) -> dict:
+    require_assignment_access(db, principal, "assignees_view")
+    return {"assignees": assignments.assignees(db, principal)}
+
+
+@router.post("/{case_id}/assignment")
+def assign_case(case_id: str, body: CaseAssignment, db: Database, principal: Authenticated) -> dict:
+    require_assignment_access(db, principal, "case_assignment")
+    item = require_case(db, principal, case_id, "case_assignment")
+    if item.id != case_id:
+        deny(db, principal, "case_assignment", "assignment_conflict", status=409, case_id=item.id)
+    try:
+        assignments.assign(db, principal, item.id, body.assigned_to, body.expected_assigned_to)
+    except WorkflowError as error:
+        deny(db, principal, "case_assignment", error.code, status=error.status_code, case_id=item.id)
+    record(db, principal, "case_assignment", "allowed", case_id=item.id,
+           details={"previous": body.expected_assigned_to, "assigned_to": body.assigned_to})
+    return {"assigned_to": body.assigned_to}
+
+
 @router.get("")
-def cases(db: Database, principal: Authenticated, inbox: bool = False) -> dict:
+def cases(db: Database, principal: Authenticated, inbox: bool = False,
+          assignment: Literal["mine", "unassigned"] | None = None) -> dict:
     if principal.role == "systemadmin":
         deny(db, principal, "queue_view", "permission_required")
     current_request = ((Case.id == InformationRequest.case_id)
@@ -28,6 +58,9 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False) -> dict:
     ).where(Case.merged_into.is_(None))
     if principal.provider_id:
         query = query.where(Case.provider_id == principal.provider_id)
+    if assignment:
+        require_assignment_access(db, principal, "queue_view")
+        query = query.where(Case.assigned_to == (principal.account if assignment == "mine" else None))
     if inbox:
         query = query.where(Case.status == "pended_info" if principal.provider_id else (
             InformationRequest.sent_at.is_(None) & InformationRequest.id.is_not(None)
@@ -40,6 +73,8 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False) -> dict:
     results = []
     for item, due_at, sent_at in db.execute(query):
         summary = case_summary(item)
+        if principal.role != "provider":
+            summary["assigned_to"] = item.assigned_to
         if sent_at and item.status == "pended_info":
             summary["response_due_at"] = utc(due_at)
             if principal.provider_id:

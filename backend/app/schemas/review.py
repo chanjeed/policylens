@@ -3,6 +3,12 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
+class CaseAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    assigned_to: str | None = Field(max_length=64)
+    expected_assigned_to: str | None = Field(max_length=64)
+
+
 class AnalysisRetry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     document_version: int = Field(strict=True, ge=1)
