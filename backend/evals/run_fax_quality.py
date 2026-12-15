@@ -12,7 +12,7 @@ from PIL import Image
 
 from app.database.models import Case
 from app.services.analysis.intake import extract_intake_fields
-from app.services.analysis.review import MIN_FIELD_CONFIDENCE, _initial_review
+from app.services.analysis.review import MIN_FIELD_CONFIDENCE, initial_review
 from app.workers.case_analysis import MIN_EXPEDITED_CONFIDENCE, _shorten_deadline
 from .run_extraction import DATASET, cohort_samples, comparable
 
@@ -66,7 +66,7 @@ def score(samples, extract=extract_intake_fields):
             failed = True
             errors[type(exc).__name__] += 1
             values = {}
-        review = _initial_review({"missing_fields": list(expected)}, values, [], [], None)
+        review = initial_review({"missing_fields": list(expected)}, values, [], [], None)
         for key, label in expected.items():
             field = values.get(key) or {}
             value = field.get("value")

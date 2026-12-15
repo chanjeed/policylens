@@ -8,7 +8,7 @@
 
 ## 1. 現行の処理と提案の範囲
 
-現行の[ワーカー](../backend/app/worker.py)は、案件と文書版ごとに[分析処理](../backend/app/services/analysis/pipeline.py)を実行する。検索した方針と診療記録をモデルに渡し、Pythonが引用を検証して推奨を計算する。[Copilot](../backend/app/agents/copilot/agent.py)は単一のエージェントとして、OllamaのFunction Callingで読み取り専用ツールを選び、質問時に現行資料と適用ポリシーを検索する。モデルが利用できない場合は既存の質問分類と保存済みの分析を使う。[不足資料の依頼文](../backend/app/services/information_requests/draft.py)には既に文案のプレビュー機能がある。
+現行の[ワーカー](../backend/app/worker.py)は、案件と文書版ごとに[分析処理](../backend/app/workflows/case_analysis.py)を実行する。検索した方針と診療記録をモデルに渡し、Pythonが引用を検証して推奨を計算する。[案件のCopilot](../backend/app/workflows/copilot.py)はモデルが読み取り専用ツールを選び、根拠を尋ねられたときに現行資料と適用方針を検索する。モデルが利用できない場合などに `AnalysisUnavailable` が発生すると、[API](backend/copilot.md)は引用を付けずに再試行を案内する。[不足資料の依頼文](../backend/app/services/information_requests/draft.py)には既に文案のプレビュー機能がある。
 
 提案では分析の内部を4役に分け、審査担当者が文案を求めた時だけ5番目の役を呼ぶ。既存のAPIとジョブを使い、エージェントごとのサービスやキューは増やさない。受付、重複排除、期限計算、権限確認、署名、送信は引き続き業務コードが担う。
 
@@ -105,9 +105,9 @@ sequenceDiagram
 ## 4. 判定と人の承認
 
 - **引用の検証**　モデルが選んだ出典IDから、Pythonが文書、ページ、該当箇所を復元する。方針の条文だけでは患者の所見を証明できない。無効な引用、別の症状に対する記述、未解消の矛盾は `unclear` にする。新たな有効な根拠がなければ再照会で判定を確定させない。
-- **条件の集約**　[既存の検証処理](../backend/app/services/analysis/pipeline.py)に合わせ、`any_of` は1条件でも根拠付きで充足すれば `met`、全条件に反証がそろえば `not_met`、それ以外は `unclear` とする。初回に確定した別の基準を上書きしない。追加証拠が別の判定と矛盾する場合は要確認フラグを残す。
+- **条件の集約**　[既存の検証処理](../backend/app/services/analysis/review.py)に合わせ、`any_of` は1条件でも根拠付きで充足すれば `met`、全条件に反証がそろえば `not_met`、それ以外は `unclear` とする。初回に確定した別の基準を上書きしない。追加証拠が別の判定と矛盾する場合は要確認フラグを残す。
 - **推奨の計算**　Pythonが、適用基準が1件以上あり、全件が検証済みの `met` で、不足・要確認・裏付け不足がない場合だけ `approve` を返す。他は内部値 `manual_review`、[API表示](../backend/app/presenters/__init__.py)は `pend_for_review` とする。未充足でも自動否認しない。
-- **署名と連絡**　[既存の審査処理](../backend/app/services/cases/decisions.py)で、受付編集者を除く医師の権限、現行文書版、判断理由、高額案件での別医師による同一結論の署名を検証する。否認・一部承認は医師が決める。不足資料依頼は看護師または医師の確認後に発行できる。最終結果の通知は必要な署名と文案確認が完了するまで発行しない。
+- **署名と連絡**　[既存の審査処理](../backend/app/workflows/case_decision.py)で、受付編集者を除く医師の権限、現行文書版、判断理由、高額案件での別医師による同一結論の署名を検証する。否認・一部承認は医師が決める。不足資料依頼は看護師または医師の確認後に発行できる。最終結果の通知は必要な署名と文案確認が完了するまで発行しない。
 
 ## 5. データ保護と障害時の動作
 

@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
 
-from app.privacy.identifiers import _corpus_names, dataset_root, known_identifiers
+from app.privacy.identifiers import corpus_name_pattern, known_identifiers
 
 STRUCTURED_CONTACTS = (
     re.compile(r"\b[^\W_][\w.+%-]*@[\w.-]+\.[A-Za-z]{2,}\b"),
@@ -101,16 +101,8 @@ def mask_calendar_dates(text: str) -> tuple[str, dict[str, str]]:
     return DATE.sub(replace, text), slots
 
 
-def _mask_fields(
-    text: str,
-    identifiers: Iterable[str],
-    reference_date: str | date | None,
-    name_pattern: re.Pattern[str] | None,
-    contacts: tuple[re.Pattern[str], ...],
-) -> str:
-    """Shared normalization, date, label and contact masking."""
-    text = unicodedata.normalize("NFKC", text)
-    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+def _mask_dates(text: str, reference_date: str | date | None) -> str:
+    """Preserve clinical intervals and disclose age only from birth through 89 years."""
     anchor = as_date(reference_date)
 
     def shift_date(match: re.Match[str]) -> str:
@@ -123,7 +115,22 @@ def _mask_fields(
         delta = (day - anchor).days
         return f"day {delta:+d}" if delta else "day 0"
 
-    text = DATE.sub(shift_date, text)
+    return DATE.sub(shift_date, text)
+
+
+def _mask_fields(
+    text: str,
+    identifiers: Iterable[str],
+    reference_date: str | date | None,
+    name_pattern: re.Pattern[str] | None,
+    contacts: tuple[re.Pattern[str], ...],
+) -> str:
+    """Apply both paths' shared rules before their final person-name checks."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    text = _mask_dates(text, reference_date)
+
+    # Known identifiers take precedence even when they resemble a clinical title.
     for value in known_identifiers(tuple(identifiers)):
         text = re.sub(r"(?<!\w)" + re.escape(value) + r"(?!\w)", "[redacted]", text, flags=re.I)
     if name_pattern is not None:
@@ -135,13 +142,17 @@ def _mask_fields(
     return text
 
 
-def mask_copilot_text(text, names, identifiers=(), reference_date=None):
-    """Require both a database snapshot and successful local extraction."""
+def mask_copilot_text(
+    text: str, names: tuple[str, ...], identifiers: Iterable[str] = (),
+    reference_date: str | date | None = None,
+) -> str:
+    """Mask directory names first. Nonblank text must pass local entity detection."""
     from app.libs.ai.model_client import AnalysisUnavailable
     from app.privacy.db_names import mask_names
     from app.privacy.local_ner import mask_entities
 
-    clean = _mask_fields(mask_names(text, names), identifiers, reference_date, None, STRUCTURED_CONTACTS)
+    masked = mask_names(text, names)
+    clean = _mask_fields(masked, identifiers, reference_date, None, STRUCTURED_CONTACTS)
     if not clean.strip():
         return clean
     protected = mask_entities(clean)
@@ -157,8 +168,8 @@ def sanitize_text(
     *,
     recognized_titles: Iterable[str] = (),
 ) -> str:
-    """Existing document and presenter path, including corpus and title checks."""
-    text = _mask_fields(text, identifiers, reference_date, _corpus_names(dataset_root()), CONTACT_PATTERNS)
+    """Mask document and display text, preserving recognized clinical titles."""
+    text = _mask_fields(text, identifiers, reference_date, corpus_name_pattern(), CONTACT_PATTERNS)
 
     allowed = SAFE_TITLES | {title.casefold() for title in recognized_titles}
     return PERSON_PATTERN.sub(

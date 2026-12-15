@@ -7,7 +7,8 @@ import pytest
 from sqlalchemy import select
 
 from app.libs.ai import embedding
-from app.services.analysis.pipeline import PASSAGE_LENGTH, analyze_case
+from app.services.analysis.passages import PASSAGE_LENGTH
+from app.services.analysis.pipeline import analyze_case
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.database.models import PolicyChunk, PolicyVersion
 from app.libs.ocr import SourcePage

@@ -21,6 +21,7 @@ from app.observability.telemetry import span
 TOKEN = re.compile(r"[a-z0-9]+", re.I)
 STOP = set("the a an for of and or to this that with in on is was it which at its be".split())
 Embed = Callable[[list[str]], list[list[float]]]
+EMBED_BATCH_SIZE = 48
 
 
 @dataclass(frozen=True)
@@ -260,21 +261,33 @@ def rank_with_queries(
     queries: list[str], passages: list[Passage], embed: Embed,
     *, mode: str, limit: int = 4, embed_queries: Embed | None = None,
 ) -> tuple[list[list[Passage]], list[list[float]]]:
+    """Fuse lexical and vector ranks, retaining query vectors for indexed policy lookup."""
     with span("rag.rank", query_count=len(queries), passage_count=len(passages)):
         if mode not in {"fts", "bm25"}:
             raise ValueError("Unknown search mode.")
         if not passages:
             return [[] for _ in queries], []
         texts = [passage.text for passage in passages]
-        groups = ((embed_queries, queries), (embed, texts)) if embed_queries else ((embed, [*queries, *texts]),)
-        vectors = []
-        for encode, inputs in groups:
-            for offset in range(0, len(inputs), 48):
-                vectors.extend(encode(inputs[offset:offset + 48]))
+        vectors = _encode_search_inputs(queries, texts, embed, embed_queries)
         output = []
         for lexical, semantic in _scores(queries, texts, vectors, mode):
             output.append(fuse(passages, lexical, semantic, limit))
         return output, vectors[:len(queries)]
+
+
+def _encode_search_inputs(
+    queries: list[str], texts: list[str], embed: Embed, embed_queries: Embed | None,
+) -> list[list[float]]:
+    """Keep query vectors first, even when a single encoder handles mixed batches."""
+    if embed_queries:
+        groups = ((embed_queries, queries), (embed, texts))
+    else:
+        groups = ((embed, [*queries, *texts]),)
+    vectors = []
+    for encode, inputs in groups:
+        for offset in range(0, len(inputs), EMBED_BATCH_SIZE):
+            vectors.extend(encode(inputs[offset:offset + EMBED_BATCH_SIZE]))
+    return vectors
 
 
 def fuse(passages: list[Passage], lexical: list[float], semantic: list[float], limit: int) -> list[Passage]:

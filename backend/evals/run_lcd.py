@@ -9,7 +9,8 @@ from app.core.paths import ROOT
 from app.integrations.cms import DOCUMENTS, cms_policies
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.libs.ocr import read_pdf
-from app.services.policies.extraction import extract_policy, _input_pages
+from app.services.policies.extraction import input_pages
+from app.workflows.policy_extraction import extract_policy
 from app.services.policies.lcd_candidates import candidates
 
 
@@ -63,7 +64,7 @@ def measure(path, reference):
     # The reference is only consulted after inference. These are selected indications,
     # not an exhaustive clinical annotation of all provisions.
     targets = {rule["page"] for rule in reference["criteria"]}
-    legacy = _input_pages(pages)
+    legacy = input_pages(pages)
     pool = candidates(pages)
     lookup = {(p.page, normalized(p.text)): i for i, p in enumerate(pool, 1)}
     rules = draft["criteria"]

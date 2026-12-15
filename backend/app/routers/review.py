@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 from sqlalchemy import select
 
 from app.core.errors import WorkflowError
-from app.services.cases import decisions
+from app.workflows import case_decision
 from app.services.policies.library import applied_edition
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, case_detail, criteria_projection, redact, utc
@@ -114,8 +114,10 @@ def decide(case_id: str, body: DecisionRequest, db: Database, principal: Authent
     reference = item.id
     reason = redact(item, body.reason, review_text=True) if body.reason else None
     try:
-        decisions.decide(db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
-                        outcome=body.outcome, reason=reason, document_version=body.document_version)
+        case_decision.decide(
+            db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
+            outcome=body.outcome, reason=reason, document_version=body.document_version,
+        )
     except WorkflowError as error:
         deny(db, principal, "decision", error.code, status=error.status_code, case_id=reference)
     db.commit()

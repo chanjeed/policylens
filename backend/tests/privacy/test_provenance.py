@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from app.core.paths import ROOT
 from app.libs.ai import provenance
-from app.services.analysis.passages import _policy_passages
+from app.services.analysis.passages import bundled_policy_passages
 from app.services.policies.search import load_policies
 
 _DATASET = ROOT / "dataset"
@@ -27,7 +27,7 @@ def test_policy_bytes_are_bound_to_the_reviewed_collections():
 
 def test_assessment_requires_verified_documents_definition_and_ranked_passages():
     fixture = load_policies(_DATASET)[0]
-    passage = _policy_passages(_DATASET, fixture)[0]
+    passage = bundled_policy_passages(_DATASET, fixture)[0]
     rules = [[passage] for _ in fixture.criteria]
     data = (_FIXTURES / "evaluation/attachments/CASE-SYN-001-A.pdf").read_bytes()
     doc = {"id": "demo", "data": data}

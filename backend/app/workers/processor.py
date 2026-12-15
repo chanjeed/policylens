@@ -6,7 +6,7 @@ from threading import Event, Thread
 
 from sqlalchemy import select
 
-from app.services.analysis import pipeline as analysis
+from app.workflows import case_analysis
 from app.database.session import SessionLocal
 from app.database.models import PolicyVersion
 from app.observability.telemetry import span
@@ -70,7 +70,8 @@ def _process_claim(session_factory, analyzer, job_id, token, job) -> bool:
             if analyzer is None:
                 with session_factory() as db:
                     catalog = published_policies(db)
-                result = analysis.analyze_case(
+                analyze = case_analysis.worker_analyzer()
+                result = analyze(
                     case=snapshot, documents=documents, audit=audit_model,
                     policies=catalog, read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
                 )

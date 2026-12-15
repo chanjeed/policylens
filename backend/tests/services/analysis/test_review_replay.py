@@ -5,8 +5,8 @@ import json
 import pytest
 
 from app.core.paths import ROOT
-from app.services.analysis.assessment import Finding, Findings, _paths
-from app.services.analysis.review import _finalize_review
+from app.services.analysis.assessment import Finding, Findings, criterion_paths
+from app.services.analysis.review import finalize_review
 from app.services.policies.search import Passage, load_policies
 
 
@@ -27,13 +27,13 @@ def replay(case, *, observation=None, force_positive=False, alternative=False):
         quote = observation if index == 1 and observation else citation["excerpt"]
         passage = Passage(f"P{index}", citation["path"], citation["page"], quote)
         evidence.append([passage])
-        for position, (key, _) in enumerate(_paths(rule)):
+        for position, (key, _) in enumerate(criterion_paths(rule)):
             status = "met" if force_positive else gold["result"]
             if rule.any_of and status == "met" and position != int(alternative):
                 status = "unclear"
             findings.append(Finding(criterion_id=key, passage=passage.key, excerpt=quote, result=status))
     initial = dict(missing_fields=[], review_flags=[], recommendation="manual_review")
-    return _finalize_review(initial, policy, Findings(findings=findings), evidence, trace), trace
+    return finalize_review(initial, policy, Findings(findings=findings), evidence, trace), trace
 
 
 def test_replay_all_synthetic_labels():
@@ -119,7 +119,7 @@ def test_anatomical_synonym_cannot_override_explicit_denial():
     ])
     trace = []
     initial = dict(missing_fields=[], review_flags=[], recommendation="manual_review")
-    result = _finalize_review(initial, policy, findings, [[passage], [], []], trace)
+    result = finalize_review(initial, policy, findings, [[passage], [], []], trace)
     assert result["criteria"][0]["result"] == "unclear"
     assert trace[0]["reason"] == "evidence_conflict"
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from app.libs.ai.model_client import AnalysisUnavailable
 from app.libs.ocr import read_pdf
 from app.privacy import dataset_root
-from app.services.policies.extraction import extract_policy
+from app.workflows.policy_extraction import extract_policy
 
 
 def main():

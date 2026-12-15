@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.services.documents import requirements as document_requirements
 from app.integrations import fhir
 from app.core.errors import WorkflowError
-from app.services.cases.intake import intake_fax, intake_json
+from app.workflows.case_intake import intake_fax, intake_json
 from app.dependencies.access import Authenticated, Database, deny, record
 from app.services.auth import Principal
 from ..presenters import case_summary

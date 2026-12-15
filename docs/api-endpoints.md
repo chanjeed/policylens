@@ -437,4 +437,4 @@ Ollama の Function Calling で案件概要、提出履歴、資格確認（模�
 
 ## 実装とテストの参照先
 
-[ルート定義](../backend/app/main.py) ・ [認証と権限](../backend/app/services/auth.py) ・ [レスポンスの生成](../backend/app/presenters/__init__.py) ・ [受付と判断の業務ルール](../backend/app/services/cases/decisions.py) ・ [参照ツール](../backend/app/agents/copilot/tools.py) ・ [APIテスト](../backend/tests/api/test_api.py) ・ [実モデルを使う画面テスト](../frontend/tests/live-review.mjs)
+[ルート定義](../backend/app/main.py) ・ [認証と権限](../backend/app/services/auth.py) ・ [レスポンスの生成](../backend/app/presenters/__init__.py) ・ [申請受付](../backend/app/workflows/case_intake.py) ・ [最終判断](../backend/app/workflows/case_decision.py) ・ [参照ツール](../backend/app/agents/copilot/tools.py) ・ [APIテスト](../backend/tests/api/test_api.py) ・ [実モデルを使う画面テスト](../frontend/tests/live-review.mjs)

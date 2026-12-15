@@ -119,7 +119,7 @@ def main() -> int:
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
 
-    from app.services.analysis.pipeline import extract_intake_fields
+    from app.services.analysis.intake import extract_intake_fields
     from app.libs.ai.model_client import AnalysisUnavailable
 
     with ExitStack() as stack:

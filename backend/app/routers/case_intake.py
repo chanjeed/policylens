@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.core.errors import WorkflowError
 from app.services.cases import duplicates
-from app.services.cases import intake
+from app.workflows import case_intake
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import case_detail
 from app.schemas import DuplicateDecision, IntakeCorrection
@@ -39,7 +39,7 @@ def correct_intake(case_id: str, body: IntakeCorrection, db: Database, principal
     if not fields:
         deny(db, principal, "intake_correction", "no_intake_corrections", status=422, case_id=reference)
     try:
-        item = intake.correct_intake(db, case_id=reference, actor_id=principal.account, corrections=fields)
+        item = case_intake.correct_intake(db, case_id=reference, actor_id=principal.account, corrections=fields)
     except WorkflowError as error:
         deny(db, principal, "intake_correction", error.code, status=error.status_code, case_id=reference)
     db.commit()

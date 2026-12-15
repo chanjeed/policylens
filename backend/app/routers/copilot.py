@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.copilot import agent as copilot_agent
+from app.agents.copilot.agent import PATIENT_TOOLS
 from app.agents.copilot.progress import report
 from app.agents.copilot.streaming import stream
 from app.dependencies.access import Authenticated, Database, deny, record
@@ -15,6 +15,7 @@ from ..presenters import FINAL_STATUSES, case_summary, utc
 from app.schemas import CopilotRequest
 from app.libs.ai.model_client import AnalysisUnavailable
 from app.database.models import Analysis, Audit, Case
+from app.workflows import copilot as copilot_workflow
 from .shared import require_capability, require_case
 
 
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/api/cases/{case_id}/copilot")
 
 
 _TOPICS = {"case_info", "case_evidence", "expedited_risk", "eligibility", "history", "code"}
-_TOPICS.update(copilot_agent.PATIENT_TOOLS)
+_TOPICS.update(PATIENT_TOOLS)
 _HISTORY_INTENTS = _TOPICS | {"unsupported_question", "unavailable"}
 
 
@@ -120,7 +121,7 @@ def _cancel(db, principal, case_id):
 def _answer(db, item, principal, question, previous_intent, body, request, version, member_id):
     metrics = {}
     try:
-        intent, answer, citations = copilot_agent.run(
+        intent, answer, citations = copilot_workflow.run(
             db, item, principal, question, previous_intent, _due_answer,
             metrics, previous_question=body.previous,
         )

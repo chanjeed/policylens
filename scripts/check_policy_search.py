@@ -1,7 +1,7 @@
 """M10: run inside the migrated Compose API with the real embedding model."""
 from datetime import timedelta
 
-from app.services.analysis.pipeline import _policy_passages
+from app.services.analysis.passages import bundled_policy_passages
 from app.database.session import engine
 from app.libs.ai.model_client import OllamaClient
 from app.services.policies.search import load_policies, policy_candidates, rank_passages
@@ -24,7 +24,7 @@ def main():
             "received_at": (policy.effective_date - timedelta(days=1)).isoformat(),
         }.items():
             assert not policy_candidates(**{**request, key: value}), (policy.id, key)
-        passages = list(_policy_passages(dataset_root(), policy))
+        passages = list(bundled_policy_passages(dataset_root(), policy))
         queries = [f"{policy.title}. {c.text} {' '.join(c.required_documents)}" for c in policy.criteria]
         ranked = rank_passages(queries, passages, model.embed, limit=len(passages))
         for criterion, results in zip(policy.criteria, ranked, strict=True):

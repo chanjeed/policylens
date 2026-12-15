@@ -1,5 +1,9 @@
 # Repository structure
 
+backend/app/workflows/ contains case_intake.py, case_analysis.py, case_decision.py, policy_extraction.py and copilot.py. Start there for control flow. Case data changes and signature rules live in services/cases/intake_records.py and services/cases/decision_rules.py under backend/app/.
+
+docs/backend/ contains Japanese walkthroughs and a client QA index linking functions and tests. Under backend/app/services/, analysis/review.py aggregates outcomes from evidence.py, clinical_rules.py and numeric_rules.py. policies/extraction.py implements drafting strategies, verification.py checks source excerpts and extraction_job.py manages upload persistence. cases/intake_validation.py normalizes submissions. backend/app/agents/copilot/queue_filters.py scopes queue queries before aggregation.
+
 Copilot planning and event delivery live in backend/app/agents/copilot/{sdk,progress,streaming}.py. Both chat surfaces use frontend/hooks/use-copilot-stream.tsx and frontend/services/copilot-stream.ts. See docs/copilot-checks.md for rollout and tests.
 
 scripts/fax_simulator.py delivers synthetic PDFs to .artifacts/fax/incoming. scripts/fax_watcher.py handles local delivery to the intake API. See README.md for the optional Compose fax profile.

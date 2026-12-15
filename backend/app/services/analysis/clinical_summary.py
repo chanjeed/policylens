@@ -3,8 +3,8 @@
 import re
 
 from app.services.policies.search import Passage
-from .assessment import _sources
-from .passages import _normalized
+from .assessment import evidence_sources
+from .passages import normalize_text
 
 
 HEADING = re.compile(
@@ -20,7 +20,7 @@ def selected_excerpts(ids: list[str], pages: list[dict], evidence: list[list[Pas
         return []
     passages = {p.key: p for ranked in evidence for p in ranked}
     page_text = {(page["document_id"], page["page"]): page["text"] for page in pages}
-    sources = _sources(list(passages.values()), page_text)
+    sources = evidence_sources(list(passages.values()), page_text)
     selected = []
     for source_id in ids:
         if source_id in sources:
@@ -49,8 +49,8 @@ def clinical_summary(result: dict, selected: list[dict] | None = None) -> list[d
     excerpts = []
     for citation in candidates:
         doc, number = citation.get("document_id"), citation.get("page")
-        text = _normalized(citation.get("text") or "")
-        if not text or text == "[redacted]" or len(text) > 480 or text not in _normalized(pages.get((doc, number), "")):
+        text = normalize_text(citation.get("text") or "")
+        if not text or text == "[redacted]" or len(text) > 480 or text not in normalize_text(pages.get((doc, number), "")):
             continue
         if not any(text == other["text"] for other in excerpts):
             excerpts.append({"document_id": doc, "page": number, "text": text})

@@ -11,7 +11,7 @@ import pytest
 from app.database.models import Analysis, Case, Document
 from app.libs.ai.model_client import OllamaClient
 from app.routers import copilot
-from app.services.analysis.passages import _load_rules
+from app.services.analysis.passages import load_rules
 from app.services.policies.search import load_policies
 
 
@@ -48,7 +48,7 @@ def routing(monkeypatch):
 ])
 def test_lumbar_answer(user, sessions, routing, observation, status):
     policy = next(p for p in load_policies() if p.id == "SYN-001")
-    pages = _load_rules(policy, None)
+    pages = load_rules(policy, None)
     assert any(p.page == 4 and "six completed weeks" in p.text for p in pages)
     assert any(p.page == 5 and "new or progressive motor deficit" in p.text for p in pages)
     assert any(p.page == 7 and "conservative care summary" in p.text for p in pages)

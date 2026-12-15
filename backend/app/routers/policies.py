@@ -21,7 +21,7 @@ from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.database.models import Audit, PolicyVersion
 from app.libs.ocr import MAX_PAGES
 from app.observability.telemetry import span
-from app.services.policies.extraction import EXTRACTION_LEASE, EXTRACTION_TIMEOUT_SECONDS
+from app.services.policies.extraction_job import EXTRACTION_LEASE, EXTRACTION_TIMEOUT_SECONDS
 from app.services.policies.index import index_status, search_index
 from app.services.policies.library import Definition, Source, blank_definition, publish
 from app.services.policies.search import bm25, embedding_functions, rank_passages

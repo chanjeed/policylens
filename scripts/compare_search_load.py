@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import httpx
 
-from app.services.analysis.pipeline import _policy_passages
+from app.services.analysis.passages import bundled_policy_passages
 from app.database.session import engine
 from app.libs.ai.model_client import OllamaClient
 from app.services.policies.search import load_policies, rank_passages
@@ -22,7 +22,7 @@ def main():
         client.post("session", json={"account": "provider"}).raise_for_status()
         for index, policy in enumerate(load_policies()):
             queries = [f"{policy.title}. {c.text} {' '.join(c.required_documents)}" for c in policy.criteria]
-            passages = list(_policy_passages(dataset_root(), policy))
+            passages = list(bundled_policy_passages(dataset_root(), policy))
             for mode in (("fts", "bm25") if index % 2 == 0 else ("bm25", "fts")):
                 payload = {"external_id": str(uuid4()), "member_id": "SYN-BENCH",
                            "service_code": policy.service_codes[0], "plan_id": policy.plan_id}

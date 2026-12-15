@@ -23,6 +23,7 @@ def dataset_root() -> Path:
 
 
 def known_identifiers(*values: Any) -> tuple[str, ...]:
+    """Mask longer identifiers first so a partial match cannot expose the suffix."""
     output = set()
 
     def collect(value: Any, *, direct: bool = False) -> None:
@@ -40,6 +41,11 @@ def known_identifiers(*values: Any) -> tuple[str, ...]:
     for value in values:
         collect(value, direct=isinstance(value, (str, list, tuple, set)))
     return tuple(sorted(output, key=lambda value: (-len(value), value)))
+
+
+def corpus_name_pattern() -> re.Pattern[str] | None:
+    """Use the synthetic directory for document and presenter masking."""
+    return _corpus_names(dataset_root())
 
 
 @lru_cache(maxsize=4)

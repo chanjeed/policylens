@@ -6,7 +6,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.services.analysis import pipeline as analysis
+from app.services.analysis.review import MIN_FIELD_CONFIDENCE
 from app.services.cases import content_match
 from app.database.models import Analysis, Case, Document, Job
 from app.core.constants import URGENCY_HOURS
@@ -65,7 +65,7 @@ def _hydrate_extracted_fields(case: Case, extracted: dict) -> None:
         if (
             isinstance(value, str) and 0 < len(value) <= size
             and all(char.isalnum() or char in "-_." for char in value)
-            and type(confidence) in {int, float} and confidence >= analysis.MIN_FIELD_CONFIDENCE
+            and type(confidence) in {int, float} and confidence >= MIN_FIELD_CONFIDENCE
         ):
             setattr(case, key, value)
 

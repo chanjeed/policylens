@@ -71,24 +71,39 @@ def candidates(db: Session, provider: str, data: dict, hashes: set[str], *,
         if any(data.get(k) and prior[k] and data[k] != prior[k]
                for k in ("provider_npi", "plan_id", "policy_id", "encounter_id")):
             continue
-        npi = data.get("provider_npi")
-        same_npi = bool(npi and npi == prior["provider_npi"] and len(npi) == 10 and npi.isdigit())
-        same_pdf = bool(hashes and db.scalar(select(Document.id).where(
-            Document.case_id == other.id, Document.sha256.in_(hashes),
-        ).limit(1)))
-        codes = _codes(data)
-        same_codes = bool(codes and codes == _codes(prior))
-        conflict = any(data.get(k) is not None and prior[k] is not None and data[k] != prior[k]
-                       for k in ("requested_units", "estimated_cost"))
-        # Structured requests can identify the same organization via its account.
-        # Never infer an absent NPI from OCR or the FAX receiving account.
-        same_account = (source is None and not npi and not prior["provider_npi"]
-                        and not db.scalar(select(Submission.id).where(
-                            Submission.case_id == other.id, Submission.channel == "fax",
-                        ).limit(1)))
-        strong = ((same_npi or same_account) and same_codes) or (same_pdf and _codes(prior) == codes)
-        matches.append((other, strong and not conflict and not prior["blocked"] and not data.get("blocked")))
+        matches.append((other, _can_auto_merge(db, other, prior, data, hashes, source)))
     return matches
+
+
+def _can_auto_merge(
+    db: Session, other: Case, prior: dict, data: dict, hashes: set[str], source: Case | None,
+) -> bool:
+    """A compatible candidate may still need manual review of identity, cost or units."""
+    npi = data.get("provider_npi")
+    same_npi = bool(npi and npi == prior["provider_npi"] and len(npi) == 10 and npi.isdigit())
+    same_pdf = bool(hashes and db.scalar(select(Document.id).where(
+        Document.case_id == other.id, Document.sha256.in_(hashes),
+    ).limit(1)))
+    codes = _codes(data)
+    same_codes = bool(codes and codes == _codes(prior))
+    conflict = any(data.get(k) is not None and prior[k] is not None and data[k] != prior[k]
+                   for k in ("requested_units", "estimated_cost"))
+    # Structured requests can identify the same organization via its account.
+    # Never infer an absent NPI from OCR or the FAX receiving account.
+    same_account = (source is None and not npi and not prior["provider_npi"]
+                    and not db.scalar(select(Submission.id).where(
+                        Submission.case_id == other.id, Submission.channel == "fax",
+                    ).limit(1)))
+    strong = ((same_npi or same_account) and same_codes) or (same_pdf and _codes(prior) == codes)
+    return strong and not conflict and not prior["blocked"] and not data.get("blocked")
+
+
+def automatic_match(matches: list[tuple[Case, bool]]) -> Case | None:
+    """Any ambiguity, even a second weak candidate, prevents automatic association."""
+    if len(matches) != 1:
+        return None
+    case, can_auto_merge = matches[0]
+    return case if can_auto_merge else None
 
 
 def existing(db: Session, source: Case, *, lock: bool = False) -> list[tuple[Case, bool]]:

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    from app.services.policies.extraction import process_policy_once
+    from app.workflows.policy_extraction import process_policy_once
 
     parser = argparse.ArgumentParser(description="Process PolicyLens clinical analysis jobs.")
     parser.add_argument("--retry-failed", metavar="CASE_ID", nargs="+")

@@ -8,7 +8,7 @@ from pypdf import PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import select
 
-from app.services.analysis.pipeline import extract_intake_fields
+from app.services.analysis.intake import extract_intake_fields
 from app.database.models import Document, Submission
 from app.workers.processor import process_once
 

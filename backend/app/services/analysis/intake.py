@@ -44,8 +44,11 @@ def _safe_field(extracted: dict, name: str, value, confidence: float, source: st
         extracted[name] = {"value": value, "confidence": round(confidence, 3), "source": source}
 
 
-def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, case: dict | None = None,
-                    policies: tuple[Policy, ...] | None = None) -> None:
+def extract_fields(
+    source: list[tuple[str, SourcePage]], extracted: dict, *, case: dict | None = None,
+    policies: tuple[Policy, ...] | None = None,
+) -> None:
+    """Fill missing fields in place, retaining the original document for OCR verification."""
     policies = load_policies() if policies is None else policies
     title_counts = Counter(policy.title.casefold() for policy in policies)
     titles = {policy.title.casefold(): policy.service_codes[0] for policy in policies
@@ -94,11 +97,14 @@ def _extract_fields(source: list[tuple[str, SourcePage]], extracted: dict, *, ca
 def extract_intake_fields(data: bytes, *, force_ocr: bool = True) -> dict:
     """Extract known intake fields locally for a protected review or OCR benchmark."""
     fields: dict = {}
-    _extract_fields([("source", page) for page in read_pdf(data, force_ocr=force_ocr)], fields)
+    extract_fields([("source", page) for page in read_pdf(data, force_ocr=force_ocr)], fields)
     return fields
 
 
-def _read_documents(documents: list[dict], reader: Callable[..., list[SourcePage]]) -> tuple[list, list[str]]:
+def read_documents(
+    documents: list[dict], reader: Callable[..., list[SourcePage]],
+) -> tuple[list[tuple[str, SourcePage]], list[str]]:
+    """Read in submission order and retain document IDs for subsequent citations."""
     pages = []
     findings = []
     for document in documents:
@@ -124,8 +130,11 @@ def _read_documents(documents: list[dict], reader: Callable[..., list[SourcePage
     return pages, findings
 
 
-def _scrub_pages(source: list[tuple[str, SourcePage]], identifiers: tuple[str, ...],
-                 reference: str | None, titles: tuple[str, ...]) -> list[dict]:
+def scrub_pages(
+    source: list[tuple[str, SourcePage]], identifiers: tuple[str, ...],
+    reference: str | None, titles: tuple[str, ...],
+) -> list[dict]:
+    """Mask pages before retrieval and discard empty or instruction-only text."""
     output = []
     for document, page in source:
         text = sanitize_text(page.text, identifiers, reference, recognized_titles=titles)
@@ -134,3 +143,9 @@ def _scrub_pages(source: list[tuple[str, SourcePage]], identifiers: tuple[str, .
         if text.strip():
             output.append({"document_id": document, "page": page.number, "text": text})
     return output
+
+
+# Keep direct imports from earlier evaluation scripts working.
+_extract_fields = extract_fields
+_read_documents = read_documents
+_scrub_pages = scrub_pages

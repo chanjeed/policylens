@@ -82,9 +82,11 @@ Provider scope is enforced by the API. The demo has a second provider and a seco
 
 ## Backend layout
 
+For a client walkthrough, open the [Japanese backend guide](docs/backend/README.md) or jump from a [question to the relevant code and regression test](docs/backend/client-qa.md).
+
 The API and worker still start with `app.main:app` and `python -m app.worker`. From `backend/`, use `python -m app.cli.policy_seed --help` and `python -m app.observability.resource_monitor --help` for the relocated management commands.
 
-API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Import case operations from `app.services.cases` and information request commands from `app.services.information_requests`. The analysis pipeline lives in `app.services.analysis.pipeline`. Database models and sessions live under `app.database`. Tests follow the same feature groups.
+API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Start in [app/workflows](backend/app/workflows) for intake, analysis, physician sign-off, policy extraction and case Copilot. Each workflow sequences the steps and handles branches. Domain rules live in `app.services`, and Copilot tools live in `app.agents.copilot`. Existing service imports remain available. Database models and sessions live under `app.database`. Tests follow the same feature groups.
 
 ## Implementation and verification
 

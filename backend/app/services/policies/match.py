@@ -16,6 +16,11 @@ def select_policy(
     effective: tuple[Policy, ...], *, service_code: str | None, service_type: str | None = None,
     policy_id: str | None = None, policy_version: str | None = None,
 ) -> tuple[Policy | None, str]:
+    """Require a unique effective edition for this service.
+
+    The caller has filtered by plan and date. Apply the requested policy ID
+    before its version so reviewers see the first unmet constraint.
+    """
     if not service_code:
         return None, "missing_service"
     if not effective:

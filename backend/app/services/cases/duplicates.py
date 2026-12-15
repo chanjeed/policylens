@@ -57,8 +57,9 @@ def reconcile_fax(db: Session, case: Case) -> None:
     ).limit(1)):
         return
     matches = content_match.existing(db, case, lock=True)
-    if len(matches) == 1 and matches[0][1]:
-        _merge_cases(db, case, matches[0][0], "analysis-worker", "system")
+    target = content_match.automatic_match(matches)
+    if target is not None:
+        _merge_cases(db, case, target, "analysis-worker", "system")
 
 
 def resolve_duplicate(db: Session, case: Case, candidate_id: str, decision: str, actor: str) -> Case:

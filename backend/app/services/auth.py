@@ -29,6 +29,7 @@ class Principal:
     provider_id: str | None = None
 
     def permits(self, capability: str) -> bool:
+        """Check the account's capability. Routes also enforce per-case access."""
         return capability in self.capabilities
 
 
@@ -98,19 +99,28 @@ def start_session(db: Session, account: str) -> tuple[Principal, str] | None:
     return principal, f"{encoded.decode()}.{signature}"
 
 
+def _verified_claims(cookie: str) -> dict | None:
+    """Verify the signature before decoding the account and expiry claims."""
+    payload, signature = cookie.split(".", 1)
+    expected = hmac.new(_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        return None
+    return json.loads(base64.b64decode(payload, altchars=b"-_", validate=True))
+
+
 def authenticate(db: Session, cookie: str | None) -> Principal | None:
+    """Resolve permissions from the server and check expiration and revocation."""
     if not demo_accounts_enabled() or not cookie or len(cookie) > 1024:
         return None
     try:
-        payload, signature = cookie.split(".", 1)
-        expected = hmac.new(_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(expected, signature):
+        claims = _verified_claims(cookie)
+        if claims is None:
             return None
-        claims = json.loads(base64.b64decode(payload, altchars=b"-_", validate=True))
         account = claims["account"]
         principal = ACCOUNTS[account]
         if type(claims["exp"]) is not int or claims["exp"] <= int(time.time()):
             return None
+        # Signing out changes the account generation even before the cookie expires.
         state = db.get(APIAuthState, account)
         if state is None or state.disabled or state.generation != claims["generation"]:
             return None

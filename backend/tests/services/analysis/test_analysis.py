@@ -7,9 +7,11 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.analysis.review import _finalize_review
+from app.services.analysis.assessment import Finding, Findings, Selections, evidence_sources, resolve_selections
+from app.services.analysis.clinical_rules import check_evidence
 from app.services.analysis.clinical_summary import clinical_summary, selected_excerpts
-from app.services.analysis.pipeline import Finding, Findings, Selections, _check_evidence, _resolve, _sources, _validate, analyze_case
+from app.services.analysis.pipeline import analyze_case
+from app.services.analysis.review import finalize_review, validate_criteria
 from app.services.policies.search import Passage, load_policies, rank_passages
 
 DATASET = ROOT / "dataset" / "synthetic_policies"
@@ -23,7 +25,7 @@ def review_met_quote(rule, quote, alternatives=()):
     finding = Finding(criterion_id=criterion.id + ("-1" if alternatives else ""), result="met",
                       passage="P1", excerpt=quote)
     result = {"review_flags": [], "missing_fields": [], "recommendation": "manual_review"}
-    return _finalize_review(result, policy, Findings(findings=[finding]), [[source]])
+    return finalize_review(result, policy, Findings(findings=[finding]), [[source]])
 
 
 @pytest.mark.parametrize("quote", [
@@ -87,7 +89,7 @@ def test_observation_heading_preserves_device_evidence():
     quote = "Observed instruction was completed and the patient still could not use the handheld device reliably."
     raw = f"Request received.\nRecorded observation\n{quote}"
     passage = Passage("P1", "doc", 1, " ".join(raw.split()))
-    excerpt = _sources([passage], {("doc", 1): raw})["P1S2"][1]
+    excerpt = evidence_sources([passage], {("doc", 1): raw})["P1S2"][1]
     rule = "Difficulty using an existing handheld device after observed instruction."
     assert review_met_quote(rule, excerpt)["recommendation"] == "approve"
     assert review_met_quote(rule, "Unconfirmed observation " + quote)["recommendation"] == "manual_review"
@@ -102,23 +104,23 @@ def test_resting_measurement_count_is_not_a_visit_count():
 
 def test_grounded_quote_alone_does_not_establish_current_request():
     request, observation, packet = POLICY.criteria
-    assert _check_evidence(POLICY, request, "Lumbar MRI was not requested.", "met") == "not_met"
-    assert _check_evidence(POLICY, request, "Requested service: Lumbar MRI.", "not_met") == "unclear"
-    assert _check_evidence(POLICY, request, "Requested service: Shoulder MRI.", "met") == "unclear"
-    assert _check_evidence(POLICY, observation, "A prior encounter documents treatment.", "met") == "unclear"
-    assert _check_evidence(POLICY, packet, "Packet does not include a conservative care summary.", "met") == "not_met"
+    assert check_evidence(POLICY, request, "Lumbar MRI was not requested.", "met") == "not_met"
+    assert check_evidence(POLICY, request, "Requested service: Lumbar MRI.", "not_met") == "unclear"
+    assert check_evidence(POLICY, request, "Requested service: Shoulder MRI.", "met") == "unclear"
+    assert check_evidence(POLICY, observation, "A prior encounter documents treatment.", "met") == "unclear"
+    assert check_evidence(POLICY, packet, "Packet does not include a conservative care summary.", "met") == "not_met"
 
 
 def test_numbered_sources_preserve_conflict_and_reject_unranked_references():
     raw = "History\nTreatment lasted six weeks.\nAnother note reports only\nfive weeks.\nFollow-up\nPending."
     passage = Passage("P1", "doc", 2, " ".join(raw.split()))
-    sources = _sources([passage], {("doc", 2): raw})
+    sources = evidence_sources([passage], {("doc", 2): raw})
     assert sources["P1S1"] == ("P1", "History Treatment lasted six weeks. Another note reports only five weeks.")
     selected = Selections(findings=[
         dict(criterion_id="first", result="unclear", source="P1S1"),
         dict(criterion_id="other", result="met", source="P1S1"),
     ])
-    first, other = _resolve(selected, {"first": sources, "other": {}}).findings
+    first, other = resolve_selections(selected, {"first": sources, "other": {}}).findings
     assert first.excerpt == sources["P1S1"][1]
     assert other.passage is None and other.excerpt is None
 
@@ -132,7 +134,7 @@ def test_model_cannot_cite_a_passage_from_another_criterion():
         Finding(criterion_id=POLICY.criteria[1].id + "-1", result="met", passage="P1", excerpt=request.text),
         Finding(criterion_id=POLICY.criteria[2].id, result="met", passage="P3", excerpt="A fabricated source."),
     ])
-    review = _validate(POLICY, findings, [[request], [treatment], [documentation]])
+    review = validate_criteria(POLICY, findings, [[request], [treatment], [documentation]])
     assert [criterion["result"] for criterion in review] == ["met", "unclear", "unclear"]
     assert review[0]["citation"] == {"document_id": "doc-a", "page": 1, "excerpt": request.text}
     assert all(item["citation"] is None for item in review[1:])
@@ -146,7 +148,7 @@ def test_alternative_requires_verified_evidence_and_all_paths_for_a_negative():
                           excerpt="A new motor deficit is documented.")
 
     def outcome(*items):
-        return _validate(POLICY, Findings(findings=list(items)), [[], [source], []])[1]
+        return validate_criteria(POLICY, Findings(findings=list(items)), [[], [source], []])[1]
 
     assert outcome(standard)["result"] == "unclear"
     assert outcome(standard, alternative)["result"] == "met"
@@ -163,7 +165,7 @@ def test_unresolved_conflict_retains_citation_and_requires_review():
             Finding(criterion_id=f"SYN-001-C2-{path}", result=status, passage="P1", excerpt=quote)
             for path in (1, 2)
         ])
-        result = _validate(POLICY, findings, [[], [source], []])[1]
+        result = validate_criteria(POLICY, findings, [[], [source], []])[1]
         assert result["result"] == "unclear"
         assert result["citation"]["excerpt"] == quote
 
