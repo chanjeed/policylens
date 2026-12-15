@@ -40,8 +40,12 @@ def endpoint(sessions):
     ("patient_denial_reason", "Why was the previous request denied?", "Oximetry missing.", "Exam report"),
     ("patient_history", "Show previous authorization requests.", "3 prior authorization decisions", "Exam report"),
 ])
-def test_patient_questions(user, endpoint, sessions, monkeypatch, tool, question, expected, excluded):
+def test_patient_questions(user, endpoint, sessions, monkeypatch, tool, question, expected, excluded, caplog):
+    caplog.set_level("INFO")
+    bodies = []
+
     def post(self, route, body, **kwargs):
+        bodies.append(json.dumps(body))
         assert tool in {entry["function"]["name"] for entry in body["tools"]}
         return {"message": {"tool_calls": [{"function": {"name": tool, "arguments": {}}}]}}
 
@@ -56,6 +60,30 @@ def test_patient_questions(user, endpoint, sessions, monkeypatch, tool, question
         details = db.scalar(select(Audit.details).where(Audit.action == "copilot"))
         assert details["tools"] == [tool]
         assert expected not in str(details) and question not in str(details)
+        assert bodies
+        for marker in ("SYN-MEMBER-007", "Example Patient", "1982-07-12"):
+            assert marker not in str((bodies, caplog.text, details, result))
+
+
+def test_other_provider_cannot_read_patient_turns(user, endpoint, sessions, monkeypatch):
+    def post(self, route, body, **kwargs):
+        return {"message": {"tool_calls": [{"function": {"name": "patient_history", "arguments": {}}}]}}
+
+    monkeypatch.setattr(OllamaClient, "_post", post)
+    nurse = user("nurse")
+    assert nurse.post(endpoint, json={"question": "Show previous authorization requests."}).is_success
+    assert nurse.get(endpoint).json()["turns"][0]["intent"] == "patient_history"
+    other = user("other-provider")
+    with sessions() as db:
+        before = set(db.scalars(select(Audit.id).where(Audit.outcome == "denied")))
+    response = other.get(endpoint)
+    assert response.status_code in {403, 404}
+    with sessions() as db:
+        event, = [row for row in db.scalars(select(Audit).where(Audit.outcome == "denied"))
+                  if row.id not in before]
+        assert "patient_history" not in response.text
+        for marker in ("Lumbar MRI", "SYN-MEMBER-007", "Example Patient", "1982-07-12"):
+            assert marker not in response.text and marker not in str(event.details)
 
 
 def test_remote_follow_up_combines_filters_without_sending_records(user, endpoint, monkeypatch):

@@ -28,6 +28,8 @@ try {
     patient = data;
     await page.goto("/cases/synthetic");
     await page.getByRole("heading", { name: "Case overview" }).waitFor();
+    assert.doesNotMatch(await page.locator("body").innerText(), /hidden-id|Hidden Name/);
+    assert.equal(await page.getByRole("heading", { name: "Restricted identifiers" }).count(), 0);
   }
   const card = page.getByRole("region", { name: "Patient context" });
   const prompt = "What prior authorization decisions did this patient have?";
@@ -36,7 +38,6 @@ try {
   for (const value of ["48", "Female", "Latest 5 of 8 decisions before case receipt"]) {
     await card.getByText(value, { exact: true }).waitFor();
   }
-  assert.doesNotMatch(await card.innerText(), /hidden-id|Hidden Name/);
   const rows = card.getByRole("listitem");
   assert.equal(await rows.count(), 5);
   assert.match(await rows.first().innerText(), /Therapy 5.*Denied.*Sep 5, 2026.*Missing referral/s);
