@@ -72,12 +72,16 @@ def test_service_title_survives_review_with_identifiers_masked(user, sessions):
     with sessions.begin() as db:
         db.get(Case, case_id).status = "ready"
         db.add(Analysis(case_id=case_id, document_version=version, result={
-            "pages": [source], "recommendation": "approve",
+            "pages": [source], "clinical_summary": [source], "recommendation": "approve",
             "criteria": [{"criterion_id": "C1", "criterion_text": "Wound Care requested.",
                           "result": "met", "citation": source}],
         }))
     nurse = user("nurse")
-    criterion = nurse.get(path).json()["criteria"][0]
+    detail = nurse.get(path).json()
+    criterion = detail["criteria"][0]
+    assert detail["clinical_summary"][0]["text"] == criterion["citation"]["text"]
+    assert "clinical_summary" not in user("intake").get(path).json()
+    assert "clinical_summary" not in user("provider").get(path).json()
     assert criterion["description"] == "Wound Care requested."
     pdf = nurse.get(f"{path}/documents/{doc_id}")
     assert pdf.status_code == 200

@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 
-from app.libs.ai.model_client import Audit, OllamaClient
+from app.libs.ai.model_client import Audit, OllamaClient, openai_demo_enabled
+from app.libs.ai.provenance import trusted_case
 from app.libs.ocr import SourcePage, read_pdf
 from app.services.policies.match import DEFAULT_PLAN, select_policy, service_code_for_match
 from app.services.policies.search import Passage, Policy, demo_titles, effective_policies, load_policies
@@ -20,6 +21,7 @@ from app.services.analysis.passages import (
     _load_rules, _passages, _policy_passages, policy_passages,
 )
 from app.services.analysis.retrieval import retrieve
+from app.services.analysis.clinical_summary import clinical_summary, selected_excerpts
 from app.services.analysis.review import (
     MIN_FIELD_CONFIDENCE, _check_evidence, _finalize_review, _initial_review, _validate,
 )
@@ -45,6 +47,7 @@ def analyze_case(
     policies: tuple[Policy, ...] | None = None,
     read_policy_pages: Callable[[str], list[str]] | None = None,
     read_policy_index: Callable[..., list[list[Passage]] | None] | None = None,
+    decision_trace: list[dict] | None = None,
 ) -> dict:
     """Extract locally, rank sanitized evidence, then validate every model citation."""
     with span("case.documents", document_count=len(documents)):
@@ -80,7 +83,7 @@ def analyze_case(
         passages = passages[:MAX_PASSAGES]
 
     if not passages:
-        result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria])
+        result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria], decision_trace)
         return result
 
     model = model or OllamaClient(audit=audit)
@@ -103,15 +106,22 @@ def analyze_case(
         result["policy_search"] = retrieval.policy_search
         if retrieval.ranked_rules is None:
             result["review_flags"].append("policy_pages_require_manual_review")
-            result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria])
+            result["criteria"] = _validate(policy, Findings(findings=[]), [[] for _ in policy.criteria], decision_trace)
             return result
         with span("case.assess"):
             findings = assess_criteria(
                 policy, pages, evidence, retrieval.ranked_rules, model=model,
+                verified_case=(
+                    openai_demo_enabled() and reader is read_pdf
+                    and trusted_case(documents, policy, retrieval.ranked_rules)
+                ),
                 identifiers=identifiers, reference=reference, titles=titles, audit=audit,
             )
     else:
         findings = Findings(findings=[])
     result["model_calls"] = model.total_calls
     with span("case.validate"):
-        return _finalize_review(result, policy, findings, evidence)
+        result = _finalize_review(result, policy, findings, evidence, decision_trace)
+        selected = selected_excerpts(findings.clinical_sources, pages, evidence)
+        result["clinical_summary"] = clinical_summary(result, selected)
+        return result

@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from app.services.analysis.review import _finalize_review
+from app.services.analysis.clinical_summary import clinical_summary, selected_excerpts
 from app.services.analysis.pipeline import Finding, Findings, Selections, _check_evidence, _resolve, _sources, _validate, analyze_case
 from app.services.policies.search import Passage, load_policies, rank_passages
 
@@ -67,6 +68,29 @@ def test_one_meaningful_shared_word_is_sufficient_but_an_unrelated_quote_is_not(
     rule = "The note specifies a measurable mobility goal."
     assert review_met_quote(rule, "The goal is to walk 100 meters independently.")["recommendation"] == "approve"
     assert review_met_quote(rule, "The note includes a phone number.")["recommendation"] == "manual_review"
+
+
+@pytest.mark.parametrize("quote,expected", [
+    ("Observed instruction was completed and the patient still could not use the handheld device reliably.", "approve"),
+    ("After completing supervised instruction, the patient could not reliably demonstrate use of the handheld device.", "approve"),
+    ("The patient could not use the handheld device reliably.", "manual_review"),
+    ("Observed instruction was not completed and the patient could not use the handheld device reliably.", "manual_review"),
+    ("Observed instruction was completed and the patient could not use the handheld device reliably. Later successful.", "manual_review"),
+])
+def test_device_difficulty_needs_explicit_context(quote, expected):
+    rule = "The note documents difficulty using an existing handheld device after observed instruction."
+    assert review_met_quote(rule, quote)["recommendation"] == expected
+    assert review_met_quote("Successful handheld device use.", quote)["recommendation"] == "manual_review"
+
+
+def test_observation_heading_preserves_device_evidence():
+    quote = "Observed instruction was completed and the patient still could not use the handheld device reliably."
+    raw = f"Request received.\nRecorded observation\n{quote}"
+    passage = Passage("P1", "doc", 1, " ".join(raw.split()))
+    excerpt = _sources([passage], {("doc", 1): raw})["P1S2"][1]
+    rule = "Difficulty using an existing handheld device after observed instruction."
+    assert review_met_quote(rule, excerpt)["recommendation"] == "approve"
+    assert review_met_quote(rule, "Unconfirmed observation " + quote)["recommendation"] == "manual_review"
 
 
 def test_resting_measurement_count_is_not_a_visit_count():
@@ -184,8 +208,23 @@ def test_worker_analyzes_pdf_and_uses_versioned_policy(monkeypatch):
     assert result["policy"]["id"] == "SYN-001"
     assert result["policy"]["version"] == "1"
     assert result["model_calls"] == 3
+    assert result["clinical_summary"]
+    assert all(item["document_id"] == "doc-a" and item["page"] == 1 for item in result["clinical_summary"])
     assert result["retrieval"]["SYN-001-C2"] == [{"document_id": "doc-a", "page": 1}]
     assert all(item["citation"]["page"] == 1 for item in result["criteria"])
+
+
+def test_summary_only_uses_known_sources_visible_in_masked_pdf():
+    source = {"document_id": "a", "page": 2, "text": "Pain persists."}
+    evidence = [[Passage("P1", "a", 2, source["text"])]]
+    selected = selected_excerpts(["P1S1", "invented"], [source], evidence)
+    assert selected == [source]
+    result = {"pages": [source]}
+    assert clinical_summary(result, selected * 2) == [source]
+    assert not clinical_summary(result, [dict(source, page=1), dict(source, text="Resolved.")])
+    assert not clinical_summary(dict(result, review_flags=["document_instruction_blocked"]), selected)
+    note = dict(source, text="Clinical findings: Pain persists.")
+    assert clinical_summary({"pages": [note]}) == [note]
 
 
 def test_no_attachments_leaves_criteria_unclear_without_model_calls():
