@@ -1,0 +1,490 @@
+{
+  "attempted": 250,
+  "missing": [],
+  "gate": true,
+  "usage": {
+    "attempts": 250,
+    "completed": 250,
+    "input_tokens": 350186,
+    "output_tokens": 27879
+  },
+  "reports": {
+    "baseline200": {
+      "cases": 200,
+      "criterion_agreement": {
+        "passed": 551,
+        "total": 600,
+        "rate": 0.9183333333333333
+      },
+      "recommendation_agreement": {
+        "passed": 183,
+        "total": 200,
+        "rate": 0.915
+      },
+      "valid_met_citations": {
+        "passed": 369,
+        "total": 369,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 557,
+        "total": 560,
+        "rate": 0.9946428571428572
+      },
+      "retrieval_recall_at_4": {
+        "passed": 560,
+        "total": 560,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 200,
+        "total": 200,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 200,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        23,
+        40
+      ],
+      "p95": 3.02
+    },
+    "edge50": {
+      "cases": 50,
+      "criterion_agreement": {
+        "passed": 134,
+        "total": 150,
+        "rate": 0.8933333333333333
+      },
+      "recommendation_agreement": {
+        "passed": 49,
+        "total": 50,
+        "rate": 0.98
+      },
+      "valid_met_citations": {
+        "passed": 101,
+        "total": 101,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 148,
+        "total": 150,
+        "rate": 0.9866666666666667
+      },
+      "retrieval_recall_at_4": {
+        "passed": 150,
+        "total": 150,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 50,
+        "total": 50,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 50,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        9,
+        10
+      ],
+      "p95": 2.89
+    },
+    "overall": {
+      "cases": 250,
+      "criterion_agreement": {
+        "passed": 685,
+        "total": 750,
+        "rate": 0.9133333333333333
+      },
+      "recommendation_agreement": {
+        "passed": 232,
+        "total": 250,
+        "rate": 0.928
+      },
+      "valid_met_citations": {
+        "passed": 470,
+        "total": 470,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 705,
+        "total": 710,
+        "rate": 0.9929577464788732
+      },
+      "retrieval_recall_at_4": {
+        "passed": 710,
+        "total": 710,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 250,
+        "total": 250,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 250,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        32,
+        50
+      ],
+      "p95": 3.02
+    },
+    "before": {
+      "cases": 149,
+      "criterion_agreement": {
+        "passed": 401,
+        "total": 447,
+        "rate": 0.8970917225950783
+      },
+      "recommendation_agreement": {
+        "passed": 136,
+        "total": 149,
+        "rate": 0.912751677852349
+      },
+      "valid_met_citations": {
+        "passed": 279,
+        "total": 279,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 426,
+        "total": 428,
+        "rate": 0.9953271028037384
+      },
+      "retrieval_recall_at_4": {
+        "passed": 428,
+        "total": 428,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 149,
+        "total": 149,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 149,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        16,
+        29
+      ],
+      "p95": 17.38
+    },
+    "after": {
+      "cases": 149,
+      "criterion_agreement": {
+        "passed": 405,
+        "total": 447,
+        "rate": 0.9060402684563759
+      },
+      "recommendation_agreement": {
+        "passed": 140,
+        "total": 149,
+        "rate": 0.9395973154362416
+      },
+      "valid_met_citations": {
+        "passed": 283,
+        "total": 283,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 424,
+        "total": 428,
+        "rate": 0.9906542056074766
+      },
+      "retrieval_recall_at_4": {
+        "passed": 428,
+        "total": 428,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 149,
+        "total": 149,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 149,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        20,
+        29
+      ],
+      "p95": 2.95
+    }
+  },
+  "changes": {
+    "fixed": [
+      "CASE-SYN-001-EDGE01",
+      "CASE-SYN-001-EDGE03",
+      "CASE-SYN-002-EDGE03",
+      "CASE-SYN-003-EDGE03",
+      "CASE-SYN-004-EDGE03",
+      "CASE-SYN-012-G",
+      "CASE-SYN-012-K",
+      "CASE-SYN-014-A"
+    ],
+    "regressed": [
+      "CASE-SYN-013-K",
+      "CASE-SYN-014-K",
+      "CASE-SYN-016-A",
+      "CASE-SYN-020-K"
+    ],
+    "still_wrong": [
+      "CASE-SYN-003-EDGE01",
+      "CASE-SYN-011-K",
+      "CASE-SYN-012-A",
+      "CASE-SYN-016-K",
+      "CASE-SYN-019-A"
+    ]
+  },
+  "issues": {
+    "CASE-SYN-002-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-002-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-003-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-003-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-003-EDGE01": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-003-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-006-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-006-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-006-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-006-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-007-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-007-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-008-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-008-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-010-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-010-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ],
+        [
+          "SYN-010-C3",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-010-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-010-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-011-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-011-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-012-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-012-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-013-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-013-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-014-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-014-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-016-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-016-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-016-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-016-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-018-K": [
+      "manual_review",
+      [
+        "clinical_corroboration_required"
+      ],
+      []
+    ],
+    "CASE-SYN-019-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-019-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-020-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-020-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ]
+  }
+}

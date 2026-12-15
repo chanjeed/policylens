@@ -1,0 +1,620 @@
+{
+  "attempted": 250,
+  "missing": [],
+  "gate": false,
+  "usage": {
+    "attempts": 250,
+    "completed": 250,
+    "input_tokens": 300496,
+    "output_tokens": 30328
+  },
+  "reports": {
+    "baseline200": {
+      "cases": 200,
+      "criterion_agreement": {
+        "passed": 537,
+        "total": 600,
+        "rate": 0.895
+      },
+      "recommendation_agreement": {
+        "passed": 184,
+        "total": 200,
+        "rate": 0.92
+      },
+      "valid_met_citations": {
+        "passed": 360,
+        "total": 360,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 559,
+        "total": 560,
+        "rate": 0.9982142857142857
+      },
+      "retrieval_recall_at_4": {
+        "passed": 560,
+        "total": 560,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 200,
+        "total": 200,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 3,
+      "cases_evaluated": 200,
+      "errors": [],
+      "unsupported_case_ids": [
+        "CASE-SYN-006-K",
+        "CASE-SYN-011-A",
+        "CASE-SYN-019-A"
+      ],
+      "approve_recall": [
+        23,
+        36
+      ],
+      "p95": 2.97,
+      "confusion": {
+        "pend_for_review -> manual_review": 161,
+        "approve -> approve": 23,
+        "pend_for_review -> approve": 3,
+        "approve -> manual_review": 13
+      }
+    },
+    "edge50": {
+      "cases": 50,
+      "criterion_agreement": {
+        "passed": 130,
+        "total": 150,
+        "rate": 0.8666666666666667
+      },
+      "recommendation_agreement": {
+        "passed": 44,
+        "total": 50,
+        "rate": 0.88
+      },
+      "valid_met_citations": {
+        "passed": 96,
+        "total": 96,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 148,
+        "total": 150,
+        "rate": 0.9866666666666667
+      },
+      "retrieval_recall_at_4": {
+        "passed": 150,
+        "total": 150,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 50,
+        "total": 50,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 0,
+      "cases_evaluated": 50,
+      "errors": [],
+      "unsupported_case_ids": [],
+      "approve_recall": [
+        4,
+        10
+      ],
+      "p95": 3.15,
+      "confusion": {
+        "approve -> approve": 4,
+        "pend_for_review -> manual_review": 40,
+        "approve -> manual_review": 6
+      }
+    },
+    "overall": {
+      "cases": 250,
+      "criterion_agreement": {
+        "passed": 667,
+        "total": 750,
+        "rate": 0.8893333333333333
+      },
+      "recommendation_agreement": {
+        "passed": 228,
+        "total": 250,
+        "rate": 0.912
+      },
+      "valid_met_citations": {
+        "passed": 456,
+        "total": 456,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 707,
+        "total": 710,
+        "rate": 0.995774647887324
+      },
+      "retrieval_recall_at_4": {
+        "passed": 710,
+        "total": 710,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 250,
+        "total": 250,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 3,
+      "cases_evaluated": 250,
+      "errors": [],
+      "unsupported_case_ids": [
+        "CASE-SYN-006-K",
+        "CASE-SYN-011-A",
+        "CASE-SYN-019-A"
+      ],
+      "approve_recall": [
+        27,
+        46
+      ],
+      "p95": 3.04,
+      "confusion": {
+        "pend_for_review -> manual_review": 201,
+        "approve -> approve": 27,
+        "approve -> manual_review": 19,
+        "pend_for_review -> approve": 3
+      }
+    },
+    "before": {
+      "cases": 250,
+      "criterion_agreement": {
+        "passed": 687,
+        "total": 750,
+        "rate": 0.916
+      },
+      "recommendation_agreement": {
+        "passed": 234,
+        "total": 250,
+        "rate": 0.936
+      },
+      "valid_met_citations": {
+        "passed": 470,
+        "total": 470,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 705,
+        "total": 710,
+        "rate": 0.9929577464788732
+      },
+      "retrieval_recall_at_4": {
+        "passed": 710,
+        "total": 710,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 250,
+        "total": 250,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 1,
+      "cases_evaluated": 250,
+      "errors": [],
+      "unsupported_case_ids": [
+        "CASE-SYN-011-A"
+      ],
+      "approve_recall": [
+        31,
+        46
+      ],
+      "p95": 3.02,
+      "confusion": {
+        "pend_for_review -> manual_review": 203,
+        "approve -> approve": 31,
+        "approve -> manual_review": 15,
+        "pend_for_review -> approve": 1
+      }
+    },
+    "after": {
+      "cases": 250,
+      "criterion_agreement": {
+        "passed": 667,
+        "total": 750,
+        "rate": 0.8893333333333333
+      },
+      "recommendation_agreement": {
+        "passed": 228,
+        "total": 250,
+        "rate": 0.912
+      },
+      "valid_met_citations": {
+        "passed": 456,
+        "total": 456,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 707,
+        "total": 710,
+        "rate": 0.995774647887324
+      },
+      "retrieval_recall_at_4": {
+        "passed": 710,
+        "total": 710,
+        "rate": 1
+      },
+      "policy_version_accuracy": {
+        "passed": 250,
+        "total": 250,
+        "rate": 1
+      },
+      "invalid_recommendations": 0,
+      "unsupported_approvals": 3,
+      "cases_evaluated": 250,
+      "errors": [],
+      "unsupported_case_ids": [
+        "CASE-SYN-006-K",
+        "CASE-SYN-011-A",
+        "CASE-SYN-019-A"
+      ],
+      "approve_recall": [
+        27,
+        46
+      ],
+      "p95": 3.04,
+      "confusion": {
+        "pend_for_review -> manual_review": 201,
+        "approve -> approve": 27,
+        "approve -> manual_review": 19,
+        "pend_for_review -> approve": 3
+      }
+    }
+  },
+  "changes": {
+    "fixed": [
+      "CASE-SYN-002-K",
+      "CASE-SYN-008-K",
+      "CASE-SYN-012-A",
+      "CASE-SYN-014-K",
+      "CASE-SYN-018-K"
+    ],
+    "regressed": [
+      "CASE-SYN-001-EDGE01",
+      "CASE-SYN-002-EDGE01",
+      "CASE-SYN-002-EDGE03",
+      "CASE-SYN-003-EDGE03",
+      "CASE-SYN-005-EDGE01",
+      "CASE-SYN-005-K",
+      "CASE-SYN-006-K",
+      "CASE-SYN-007-A",
+      "CASE-SYN-008-A",
+      "CASE-SYN-014-A",
+      "CASE-SYN-019-A"
+    ],
+    "still_wrong": [
+      "CASE-SYN-003-A",
+      "CASE-SYN-003-EDGE01",
+      "CASE-SYN-006-A",
+      "CASE-SYN-007-K",
+      "CASE-SYN-010-A",
+      "CASE-SYN-010-K",
+      "CASE-SYN-011-A",
+      "CASE-SYN-013-K",
+      "CASE-SYN-016-A",
+      "CASE-SYN-016-K",
+      "CASE-SYN-020-K"
+    ]
+  },
+  "issues": {
+    "CASE-SYN-001-EDGE01": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-001-C3",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-002-EDGE01": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-002-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-002-EDGE03": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-002-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-003-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-003-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-003-EDGE01": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-003-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-003-EDGE03": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-003-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-005-EDGE01": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-005-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ],
+        [
+          "SYN-005-C3",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-005-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-005-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-006-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-006-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-006-K": [
+      "approve",
+      [],
+      [
+        [
+          "SYN-006-C2",
+          "met",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-007-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-007-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-007-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-007-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-008-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-008-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-010-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-010-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ],
+        [
+          "SYN-010-C3",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-010-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-010-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-011-A": [
+      "approve",
+      [],
+      [
+        [
+          "SYN-011-C2",
+          "met",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-013-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-013-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-014-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-014-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-016-A": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-016-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-016-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-016-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-019-A": [
+      "approve",
+      [],
+      [
+        [
+          "SYN-019-C2",
+          "met",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ],
+    "CASE-SYN-020-K": [
+      "manual_review",
+      [],
+      [
+        [
+          "SYN-020-C2",
+          "unclear",
+          [
+            "unchanged"
+          ]
+        ]
+      ]
+    ]
+  },
+  "criterion_counts": {
+    "not_met -> not_met": 112,
+    "met -> met": 449,
+    "unclear -> unclear": 106,
+    "unclear -> met": 7,
+    "not_met -> unclear": 6,
+    "met -> unclear": 69,
+    "unclear -> not_met": 1
+  },
+  "model": "gpt-6-luna",
+  "previous_run": "Phase 4 rescored on final labels",
+  "snapshot_sha256": "063ecc4080b09f09d192ee7dfc0a8b84457334ad89a1adf2c1110fdbefd845e8"
+}
