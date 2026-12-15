@@ -26,6 +26,27 @@ _TOPICS.update(copilot_agent.PATIENT_TOOLS)
 _HISTORY_INTENTS = _TOPICS | {"unsupported_question", "unavailable"}
 
 
+def _time_left(delta: timedelta) -> str:
+    seconds = delta.total_seconds()
+    if seconds == 0:
+        return "due now"
+    minutes = int(abs(seconds) // 60)
+    duration = "less than 1 minute" if not minutes else f"{minutes} minute{'s' if minutes != 1 else ''}"
+    return f"{duration} {'overdue' if seconds < 0 else 'remaining'}"
+
+
+def _next_step(case: Case) -> str:
+    if case.status == "pended_info":
+        return "Follow up on the outstanding information request."
+    if case.status == "awaiting_second_review":
+        return "Contact the second reviewer."
+    if case.status in {"received", "analyzing"}:
+        return "Check processing progress and escalate delays."
+    if case.missing_fields:
+        return "Verify the missing intake fields."
+    return "Review the evidence with the responsible clinician."
+
+
 def _due_answer(db: Session) -> str:
     current = datetime.now(UTC)
     recommendation = Analysis.result["recommendation"].as_string()
@@ -37,10 +58,9 @@ def _due_answer(db: Session) -> str:
     ).order_by(Case.deadline_at, Case.id).limit(25))
     rows = []
     for case, case_recommendation in cases_at_risk:
-        remaining = int((utc(case.deadline_at) - current).total_seconds() / 60)
-        remaining_text = f"{remaining} minutes remaining" if remaining >= 0 else f"{abs(remaining)} minutes overdue"
+        remaining_text = _time_left(utc(case.deadline_at) - current)
         case_data = case_summary(case, result={"recommendation": case_recommendation})
-        rows.append(f"- {case_data['id']}: {remaining_text}. {case_data['reason']}")
+        rows.append(f"- {case_data['id']}: {remaining_text}. {case_data['reason']} {_next_step(case)}")
     return ("Expedited cases due within 24 hours or overdue:\n" + "\n".join(rows)
             if rows else "No expedited cases are due within 24 hours or overdue.")
 
