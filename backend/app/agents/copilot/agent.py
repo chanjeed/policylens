@@ -15,7 +15,7 @@ from app.libs.ai.model_client import AnalysisUnavailable
 from app.database.models import Document, PolicyVersion
 from app.services.policies.library import published_policies
 from app.services.policies.search import bm25, load_policies, rank_passages
-from app.privacy import known_identifiers, sanitize_text
+from app.privacy import known_identifiers
 
 
 TOOLS = {
@@ -150,15 +150,15 @@ def retrieve(db, case, model, question, previous_question=None):
 
 def run(db, case, principal, question, previous, due_answer, metrics, *, previous_question=None):
     identifiers = known_identifiers(case.id, case.external_id, case.member_id, case.provider_id, case.extracted)
-    question = sanitize_text(question, identifiers, case.received_at)
+    model = copilot_model(metrics, db)
+    question = model.protect(question, identifiers, case.received_at)
     if META_TEXT.search(question):
         raise AnalysisUnavailable("Unsupported instruction.")
     if previous_question:
-        previous_question = sanitize_text(previous_question, identifiers, case.received_at)
+        previous_question = model.protect(previous_question, identifiers, case.received_at)
         if META_TEXT.search(previous_question):
             previous_question = None
 
-    model = copilot_model(metrics)
     calls = model.choose_tools(question, TOOLS, previous=previous_question or previous)
     metrics["tools"] = calls
     answers, citations = [], []

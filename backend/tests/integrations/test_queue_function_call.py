@@ -12,7 +12,7 @@ from app.libs.ai.openai_client import OpenAIUnavailable
 
 
 @pytest.fixture
-def remote(monkeypatch):
+def remote(monkeypatch, sessions):
     requests, events, output = [], [], []
     client = httpx.Client
 
@@ -27,7 +27,9 @@ def remote(monkeypatch):
     monkeypatch.setenv("POLICYLENS_OPENAI_MODEL", "gpt-6-luna")
 
     def generate():
-        return OpenAICopilot(audit=events.append).generate(
+        with sessions() as db:
+            model = OpenAICopilot(db=db, audit=events.append)
+        return model.generate(
             Change, instructions="Plan a queue read", num_predict=450,
             payload={"question": "Count open cases for reviewer@example.org"},
         )

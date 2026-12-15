@@ -6,11 +6,12 @@ import json
 import httpx
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
-from app.agents.copilot.model import copilot_model
+from app.agents.copilot.model import LocalCopilot, copilot_model
 from app.agents.copilot.queue_plan import Change
 from app.database.models import Analysis, Audit, Case, Document, PolicyVersion, now
-from app.libs.ai.model_client import OllamaClient
+from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 
 
 @pytest.fixture
@@ -49,6 +50,53 @@ def responses(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
     return requests, outputs
+
+
+@pytest.mark.parametrize("failure", ["database", "ner"])
+def test_privacy_failure_stops_before_openai(user, responses, monkeypatch, failure):
+    requests, _ = responses
+
+    def offline(*args):
+        if failure == "database":
+            raise SQLAlchemyError("unavailable")
+        raise AnalysisUnavailable("unavailable")
+
+    monkeypatch.setattr("app.agents.copilot.model.load_names" if failure == "database"
+                        else "app.privacy.local_ner.mask_entities", offline)
+    result = user("provider").post("/api/copilot", json={
+        "scope": "queue", "question": "Only Wound Care for Jane Doe",
+    }).json()
+    assert result["mode"] == "fallback" and not result["links"]
+    assert not requests
+
+
+def test_names_masked_before_request_and_again_in_evidence(user, sessions, responses, monkeypatch):
+    requests, outputs = responses
+    with sessions.begin() as db:
+        db.add(Case(id="synthetic", provider_id="demo", deadline_at=now(),
+                    extracted={"patient_name": "Example Patient"}))
+    seen = []
+
+    def ner(text):
+        seen.append(text)
+        return text.replace("Example Worker", "[redacted]")
+
+    monkeypatch.setattr("app.privacy.local_ner.mask_entities", ner)
+    outputs.append(Change(action="search", follow_up=False).model_dump(exclude={"action"}))
+    result = user("nurse").post("/api/copilot", json={
+        "scope": "queue", "question": "Filter Wound Care cases for example patient and Example Worker",
+    }).json()
+    assert result["mode"] == "agent"
+    assert json.loads(requests[0]["input"])["question"] == "Filter Wound Care cases for [redacted] and [redacted]"
+    with sessions() as db:
+        model = copilot_model({}, db)
+        payload = model._prepare_payload({
+            "previous": {"terms": ["Example Patient"]},
+            "sources": [{"text": "Example Worker at test@example.org"}],
+        })
+    assert payload["previous"]["terms"] == ["[redacted]"]
+    assert payload["sources"][0]["text"] == "[redacted] at [redacted]"
+    assert "example patient" not in str(seen).lower() and "example.org" not in str(seen)
 
 
 def test_wound_care_follow_up_preserves_service_and_deadline(user, sessions, responses):
@@ -159,10 +207,12 @@ def test_no_replay(user, responses, failure):
     assert len(requests) == 1
 
 
-def test_worker_cannot_enable_chat(monkeypatch):
+def test_worker_cannot_enable_chat(monkeypatch, sessions):
     monkeypatch.setenv("POLICYLENS_GENERATION_PROVIDER", "openai")
     monkeypatch.delenv("POLICYLENS_COPILOT_PROVIDER", raising=False)
-    assert type(copilot_model({})) is OllamaClient
+    with sessions() as db:
+        assert type(copilot_model({}, db)) is LocalCopilot
     monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
     monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "0")
-    assert type(copilot_model({})) is OllamaClient
+    with sessions() as db:
+        assert type(copilot_model({}, db)) is LocalCopilot

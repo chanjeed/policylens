@@ -1,5 +1,7 @@
 """An isolated application database and demo sessions for API tests."""
 
+import os
+
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -34,6 +36,10 @@ def exporter(monkeypatch):
 
 @pytest.fixture
 def sessions(monkeypatch):
+    if not os.getenv("LIVE_COPILOT"):
+        # Synthetic application fixtures use a deterministic local extractor.
+        monkeypatch.setattr("app.privacy.local_ner.mask_entities",
+                            lambda text: text.replace("Jane Doe", "[redacted]"))
     monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "1")
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool

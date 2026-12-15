@@ -1,5 +1,21 @@
 # PolicyLens の実装
 
+## Copilot name protection ExecPlan
+
+### Purpose and decisions
+Replace title-case guessing for Copilot text with database matching and local entity recognition. Keep structured identifiers and contacts masked. Do not alter the document worker. Use existing local inference before considering new dependencies.
+
+### Progress
+- [x] Inspect stored fields. Names are optional in extracted JSON and cannot be derived from IDs.
+- [x] Protect questions, previous context and evidence. Stop external requests on lookup or inference failure.
+- [x] Test multilingual synthetic names, services, outage and follow-ups. Release only if safety checks pass.
+
+### Review
+Local Qwen preserved service names and masked all names in 16 synthetic checks. Quantized multilingual BERT missed lowercase names. Verified PostgreSQL lookup, simulated lookup and inference failures without external calls, and confirmed 2/1/1/3 results in a four-turn Ollama conversation. Unknown names remain probabilistic. Use synthetic data only.
+
+### Validation and recovery
+Run targeted privacy and mocked provider tests, offline backend tests, then measure local model detection. Do not send real identifiers or call paid endpoints. Keep the running version if checks fail. Roll back a deployment by restoring the previous API files and restarting the API and its shared-network frontend.
+
 ## Queue Copilot phases 1–3 ExecPlan
 
 ### Purpose and context

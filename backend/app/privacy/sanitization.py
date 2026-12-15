@@ -8,7 +8,7 @@ from typing import Any
 
 from app.privacy.identifiers import _corpus_names, dataset_root, known_identifiers
 
-CONTACT_PATTERNS = (
+STRUCTURED_CONTACTS = (
     re.compile(r"\b[^\W_][\w.+%-]*@[\w.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b[0-9a-f]{8}[-– ][0-9a-f]{4}[-– ][0-9a-f]{4}[-– ][0-9a-f]{4}[-– ][0-9a-f]{12}\b", re.I),
     re.compile(r"\b\d{3}[- .]\d{2}[- .]\d{4}\b"),
@@ -21,8 +21,10 @@ CONTACT_PATTERNS = (
         re.I,
     ),
     re.compile(r"\b(?:https?://|www\.)\S+|\b(?:\d{1,3}\.){3}\d{1,3}\b", re.I),
-    re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Dr|Doctor)\.?\s+[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+){0,2}\b"),
     re.compile(r"\b(?:CASE-SYN-\d{3}-[A-Z]|(?:PA|FAX)-\d{4,})\b", re.I),
+)
+CONTACT_PATTERNS = (*STRUCTURED_CONTACTS,
+    re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Dr|Doctor)\.?\s+[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+){0,2}\b"),
 )
 LABEL_PATTERN = re.compile(
     r"(?im)^([ \t]*(?:(?:synthetic |ordering )?(?:patient|member|provider)"
@@ -99,14 +101,14 @@ def mask_calendar_dates(text: str) -> tuple[str, dict[str, str]]:
     return DATE.sub(replace, text), slots
 
 
-def sanitize_text(
+def _mask_fields(
     text: str,
-    identifiers: Iterable[str] = (),
-    reference_date: str | date | None = None,
-    *,
-    recognized_titles: Iterable[str] = (),
+    identifiers: Iterable[str],
+    reference_date: str | date | None,
+    name_pattern: re.Pattern[str] | None,
+    contacts: tuple[re.Pattern[str], ...],
 ) -> str:
-    """Remove direct identifiers before any input crosses the local model boundary."""
+    """Shared normalization, date, label and contact masking."""
     text = unicodedata.normalize("NFKC", text)
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
     anchor = as_date(reference_date)
@@ -124,13 +126,39 @@ def sanitize_text(
     text = DATE.sub(shift_date, text)
     for value in known_identifiers(tuple(identifiers)):
         text = re.sub(r"(?<!\w)" + re.escape(value) + r"(?!\w)", "[redacted]", text, flags=re.I)
-    pattern = _corpus_names(dataset_root())
-    if pattern is not None:
-        text = pattern.sub("[redacted]", text)
+    if name_pattern is not None:
+        text = name_pattern.sub("[redacted]", text)
     text = LABEL_PATTERN.sub(r"\1[redacted]", text)
     text = INLINE_LABEL_PATTERN.sub(r"\1[redacted]", text)
-    for pattern in CONTACT_PATTERNS:
+    for pattern in contacts:
         text = pattern.sub("[redacted]", text)
+    return text
+
+
+def mask_copilot_text(text, names, identifiers=(), reference_date=None):
+    """Require both a database snapshot and successful local extraction."""
+    from app.libs.ai.model_client import AnalysisUnavailable
+    from app.privacy.db_names import mask_names
+    from app.privacy.local_ner import mask_entities
+
+    clean = _mask_fields(mask_names(text, names), identifiers, reference_date, None, STRUCTURED_CONTACTS)
+    if not clean.strip():
+        return clean
+    protected = mask_entities(clean)
+    if not isinstance(protected, str) or not protected.strip():
+        raise AnalysisUnavailable("Copilot entity check failed.")
+    return protected
+
+
+def sanitize_text(
+    text: str,
+    identifiers: Iterable[str] = (),
+    reference_date: str | date | None = None,
+    *,
+    recognized_titles: Iterable[str] = (),
+) -> str:
+    """Existing document and presenter path, including corpus and title checks."""
+    text = _mask_fields(text, identifiers, reference_date, _corpus_names(dataset_root()), CONTACT_PATTERNS)
 
     allowed = SAFE_TITLES | {title.casefold() for title in recognized_titles}
     return PERSON_PATTERN.sub(

@@ -1,0 +1,36 @@
+# Copilot の動作確認
+
+合成デモ専用。実在者の情報を入力しない。OpenAI 設定の画面で質問を送信すると課金される。画面上の回答からは外部送信時のマスキングを確認できないため、個人情報の検査には下記の自動テストを使う。
+
+## 一覧から詳細へ
+
+Nurse でログインし、新しい会話を開く。一覧フィルターを解除して比較する。検索対象は閲覧可能な全案件。結果は時刻とデータによって変わる。
+
+| 順番 | 質問または操作 | 合格条件 |
+|---|---|---|
+| 1 | Which cases have 6d left before deadline? | 未完了のうち残り表示が 6d の案件だけが出る。0件でもよい |
+| 2 | Only Wound Care case | 1の条件を維持して Wound Care だけになる。該当なしなら1で表示されたサービス名に変えて再試行 |
+| 3 | How many? | 2の総数と一致する。表示ページ内の件数だけを数えない |
+| 4 | Show me the earliest one | 2の中で期限が最も早い案件が出る |
+| 5 | How many cases did we receive this week by status? | 今週の全受付に切り替わり、内訳と総数が一致する |
+| 6 | Which cases are due within 6 days? | 期限超過を除く今後6日以内。1の表示日数指定と区別する |
+| 7 | Show open cases, 2 per page | 3件以上あれば Next page で続きが出る。ボタンでは再推論しない |
+| 8 | New conversation を押す | 前の検索と履歴が消える |
+| 9 | 分析済み案件を開き What clinical evidence is missing? | 現在の案件に限定される。引用があれば開き、ページと記載を照合する |
+| 10 | 別の権限のアカウントに切り替える | 会話を引き継がず、閲覧対象外の案件を返さない |
+
+## 外部送信せずに確認する
+
+backend ディレクトリから実行する。最初のコマンドは合成データとモックで、氏名照合・サービス名保持・DBやNERの障害時にOpenAI呼び出しが0件になることを検査する。
+
+~~~sh
+python -m pytest -q tests/privacy/test_db_names.py tests/privacy/test_local_ner.py tests/integrations/test_openai_copilot.py tests/api/test_queue_conversation.py
+~~~
+
+次はローカル Ollama に qwen2.5:7b が導入済みで、API環境から接続できる場合に実行する。合成の英語・日本語氏名や医療用語を使い、実モデルの出力を検査する。
+
+~~~sh
+LIVE_COPILOT_NER=1 python -m pytest -q tests/privacy/test_local_ner.py
+~~~
+
+DB照合は抽出済みの氏名項目に限定される。IDから氏名を復元しない。ローカルNERは確率的な検知であり、未登録の氏名を見逃す可能性がある。検査対象の文字列が1つでも6,000 UTF-8バイトを超える場合や推論結果を検証できない場合は、該当する送信を中止する。

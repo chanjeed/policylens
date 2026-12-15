@@ -8,20 +8,8 @@ from app.agents.copilot import queue_query
 from app.agents.copilot.model import copilot_model
 from app.agents.copilot.queue_plan import Change, QueuePlan, Strict
 from app.database.models import now
-from app.privacy.sanitization import PERSON_PATTERN, mask_calendar_dates
+from app.privacy.sanitization import mask_calendar_dates
 from app.services.auth import queue_context_signature
-
-
-# The privacy scrubber can match a leading capitalized word together with a
-# service, or stop before an acronym (e.g. "Only Lumbar" in "Only Lumbar MRI").
-# Generate exact safe spans exclusively from bundled labels, never user input.
-SERVICE_SPANS = frozenset(
-    match.group()
-    for title in queue_query.SERVICES.values()
-    for prefix in ("", "Only ", "Show ", "Show Only ", "Just ", "Count ", "Find ")
-    for suffix in ("", " Case", " Cases")
-    for match in PERSON_PATTERN.finditer(prefix + title + suffix)
-)
 
 
 INSTRUCTIONS = """Choose exactly one read-only queue tool for the CURRENT question in any language.
@@ -73,13 +61,13 @@ class Context(Strict):
         return state
 
 
-def _plan(body, previous, metrics):
+def _plan(db, body, previous, metrics):
     if body.next_page:
         metrics["result_mode"] = "page"
         action = "next"
     else:
         question, dates = mask_calendar_dates(body.question)
-        model = copilot_model(metrics)
+        model = copilot_model(metrics, db)
         payload = {"question": question}
         if previous and metrics.get("provider") == "openai":
             # Give the planner context without sending case rows, dates or arbitrary service codes.
@@ -91,7 +79,7 @@ def _plan(body, previous, metrics):
             }
         change = model.generate(
             Change, instructions=INSTRUCTIONS + ("" if previous else " No prior results. Set follow_up=false."),
-            num_predict=450, payload=payload, recognized_titles=SERVICE_SPANS,
+            num_predict=450, payload=payload,
         )
         action = change.action
     metrics["tool"] = Change.tool_names[action]
@@ -147,7 +135,7 @@ def run(db, principal, body, cookie, metrics):
         metrics["result_mode"] = "clarify"
         return "The previous search or time zone is unavailable. Start a new search.", [], "", False
     try:
-        plan, as_of = _plan(body, previous, metrics)
+        plan, as_of = _plan(db, body, previous, metrics)
         answer, links, more = queue_query.execute(db, principal, plan, as_of)
     except queue_query.Clarify as error:
         message = str(error)

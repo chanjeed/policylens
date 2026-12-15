@@ -5,10 +5,13 @@ import os
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.libs.ai import openai_client
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient, _api_key, openai_model
-from app.privacy import sanitized_value
+from app.privacy.db_names import load_names
+from app.privacy.sanitization import mask_copilot_text
 from app.services.auth import demo_accounts_enabled
 
 
@@ -17,13 +20,48 @@ class CaseTools(BaseModel):
                         "search_evidence"]] = Field(min_length=1, max_length=3)
 
 
-class OpenAICopilot(OllamaClient):
+class LocalCopilot(OllamaClient):
+    """One privacy snapshot and one masking cache per authorized request."""
+
+    def __init__(self, *, db, audit=None):
+        super().__init__(audit=audit)
+        try:
+            # Do not keep a read transaction open while waiting for inference.
+            with Session(db.get_bind()) as lookup:
+                self.names = load_names(lookup)
+        except SQLAlchemyError:
+            raise AnalysisUnavailable("Copilot identifier lookup unavailable.") from None
+        self._masked = {}
+
+    def protect(self, text, identifiers=(), reference_date=None):
+        key = (text, tuple(identifiers), reference_date)
+        if key not in self._masked:
+            self._masked[key] = mask_copilot_text(text, self.names, key[1], reference_date)
+        return self._masked[key]
+
+    def _prepare_payload(self, payload, identifiers=(), reference_date=None, *, recognized_titles=()):
+        def protect(value):
+            if isinstance(value, str):
+                return self.protect(value, identifiers, reference_date)
+            if isinstance(value, list):
+                return [protect(item) for item in value]
+            if isinstance(value, dict):
+                return {key: protect(item) for key, item in value.items()}
+            if value is None or isinstance(value, (bool, int, float)):
+                return value
+            raise AnalysisUnavailable("Invalid Copilot payload.")
+
+        # Only server-defined tool descriptions and typed queue enums/numbers
+        # are exempt. Previous queries, source excerpts and line text are not.
+        return {key: value if key in {"tools", "prior_filters"} else protect(value)
+                for key, value in payload.items()}
+
+
+class OpenAICopilot(LocalCopilot):
     """Local embeddings only. Routing and evidence selection use Responses."""
 
-    def generate(self, schema, *, instructions, payload, num_predict=1100, recognized_titles=()):
-        content = json.dumps(sanitized_value(
-            payload, (), None, recognized_titles=recognized_titles,
-        ), ensure_ascii=False)
+    def generate(self, schema, *, instructions, payload, num_predict=1100):
+        content = json.dumps(self._prepare_payload(payload), ensure_ascii=False)
         if len(content) > 72_000:
             raise AnalysisUnavailable("Copilot input exceeds the demo budget.")
         return openai_client.generate(
@@ -47,7 +85,7 @@ class OpenAICopilot(OllamaClient):
         return list(dict.fromkeys(result.tools))
 
 
-def copilot_model(metrics):
+def copilot_model(metrics, db):
     remote = os.getenv("POLICYLENS_COPILOT_PROVIDER") == "openai" and demo_accounts_enabled()
     metrics["provider"] = "openai" if remote else "ollama"
 
@@ -62,4 +100,5 @@ def copilot_model(metrics):
             metrics["openai_requests"] = metrics.get("openai_requests", 0) + 1
             metrics["model"] = event["model"]
 
-    return OpenAICopilot(audit=audit) if remote else OllamaClient(audit=audit)
+    client = OpenAICopilot if remote else LocalCopilot
+    return client(db=db, audit=audit)

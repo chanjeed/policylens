@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.agents.copilot import agent as copilot_agent
 from app.dependencies.access import Authenticated, Database, deny, record
 from app.services.auth import COOKIE_NAME, Principal, authenticate
-from ..presenters import FINAL_STATUSES, case_summary, redact, utc
+from ..presenters import FINAL_STATUSES, case_summary, utc
 from app.schemas import CopilotRequest
 from app.libs.ai.model_client import AnalysisUnavailable
 from app.database.models import Analysis, Audit, Case
@@ -68,7 +68,7 @@ def copilot_history(case_id: str, db: Database, principal: Authenticated) -> dic
 def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, principal: Authenticated) -> dict:
     item = require_case(db, principal, case_id, "copilot")
     require_capability(db, principal, "copilot", "copilot", item.id)
-    question = redact(item, body.question)
+    question = body.question
     previous_intent = None
     if not body.previous:
         previous_intent = next((

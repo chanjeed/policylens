@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+Copilot uses a per-request snapshot of explicit names from case extraction fields and local qwen2.5:7b entity recognition for both providers. The extraction fields may have IDs only. Inference and lookup failures block the affected model call. Service names are not exempted by a phrase list. This is synthetic-demo protection, not verified anonymization.
+
 The root React provider keeps Copilot visibility across routes. CaseDetail renders its authorized chat through a portal and passes the previous question. Other views POST to /api/copilot with the last structured query. The model selects a scoped read and composes an extractive response from authorized DB facts. For queue queries the model selects a read tool and supplies a filter delta. The server validates session-signed context for 30 minutes and executes scoped SQL using a fixed reference time. The planner receives the masked question and instructions indicating when prior results are unavailable. Changing account or route clears the displayed conversation.
 
 System Admin opens /operations from the policy library. The dashboard polls GET /api/operations every 30 seconds for aggregate case and job data, lease evidence and Ollama reachability. The frontend uses POLICYLENS_PHOENIX_PORT for a loopback link. Phoenix is optional and separate from dashboard data.

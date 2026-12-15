@@ -66,7 +66,7 @@ def normalize(plan, question, previous):
 
 
 def run(db, principal, body, metrics):
-    model = copilot_model(metrics)
+    model = copilot_model(metrics, db)
     tools = TOOLS[body.scope]
     previous = previous_plan(body.scope, body.previous)
     plan = model.generate(
