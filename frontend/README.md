@@ -38,7 +38,13 @@ Use `pnpm typecheck` and `pnpm build` to verify the frontend. The queue supports
 
 Open **Copilot** in the workbench header. Queue, policy library, policy detail and operations questions go to `POST /api/copilot`. The next question includes the previous response's context within that view. Case review uses `POST /api/cases/{id}/copilot` with the preceding question. Changing accounts or pages clears the visible conversation.
 
-Use synthetic demo data only. Never enter real patient data in Copilot. **AI assisted** identifies answers prepared with a model and shows OpenAI or Ollama when the API reports the provider. **Rule-based fallback** identifies answers prepared without a model. The browser only computes a local answer when the workspace API explicitly requests fallback. A failed request keeps your question available for retry.
+Queue questions cover all cases you can access, even when viewing a filtered table or inbox. The browser sends your time zone with each question. Try **Which cases have 6d left before deadline?**, then **Only expedited ones** and **How many?**. Select **Ask copilot** to submit each question. **Next page** requests more matches immediately. Use **New conversation** to clear the previous query before asking **Count cases by status**.
+
+Use synthetic demo data only. Never enter real patient data in Copilot. The server uses a model and authorized tools to answer questions. **AI assisted** shows OpenAI or Ollama when the API reports the provider. **Results** indicates another page of an existing search. The **Next page** button sends `next_page: true` with the previous search context and does not call the model. **Clarification** explains what needs to change before a search can run.
+
+If Copilot is unavailable, the browser displays the server message and keeps your question and last successful context. Select **Ask copilot** to retry. The browser never interprets questions or calculates local answers.
+
+Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/review-assistance.mjs` against a local frontend to check the queue and case questions with mocked APIs.
 
 With Chromium installed for Playwright and a fresh local synthetic deployment running, use `pnpm browser:smoke`. Set `POLICYLENS_UI_URL` for a non-default loopback port. The test creates one synthetic request and checks the queue, role changes, and provider boundary through the browser. Set `POLICYLENS_BROWSER_EVIDENCE` to save screenshots locally.
 

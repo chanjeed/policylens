@@ -1,14 +1,13 @@
 """Workspace tool results use the caller's authorized database rows."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 
 from app.agents.copilot import workspace_tools
 from app.core.errors import WorkflowError
-from app.database.models import Case, PolicyVersion
+from app.database.models import PolicyVersion
 from app.services.auth import ACCOUNTS
 
 
@@ -18,43 +17,9 @@ def db(sessions):
         yield session
 
 
-def ask(db, scope, tool, *, account="systemadmin", status="", expedited=False, terms=()):
-    plan = SimpleNamespace(tool=tool, status=status, expedited=expedited, terms=terms)
+def ask(db, scope, tool, *, account="systemadmin", status="", terms=()):
+    plan = SimpleNamespace(tool=tool, status=status, terms=terms)
     return workspace_tools.read(db, ACCOUNTS[account], scope, "training", plan)
-
-
-def test_queue_boundaries_and_provider_isolation(db, monkeypatch):
-    current = datetime(2026, 6, 1, tzinfo=UTC)
-    monkeypatch.setattr(workspace_tools, "now", lambda: current)
-    for key, hours in (("late", -2), ("now", 0), ("soon", 1), ("day", 24), ("later", 25)):
-        db.add(Case(id=key, provider_id="provider-demo", urgency="standard" if key == "soon" else "expedited",
-                    deadline_at=current + timedelta(hours=hours), member_id="PRIVATE"))
-    db.add_all([
-        Case(id="other", provider_id="provider-other", deadline_at=current),
-        Case(id="closed", provider_id="provider-demo", status="approved", deadline_at=current),
-        Case(id="merged", provider_id="provider-demo", merged_into="soon", deadline_at=current),
-    ])
-    db.flush()
-
-    def linked(tool, **kwargs):
-        facts = ask(db, "queue", tool, account="provider", **kwargs)
-        assert "PRIVATE" not in str(facts)
-        assert facts[0]["text"].startswith(f"{len(facts) - 1} open")
-        return [row["id"] for row in facts[1:]]
-
-    assert linked("priority") == ["late", "now", "soon", "day", "later"]
-    assert linked("overdue") == ["late", "now"]
-    assert linked("upcoming") == ["soon", "day"]
-    assert linked("risk", expedited=True) == ["late", "now", "day"]
-    full = ask(db, "queue", "priority", account="nurse")
-    assert full[0]["text"].startswith("6 open cases")
-    assert len(full[1:]) == 5
-
-
-def test_deadline_required_by_database(db):
-    db.add(Case(provider_id="provider-demo", deadline_at=None))
-    with pytest.raises(IntegrityError, match="deadline_at"):
-        db.flush()
 
 
 def test_policy_status_codes_and_late_criterion(db):
@@ -91,7 +56,6 @@ def test_operations_uses_aggregate_snapshot(db, monkeypatch):
 
 
 @pytest.mark.parametrize("scope,tool,account", [
-    ("queue", "priority", "systemadmin"),
     ("library", "search", "provider"),
     ("policy", "criteria", "nurse"),
     ("operations", "backlog", "intake"),

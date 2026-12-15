@@ -130,7 +130,9 @@ export interface CopilotAnswer {
   citations?: Citation[];
 }
 
-export interface WorkspaceAnswer extends Pick<CopilotAnswer, "mode" | "provider" | "answer"> {
+export interface WorkspaceAnswer extends Pick<CopilotAnswer, "provider" | "answer"> {
+  mode: CopilotAnswer["mode"] | "page" | "clarify";
   context: string;
   links: { id: string; label: string }[];
 }
+  more?: boolean;

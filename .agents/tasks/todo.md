@@ -1,5 +1,25 @@
 # PolicyLens の実装
 
+## Queue Copilot phases 1–3 ExecPlan
+
+### Purpose and context
+Reviewers need to ask which cases show 6d left, refine that result and count it. The four fixed choices in backend/app/agents/copilot/workspace.py cannot express this. The browser previously discarded unknown filters and inspected at most 100 cases. The UI rounds up to minutes before displaying days. Use that same boundary in the query.
+
+### Progress
+- [x] 2026-12-15 IST. Confirm the user-approved scope and separate responsibilities.
+- [x] Implement model-selected tools, signed conversation state, authorized DB queries and aggregates.
+- [x] Connect the drawer, check paged results, reset and failure behavior.
+- [x] Verify with synthetic data, document the boundaries and review the diff.
+
+### Decision log and implementation
+2026-12-15. Keep POST /api/copilot and existing role checks. For queue questions use a typed model instruction in backend/app/agents/copilot/queue_plan.py, strict OpenAI function calls or local structured output and SQLAlchemy filters in queue_query.py. Derive output from authorized rows. Pass only the masked question with instructions about context availability and bind conversation state to the session. Retain the search time across refinements. No snapshot of patient records is stored. Use a validated browser timezone for calendar periods. Only supported reads are allowed. Model outages must not broaden a search. Keep the existing model configuration and use local fixtures for validation.
+
+### Review
+Frontend typecheck, build and three browser suites with mocked APIs passed. Offline backend suite passed 377 tests with two opt-in tests skipped. No paid requests. Local Ollama returned 2, 1, 1 and 3 for countdown, MRI refinement, count and independent weekly status grouping.
+
+### Validation and recovery
+In backend run .venv/bin/python -B -m pytest -p no:cacheprovider tests/agents tests/api/test_workspace_copilot.py tests/integrations/test_openai_copilot.py. In frontend run pnpm typecheck and pnpm build, then run node tests/review-assistance.mjs with POLICYLENS_UI_URL set to a local test server. Check day boundaries, role separation, totals beyond the first page, status and service refinements, comparison periods and invalid filters. These tests use synthetic fixtures. No migration or new dependency is required. Reverting the queue-specific files and integration changes restores previous behavior.
+
 ## Copilot deployment
 - [x] Activate the OpenAI demo API and UI on loopback ports 8000 and 3000. Keep the prior API stopped for rollback and leave the worker and DB running.
 

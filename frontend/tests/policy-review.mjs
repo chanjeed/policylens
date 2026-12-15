@@ -26,6 +26,17 @@ try {
     },
   };
   const writes = [];
+  const offline = new Set(["library", "policy"]);
+  const outage = "Copilot is unavailable. Please try again.";
+  const publishedLink = { id: "published", label: "Draft protocol updates" };
+  const responses = new Map([
+    ["Show published policies", { answer: "One published policy.", links: [publishedLink] }],
+    ["Find policies for service code MRI-42", { answer: "One policy for MRI-42.", links: [publishedLink] }],
+    ["List draft policies", { answer: "One draft.", links: [{ id: "training", label: "Training" }] }],
+    ["What are the criteria?", { answer: "p. 1 · Requirement 1\np. 5 · Requirement 5\nSee remaining criteria." }],
+    ["What does this policy cover?", { answer: "Plan: DEMO · Effective: 2026-01-01\nService codes: A" }],
+    ["What limitations apply?", { answer: "No limitations recorded." }],
+  ]);
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -34,7 +45,9 @@ try {
       const detail = page.url().endsWith("/training");
       assert.equal(body.scope, detail ? "policy" : "library");
       assert.equal(body.policy_id, detail ? "training" : undefined);
-      return route.fulfill({ json: { mode: "fallback", answer: "", links: [], context: "" } });
+      assert.equal(body.timezone, undefined);
+      if (offline.delete(body.scope)) return route.fulfill({ json: { mode: "fallback", answer: outage, links: [], context: "" } });
+      return route.fulfill({ json: { mode: "agent", links: [], context: body.scope, ...responses.get(body.question) } });
     }
     if (path === "/api/session") return route.fulfill({ json: { account: "systemadmin", capabilities: ["manage_policies"] } });
     if (path.endsWith("/pdf")) return route.fulfill({ status: 204 });
@@ -54,13 +67,19 @@ try {
   await page.goto(new URL("/policies", base).href);
   await button("Copilot").click();
   const latest = page.locator(".exchange-answer").last();
-  async function submit() {
+  async function submit(retry = false) {
     const prompt = await page.getByLabel("Question", { exact: true }).inputValue();
     await button("Ask copilot").click();
+    if (retry) {
+      await page.getByRole("alert").filter({ hasText: outage }).waitFor();
+      assert.equal(await page.getByLabel("Question", { exact: true }).inputValue(), prompt);
+      assert.equal(await page.locator(".exchange").count(), 0);
+      await button("Ask copilot").click();
+    }
     await page.getByRole("log").getByText(prompt, { exact: true }).waitFor();
   }
   await button("Show published policies").click();
-  await submit();
+  await submit(true);
   assert.deepEqual(await latest.getByRole("link").allTextContents(), ["Draft protocol updates"]);
   await page.getByLabel("Question", { exact: true }).fill("Find policies for service code MRI-42");
   await submit();
@@ -70,7 +89,7 @@ try {
   assert.deepEqual(await latest.getByRole("link").allTextContents(), ["Training"]);
   await page.getByRole("log").getByRole("link", { name: "Training" }).click();
   await button("What are the criteria?").click();
-  await submit();
+  await submit(true);
   await page.getByRole("log").getByText(/p. 1 · Requirement 1/).waitFor();
   assert.match(await latest.innerText(), /p. 5 · Requirement 5.*remaining criteria/s);
   await button("What does this policy cover?").click();

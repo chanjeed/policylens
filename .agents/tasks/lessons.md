@@ -1,5 +1,7 @@
 # Lessons
 
+- Let the model select validated Copilot tools. Keep privacy masking and server-side constraints separate from question interpretation. Test both refinements and independent questions in a single conversation.
+
 - Before recommending a retry, match the visible page and record to the failing operation and verify the button's status and role requirements. Case analysis and policy extraction have distinct retry actions.
 
 - Before suggesting GitHub App configuration, verify that the repository owner has an installation or an available installation link. Distinguish GitHub CLI access from connector access.

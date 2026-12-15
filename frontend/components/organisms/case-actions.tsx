@@ -5,7 +5,7 @@ import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
 import type { Citation, CopilotAnswer, ReviewCase } from "@/types/workbench";
-import { AnswerMode, CopilotQuestion } from "@/components/molecules/copilot-fields";
+import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
 
 export function DocumentUpload({ caseId, onComplete }: { caseId: string; onComplete: () => void }) {
   const [pending, setPending] = useState(false);
@@ -317,6 +317,11 @@ export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitati
       const answer = await post<CopilotAnswer>(`${casePath(entry.id)}/copilot`, {
         question: prompt, previous: exchanges.at(-1)?.question,
       });
+      const issue = copilotNotice(answer);
+      if (issue) {
+        setNotice(issue);
+        return;
+      }
       setExchanges((history) => [...history, { question: prompt, answer }]);
       setQuestion("");
     } catch (error) {

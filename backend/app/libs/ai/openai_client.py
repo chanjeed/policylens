@@ -1,6 +1,7 @@
 """One non-replayed Responses request after routing and masking in model_client."""
 
 from hashlib import sha256
+import json
 import re
 from time import perf_counter
 
@@ -50,19 +51,70 @@ def _usage(usage: dict) -> dict:
     return counts
 
 
+def _output_format(schema: type[Schema], actions: dict[str, str]) -> dict:
+    spec = schema.model_json_schema()
+    if not actions:
+        return {"tools": [], "text": {"format": {
+            "type": "json_schema", "name": schema.__name__, "strict": True,
+            "schema": _strict_schema(spec),
+        }}}
+
+    # The selected function alone determines the action.
+    del spec["properties"]["action"]
+    parameters = _strict_schema(spec)
+    return {
+        "tool_choice": "required", "parallel_tool_calls": False,
+        "tools": [
+            {"type": "function", "name": name, "strict": True, "parameters": parameters,
+             "description": f"Select the {action} action for the authorized queue."}
+            for name, action in actions.items()
+        ],
+    }
+
+
+def _unique_fields(pairs: list[tuple]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError
+    return fields
+
+
+def _parse_output(schema: type[Schema], message: dict, actions: dict[str, str]) -> Schema:
+    if actions:
+        if message["type"] != "function_call" or message.get("status", "completed") != "completed":
+            raise ValueError
+        action = actions[message["name"]]
+        arguments = json.loads(message["arguments"], object_pairs_hook=_unique_fields)
+        if not isinstance(arguments, dict) or "action" in arguments:
+            raise ValueError
+        result = schema.model_validate({"action": action, **arguments}, strict=True)
+        # Strict tools require even nullable fields and nested defaults on the wire.
+        if result.model_dump(exclude_unset=True) != result.model_dump():
+            raise ValueError
+        return result
+
+    if message["type"] != "message" or message["role"] != "assistant":
+        raise ValueError
+    part, = message["content"]
+    if part["type"] == "refusal":
+        raise AnalysisUnavailable("OpenAI declined the inference request.")
+    if part["type"] != "output_text":
+        raise ValueError
+    return schema.model_validate_json(part["text"], strict=True)
+
+
 def generate(
     schema: type[Schema], *, model: str, api_key: str, instructions: str,
     content: str, timeout: float, num_predict: int, audit: Audit | None,
 ) -> Schema:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", model) or model.startswith("sk-"):
         raise AnalysisUnavailable("Invalid OpenAI model configuration.")
+    tool_names = getattr(schema, "tool_names", None)
+    actions = {name: action for action, name in (tool_names or {}).items()}
     body = {
         "model": model, "instructions": instructions, "input": content,
-        "store": False, "tools": [], "max_output_tokens": num_predict,
-        "text": {"format": {
-            "type": "json_schema", "name": schema.__name__, "strict": True,
-            "schema": _strict_schema(schema.model_json_schema()),
-        }},
+        "store": False, "max_output_tokens": num_predict,
+        **_output_format(schema, actions),
     }
     if model == "gpt-6-luna":
         body["reasoning"] = {"effort": "low"}
@@ -98,19 +150,12 @@ def generate(
                 raise ValueError
             messages = [item for item in data["output"] if item["type"] != "reasoning"]
             message, = messages
-            if message["type"] != "message" or message["role"] != "assistant":
-                raise ValueError
-            part, = message["content"]
-            if part["type"] == "refusal":
-                raise AnalysisUnavailable("OpenAI declined the inference request.")
-            if part["type"] != "output_text":
-                raise ValueError
-            result = schema.model_validate_json(part["text"], strict=True)
+            result = _parse_output(schema, message, actions)
             event["status"] = "complete"
             return result
         except httpx.TransportError:
             raise OpenAIUnavailable("OpenAI transport is temporarily unavailable.") from None
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             raise AnalysisUnavailable("OpenAI returned an invalid response.") from None
         finally:
             if audit is not None:

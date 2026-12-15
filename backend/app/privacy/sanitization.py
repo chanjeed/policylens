@@ -84,6 +84,21 @@ def as_date(value: str | date | None) -> date | None:
         return None
 
 
+def mask_calendar_dates(text: str) -> tuple[str, dict[str, str]]:
+    """Replace dates with opaque slots before inference. Bind their meaning only via tool arguments."""
+    slots = {}
+
+    def replace(match):
+        day = as_date(match.group())
+        if not day:
+            raise ValueError("Invalid calendar date")
+        key = f"D{len(slots) + 1}"
+        slots[key] = day.isoformat()
+        return key
+
+    return DATE.sub(replace, text), slots
+
+
 def sanitize_text(
     text: str,
     identifiers: Iterable[str] = (),

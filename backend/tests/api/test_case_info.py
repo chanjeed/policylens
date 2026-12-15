@@ -1,8 +1,24 @@
 """Case-scoped Copilot answers and access boundaries."""
 
+import json
+import unicodedata
+
 import pytest
 
 from app.database.models import Analysis, Case, Document
+from app.libs.ai.model_client import OllamaClient
+
+
+def choose_tool(monkeypatch, name, expected_question, previous=None):
+    def post(self, route, body, **kwargs):
+        assert route == "/api/chat"
+        assert name in {tool["function"]["name"] for tool in body["tools"]}
+        assert json.loads(body["messages"][1]["content"]) == {
+            "question": unicodedata.normalize("NFKC", expected_question), "previous_topic": previous,
+        }
+        return {"message": {"tool_calls": [{"function": {"name": name, "arguments": {}}}]}}
+
+    monkeypatch.setattr(OllamaClient, "_post", post)
 
 
 @pytest.fixture
@@ -44,11 +60,13 @@ def test_case_info_only_uses_current_analysis(user, sessions, case):
 
 
 @pytest.mark.parametrize("question", ["What is this case about?", "この案件の期限は？"])
-def test_case_info_answer_and_history(user, case, question):
+def test_case_info_answer_and_history(user, case, question, monkeypatch):
+    choose_tool(monkeypatch, "case_info", question)
     nurse = user("nurse")
     path = f"/api/cases/{case['id']}/copilot"
     response = nurse.post(path, json={"question": question})
     assert response.status_code == 200, response.text
+    assert response.json()["mode"] == "agent"
     answer = response.json()["answer"]
     assert case["id"] in answer
     assert "SYN-MEMBER-007" not in answer
@@ -65,9 +83,26 @@ def test_case_info_requires_copilot_capability(user, case, account):
     assert client.post(path + "/copilot", json={"question": "What is this case about?"}).status_code == 403
 
 
-def test_expedited_queue_question_keeps_risk_intent(user, case):
+def test_expedited_queue_question_keeps_risk_intent(user, case, monkeypatch):
     nurse = user("nurse")
     path = f"/api/cases/{case['id']}/copilot"
-    response = nurse.post(path, json={"question": "Which expedited cases are at risk?"})
+    question = "Which expedited cases are at risk?"
+    choose_tool(monkeypatch, "expedited_risk", question)
+    response = nurse.post(path, json={"question": question})
     assert response.status_code == 200, response.text
     assert nurse.get(path).json()["turns"][0]["intent"] == "expedited_risk"
+
+
+def test_model_resolves_previous_topic_for_same_reviewer_and_document_version(user, case, sessions, monkeypatch):
+    path = f"/api/cases/{case['id']}/copilot"
+    nurse = user("nurse")
+    choose_tool(monkeypatch, "history", "How did this arrive?")
+    assert nurse.post(path, json={"question": "How did this arrive?"}).json()["mode"] == "agent"
+    follow_up = "And on what day?"
+    choose_tool(monkeypatch, "history", follow_up, previous="history")
+    assert "Submission history" in nurse.post(path, json={"question": follow_up}).json()["answer"]
+    choose_tool(monkeypatch, "case_info", follow_up)
+    assert user("physician").post(path, json={"question": follow_up}).json()["mode"] == "agent"
+    with sessions.begin() as db:
+        db.get(Case, case["id"]).document_version += 1
+    assert nurse.post(path, json={"question": follow_up}).json()["mode"] == "agent"

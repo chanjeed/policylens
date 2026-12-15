@@ -5,9 +5,13 @@ const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
 assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ baseURL: base.href, viewport: { width: 375, height: 812 } });
+  const timezone = "Asia/Tokyo";
+  const page = await browser.newPage({ baseURL: base.href, viewport: { width: 375, height: 812 }, timezoneId: timezone });
   page.setDefaultTimeout(10000);
+  await page.route("**/api/**", route => route.fulfill({ status: 404 }));
   const questions = [];
+  const outage = "Copilot is unavailable. Please try again.";
+  let caseOffline = true;
   const entry = {
     id: "synthetic", status: "needs_review", urgency: "standard", document_version: 1,
     received_at: new Date().toISOString(), due_at: new Date(Date.now() + 7 * 86400000).toISOString(),
@@ -29,6 +33,10 @@ try {
   await page.route("**/api/cases/synthetic/copilot", route => {
     const body = route.request().postDataJSON();
     assert.equal(body.previous, questions.at(-1));
+    if (body.previous && caseOffline) {
+      caseOffline = false;
+      return route.fulfill({ json: { mode: "fallback", answer: outage, citations: [] } });
+    }
     questions.push(body.question);
     return route.fulfill({ json: { mode: "agent", provider: body.previous ? "openai" : undefined, answer: "Review the clinical exam." } });
   });
@@ -78,14 +86,34 @@ try {
   await page.getByRole("log").getByText("AI assisted", { exact: true }).waitFor();
   await question.fill("Why?");
   await button("Ask copilot").click();
+  await page.getByRole("alert").filter({ hasText: outage }).waitFor();
+  assert.equal(await question.inputValue(), "Why?");
+  assert.equal(await page.locator(".exchange").count(), 1);
+  await button("Ask copilot").click();
   await page.getByRole("log").getByText("Why?", { exact: true }).waitFor();
   await page.getByRole("log").getByText("AI assisted · OpenAI", { exact: true }).waitFor();
   const timed = (id, hours) => ({ ...entry, id, urgency: "expedited",
     due_at: new Date(Date.now() + hours * 3600000).toISOString() });
   const cases = [entry, timed("later", 25), timed("soon", 4), timed("late", -2),
     { ...timed("closed", -5), status: "approved" }];
-  await page.route("**/api/cases*", route => route.fulfill({ json: { cases } }));
+  const queueReads = [];
+  await page.route("**/api/cases*", route => {
+    const search = new URL(route.request().url()).search;
+    queueReads.push(search);
+    return route.fulfill({ json: { cases: search ? [] : cases } });
+  });
+  const examples = [
+    ["Which cases should I review first?", ["late", "soon", "later", "synthetic"]],
+    ["Which cases are overdue?", ["late"]],
+    ["Which expedited cases are at risk?", ["late", "soon"]],
+    ["What is due in the next 24 hours?", ["soon"]],
+  ];
+  const sixDays = "Which cases have 6d left before deadline?";
+  const longLabel = "Case 100 · Lumbar MRI · Standard · Needs review · 6d 1h left · Due 2026-12-21 12:00 JST";
+  const grouped = "Count cases by status";
+  const followUp = "Only expedited ones";
   const requests = [];
+  let queueOffline = true;
   await page.route("**/api/copilot", route => {
     const body = route.request().postDataJSON();
     requests.push(body);
@@ -94,20 +122,41 @@ try {
       mode: "agent", provider: body.previous ? "openai" : "ollama",
       answer: "Check the overdue request.", links: [{ id: "late", label: "Late case" }], context: "opaque-plan",
     } });
-    return route.fulfill({ json: { mode: "fallback", answer: "", links: [], context: "" } });
+    function reply(answer, links, context, more = false, mode = "agent") {
+      return route.fulfill({ json: { mode, answer, links, context, more } });
+    }
+    if (body.question === sixDays) return reply("2 cases have six days left. Showing 1 of 2.",
+      [{ id: "server-only", label: longLabel }], "page-one", true);
+    if (body.next_page) return reply("Showing 2 of 2.", [{ id: "second", label: "Case 101" }], "page-two", false, "page");
+    if (body.question === followUp && queueOffline) {
+      queueOffline = false;
+      return reply(outage, [], "", false, "fallback");
+    }
+    if (body.question === followUp) return reply("No expedited cases have six days left.", [], "expedited");
+    if (body.question === "How many?") return reply("0 matching cases.", [], "count");
+    if (body.question === grouped) return reply("Needs review · 4\nApproved · 1", [], "grouped");
+    if (body.question === "Next page") return reply("Search expired. Start again.", [], "", false, "clarify");
+    const ids = examples.find(([prompt]) => prompt === body.question)?.[1];
+    if (ids) return reply(ids.length + " open", ids.map(id => ({ id, label: id })), "queue-plan");
+    return reply("", [], "", false, "fallback");
   });
   await button("Close Copilot").click();
   await page.getByRole("link", { name: "Review queue", exact: true }).first().click();
+  await button("Request drafts").click();
+  await page.getByText("No requests in this queue yet.").waitFor();
+  const readsBeforeChat = queueReads.length;
   await button("Copilot").click();
   await warning.waitFor();
+  await page.getByText(/all cases you can access, regardless of table filters/).waitFor();
+  assert.equal(await button(followUp).count(), 0);
   for (const prompt of ["Where should I start?", "And the urgent ones?"]) {
     await question.fill(prompt);
     await button("Ask copilot").click();
     await page.getByRole("log").getByText(prompt, { exact: true }).waitFor();
   }
   assert.deepEqual(requests, [
-    { scope: "queue", question: "Where should I start?" },
-    { scope: "queue", question: "And the urgent ones?", previous: "opaque-plan" },
+    { scope: "queue", question: "Where should I start?", timezone },
+    { scope: "queue", question: "And the urgent ones?", timezone, previous: "opaque-plan" },
   ]);
   assert.deepEqual(await page.getByRole("log").getByText("AI assisted").allTextContents(),
     ["AI assisted · Ollama", "AI assisted · OpenAI"]);
@@ -117,12 +166,58 @@ try {
   await page.locator("#copilot-drawer").getByRole("alert").waitFor();
   assert.equal(await question.inputValue(), "Access denied");
   assert.equal(await page.locator(".exchange").count(), 2);
-  for (const [prompt, ids] of [
-    ["Which cases should I review first?", ["late", "soon", "later", "synthetic"]],
-    ["Which cases are overdue?", ["late"]],
-    ["Which expedited cases are at risk?", ["late", "soon"]],
-    ["What is due in the next 24 hours?", ["soon"]],
-  ]) {
+  await question.fill("Show overdue cases");
+  await button("Ask copilot").click();
+  await page.getByRole("alert").filter({ hasText: /couldn’t verify/ }).waitFor();
+  assert.equal(await question.inputValue(), "Show overdue cases");
+  assert.equal(await page.locator(".exchange").count(), 2);
+  await button(sixDays).click();
+  assert.equal(await question.inputValue(), sixDays);
+  assert.equal(requests.length, 4);
+  await button("Ask copilot").click();
+  const log = page.getByRole("log");
+  const serverLink = log.getByRole("link", { name: longLabel, exact: true });
+  assert.equal(await serverLink.getAttribute("href"), "/cases/server-only");
+  assert.ok(await page.locator("#copilot-drawer").evaluate(drawer => drawer.scrollWidth <= drawer.clientWidth));
+  assert.equal(requests.at(-1).previous, "opaque-plan");
+  await question.fill("Draft question");
+  await button("Next page").click();
+  await log.getByText("Showing 2 of 2.").waitFor();
+  assert.deepEqual(requests.at(-1), { scope: "queue", question: "Next page", next_page: true, timezone, previous: "page-one" });
+  await log.getByText("Results", { exact: true }).waitFor();
+  assert.equal(await button("Next page").count(), 0);
+  assert.equal(await question.inputValue(), "Draft question");
+  await button(followUp).click();
+  assert.equal(requests.length, 6);
+  await button("Ask copilot").click();
+  await page.getByRole("alert").filter({ hasText: outage }).waitFor();
+  assert.equal(await question.inputValue(), followUp);
+  assert.equal(await log.getByText(followUp).count(), 0);
+  await button("Ask copilot").click();
+  await log.getByText("No expedited cases have six days left.").waitFor();
+  assert.deepEqual(requests.at(-1), requests.at(-2));
+  assert.equal(requests.at(-1).previous, "page-two");
+  await button("How many?").click();
+  await button("Ask copilot").click();
+  await log.getByText("0 matching cases.").waitFor();
+  assert.equal(requests.at(-1).previous, "expedited");
+  assert.ok(queueReads.slice(readsBeforeChat).every(search => search === "?inbox=true"));
+  await button("New conversation").click();
+  assert.equal(await page.locator(".exchange").count(), 0);
+  assert.equal(await button(followUp).count(), 0);
+  await button(grouped).click();
+  await button("Ask copilot").click();
+  await log.getByText(/Needs review · 4.*Approved · 1/s).waitFor();
+  assert.deepEqual(requests.at(-1), { scope: "queue", question: grouped, timezone });
+  assert.equal(await log.getByRole("link").count(), 0);
+  await question.fill("Next page");
+  await button("Ask copilot").click();
+  await log.getByText("Clarification", { exact: true }).waitFor();
+  await log.getByText("Search expired. Start again.").waitFor();
+  assert.deepEqual(requests.at(-1), { scope: "queue", question: "Next page", timezone, previous: "grouped" });
+  assert.equal(await button(followUp).count(), 0);
+  await button("New conversation").click();
+  for (const [prompt, ids] of examples) {
     if (prompt.startsWith("Which")) await button(prompt).click();
     else await question.fill(prompt);
     await button("Ask copilot").click();
@@ -131,12 +226,12 @@ try {
     assert.deepEqual(await answer.getByRole("link").allTextContents(), ids, prompt);
     assert.ok((await answer.innerText()).startsWith(ids.length + " open"));
   }
-  assert.equal(await page.getByRole("log").getByText("Rule-based fallback", { exact: true }).count(), 4);
+  assert.equal(await log.getByText("AI assisted", { exact: true }).count(), 4);
   await page.getByRole("log").getByRole("link", { name: "synthetic" }).click();
   await page.getByRole("heading", { name: "Case · synthetic" }).waitFor();
   assert.equal(await page.getByRole("log").count(), 0);
   assert.deepEqual(questions, [edited, "Why?"]);
-  console.log("PASS editable confidence filter, draft visibility, editable question suggestions and explicit submission");
+  console.log("PASS review assistance, queue answers, timezone, pagination, follow-ups, reset and explicit submission");
 } finally {
   await browser.close();
 }

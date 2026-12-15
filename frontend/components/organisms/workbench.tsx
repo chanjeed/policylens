@@ -171,7 +171,7 @@ export default function Workbench({ children, library = false }: { children: Rea
               {isCase ? session.capabilities.includes("copilot")
                 ? <div ref={setTarget} className="case-chat-target" />
                 : <p>Case questions are available to clinical reviewers only.</p>
-                : <ContextChat key={session.account + pathname} pathname={pathname} open={open} />}
+                : <ContextChat key={session.account + pathname} pathname={pathname} />}
             </aside>
           </SessionContext.Provider>
         ) : (

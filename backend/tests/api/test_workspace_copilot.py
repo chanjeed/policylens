@@ -52,14 +52,17 @@ def test_questions(sample, user, monkeypatch, scope, question, tool, expected, i
     def post(self, route, body, **kwargs):
         payload = json.loads(body["messages"][1]["content"])
         assert "SYN-HIDDEN" not in str(payload)
+        if scope == "queue":
+            result = {"action": "search", "follow_up": False, "urgency": "expedited" if tool == "risk" else None,
+                      "deadline": None if tool == "priority" else {"op": tool}}
+            return {"message": {"content": json.dumps(result)}}
         if "lines" in payload:
             result = {"lines": [1] if tool == "criteria" else [line["number"] for line in payload["lines"]]}
         else:
             assert tool in payload["tools"]
             # Reproduce actual planner noise from local inference.
             terms = ["Requirements", "documents", "source pages"] if tool == "criteria" else []
-            result = {"tool": tool, "terms": ids if scope == "library" else terms,
-                      "expedited": tool == "risk", "status": ""}
+            result = {"tool": tool, "terms": ids if scope == "library" else terms, "status": ""}
         return {"message": {"content": json.dumps(result)}}
 
     if not os.getenv("LIVE_COPILOT"):
@@ -68,24 +71,25 @@ def test_questions(sample, user, monkeypatch, scope, question, tool, expected, i
     result = ask(client, scope, question).json()
     assert result["mode"] == "agent", result
     assert expected in result["answer"], result
-    assert json.loads(result["context"])["tool"] == tool
+    if scope != "queue":
+        assert json.loads(result["context"])["tool"] == tool
     assert [link["id"] for link in result["links"]] == ids
 
 
 def test_follow_up(sample, user, monkeypatch):
     def post(self, route, body, **kwargs):
         payload = json.loads(body["messages"][1]["content"])
-        if "lines" in payload:
-            result = {"lines": [1]}
+        if payload["question"] == "Which cases are overdue?":
+            result = {"action": "search", "follow_up": False, "deadline": {"op": "overdue"}}
         else:
-            assert payload["previous"]["tool"] == "overdue"
-            result = {**payload["previous"], "tool": "priority", "expedited": True}
+            result = {"action": "search", "follow_up": True, "urgency": "expedited"}
         return {"message": {"content": json.dumps(result)}}
 
     if not os.getenv("LIVE_COPILOT"):
         monkeypatch.setattr(OllamaClient, "_post", post)
-    previous = json.dumps({"tool": "overdue", "expedited": False, "status": "", "terms": []})
-    result = ask(user("provider"), "queue", "Of those, only the expedited ones please", previous).json()
+    client = user("provider")
+    previous = ask(client, "queue", "Which cases are overdue?").json()["context"]
+    result = ask(client, "queue", "Of those, only the expedited ones please", previous).json()
     assert "1 open expedited case overdue" in result["answer"], result
 
 
@@ -97,24 +101,24 @@ def test_permissions_and_failure(sample, user, monkeypatch):
     for scope in ("operations", "library", "policy"):
         assert ask(user("nurse"), scope, "Help").status_code == 403
     assert ask(user("systemadmin"), "queue", "Help").status_code == 403
-    assert ask(user("provider"), "queue", "Help").json() == {
-        "mode": "fallback", "answer": "", "links": [], "context": "",
-    }
+    result = ask(user("provider"), "queue", "Help").json()
+    assert result["mode"] == "fallback" and not result["links"] and not result["context"]
+    assert "try again" in result["answer"]
 
 
-@pytest.mark.parametrize("tool,lines", [("backlog", [1]), ("priority", [99]), ("priority", [])])
+@pytest.mark.parametrize("tool,lines", [("backlog", [1]), ("coverage", [99]), ("coverage", [])])
 def test_invalid_model_output_is_not_shown(sample, user, monkeypatch, tool, lines):
     def post(self, route, body, **kwargs):
         payload = json.loads(body["messages"][1]["content"])
         result = {"lines": lines} if "lines" in payload else {
-            "tool": tool, "expedited": False, "terms": [], "status": "",
+            "tool": tool, "terms": [], "status": "",
         }
         return {"message": {"content": json.dumps(result)}}
 
     monkeypatch.setattr(OllamaClient, "_post", post)
-    result = ask(user("provider"), "queue", "Prioritize open cases").json()
+    result = ask(user("systemadmin"), "policy", "Coverage?").json()
     assert result["mode"] == "fallback"
-    assert not result["links"] and not result["answer"]
+    assert not result["links"] and "try again" in result["answer"]
 
 
 def test_missing_or_changed_policy(sample, user, sessions, monkeypatch):

@@ -1,53 +1,15 @@
 """Read-only workspace facts. Link IDs are for the UI, separate from model text."""
 
-from datetime import timedelta
-
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.constants import FINAL_STATUSES
 from app.core.errors import WorkflowError
-from app.core.time import utc
-from app.database.models import Case, PolicyVersion, now
+from app.database.models import PolicyVersion
 from app.services.auth import Principal
 from app.services.operations import snapshot
 
 
 LIMIT = 5
-
-
-def _queue(db: Session, principal: Principal, plan) -> list[dict]:
-    current = now()
-    filters = [Case.merged_into.is_(None), Case.status.not_in(FINAL_STATUSES | {"withdrawn", "partial"})]
-    if principal.provider_id or principal.role == "provider":
-        filters.append(Case.provider_id == principal.provider_id)
-    if plan.expedited:
-        filters.append(Case.urgency == "expedited")
-    if plan.tool == "overdue":
-        filters.append(Case.deadline_at <= current)
-    if plan.tool == "upcoming":
-        filters.append(Case.deadline_at > current)
-    if plan.tool in ("upcoming", "risk"):
-        filters.append(Case.deadline_at <= current + timedelta(hours=24))
-    rows = db.execute(
-        select(Case.id, Case.deadline_at, Case.status, Case.urgency, func.count().over())
-        .where(*filters).order_by(Case.deadline_at, Case.received_at, Case.id).limit(LIMIT)
-    ).all()
-    if not rows:
-        return [{"text": "No open cases match that request."}]
-    total = rows[0][-1]
-    window = {"priority": "", "overdue": " overdue", "upcoming": " due within 24 hours",
-              "risk": " overdue or due within 24 hours"}[plan.tool]
-    kind = "expedited " if plan.expedited else ""
-    heading = f"{total} open {kind}{'case' if total == 1 else 'cases'}{window}. Earliest deadlines first."
-    if total > LIMIT:
-        heading += f" Showing the first {LIMIT}."
-    facts = [{"text": heading}]
-    for key, due, status, urgency, _ in rows:
-        minutes = int((utc(due) - current).total_seconds() / 60)
-        state = "overdue" if utc(due) <= current else "remaining"
-        facts.append({"id": key, "text": f"{urgency} · {status.replace('_', ' ')} · {abs(minutes)} minutes {state}"})
-    return facts
 
 
 def _library(db: Session, plan) -> list[dict]:
@@ -124,10 +86,6 @@ def _operations(db: Session, tool: str) -> list[dict]:
 
 
 def read(db: Session, principal: Principal, scope: str, policy_id: str | None, plan) -> list[dict]:
-    if scope == "queue" and plan.tool in ("priority", "overdue", "upcoming", "risk"):
-        if principal.role == "systemadmin":
-            raise WorkflowError(403, "permission_required")
-        return _queue(db, principal, plan)
     if scope == "operations" and plan.tool in ("backlog", "trend"):
         if principal.role != "systemadmin":
             raise WorkflowError(403, "permission_required")

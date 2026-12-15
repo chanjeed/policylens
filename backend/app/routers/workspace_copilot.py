@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agents.copilot import workspace
+from app.agents.copilot import queue, workspace
 from app.core.errors import WorkflowError
 from app.database.models import PolicyVersion
 from app.dependencies.access import Authenticated, Database, deny, record
@@ -23,6 +23,8 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     policy_id: str | None = Field(default=None, min_length=1, max_length=36)
     previous: str | None = Field(default=None, max_length=2048)
+    timezone: str = Field(default="UTC", min_length=1, max_length=64)
+    next_page: bool = Field(default=False, strict=True)
 
 
 @router.post("/api/copilot")
@@ -35,7 +37,7 @@ def ask(body: Question, request: Request, db: Database, principal: Authenticated
     }
     if not allowed[body.scope]:
         deny(db, principal, ACTION, "permission_required")
-    if (body.scope == "policy") != bool(body.policy_id):
+    if (body.scope == "policy") != bool(body.policy_id) or (body.next_page and body.scope != "queue"):
         deny(db, principal, ACTION, "invalid_scope", status=422)
     if body.policy_id:
         policy = db.get(PolicyVersion, body.policy_id)
@@ -44,14 +46,20 @@ def ask(body: Question, request: Request, db: Database, principal: Authenticated
         revision = policy.revision
     db.commit()
     metrics = {"scope": body.scope}
+    extra = {}
     try:
-        answer, links, context = workspace.run(db, principal, body, metrics)
-        mode = "agent"
+        if body.scope == "queue":
+            answer, links, context, more = queue.run(db, principal, body, request.cookies[COOKIE_NAME], metrics)
+            mode = metrics.pop("result_mode", "agent")
+            extra["more"] = more
+        else:
+            answer, links, context = workspace.run(db, principal, body, metrics)
+            mode = "agent"
     except WorkflowError as error:
         deny(db, principal, ACTION, error.code, status=error.status_code)
     except AnalysisUnavailable:
-        # The UI can still answer from its authorized view when inference is unavailable.
-        answer, links, context, mode = "", [], "", "fallback"
+        # A model failure cannot authorize a less restrictive query.
+        answer, links, context, mode = "Copilot is unavailable. Please try again.", [], body.previous or "", "fallback"
     db.rollback()
     if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
         deny(db, principal, ACTION, "session_required", status=401)
@@ -60,5 +68,5 @@ def ask(body: Question, request: Request, db: Database, principal: Authenticated
         if not current or current.revision != revision:
             deny(db, principal, ACTION, "policy_changed", status=409)
     record(db, principal, ACTION, "allowed", details={"mode": mode, **metrics})
-    return {"mode": mode, "answer": answer, "links": links, "context": context,
+    return {"mode": mode, "answer": answer, "links": links, "context": context, **extra,
             **({"provider": metrics["provider"]} if mode == "agent" else {})}

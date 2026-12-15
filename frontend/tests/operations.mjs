@@ -10,6 +10,13 @@ try {
   page.setDefaultTimeout(15000);
   let account = "systemadmin";
   let unavailable = false;
+  let copilotOffline = true;
+  const outage = "Copilot is unavailable. Please try again.";
+  const responses = new Map([
+    ["Show published policies", "No matches. Try a different policy."],
+    ["What is the current backlog?", "Overdue: 1 · Due within 24 hours: 2 · Needs review: 4\nAnalysis jobs: 3 queued"],
+    ["How is analysis volume trending?", "9 analyses completed. The latest 12 hours accounted for 7, compared with 2."],
+  ]);
   let unauthorizedRequests = 0;
   const snapshot = {
     generated_at: "2026-12-14T01:00:00Z", worker: "stalled", ollama: "unreachable",
@@ -21,8 +28,17 @@ try {
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/copilot") {
-      assert.equal(route.request().postDataJSON().scope, page.url().endsWith("/operations") ? "operations" : "library");
-      return route.fulfill({ json: { mode: "fallback", answer: "", links: [], context: "" } });
+      const body = route.request().postDataJSON();
+      assert.equal(body.scope, page.url().endsWith("/operations") ? "operations" : "library");
+      assert.equal(body.timezone, undefined);
+      if (body.question === "How is analysis volume trending?") {
+        assert.equal(body.previous, "operations-plan");
+        if (copilotOffline) {
+          copilotOffline = false;
+          return route.fulfill({ json: { mode: "fallback", answer: outage, links: [], context: "" } });
+        }
+      }
+      return route.fulfill({ json: { mode: "agent", answer: responses.get(body.question), links: [], context: body.scope + "-plan" } });
     }
     if (path === "/api/session") return route.fulfill({ json: {
       account, role: account, capabilities: account === "systemadmin" ? ["manage_policies"] : [],
@@ -43,12 +59,16 @@ try {
   await button("Show published policies").click();
   await button("Ask copilot").click();
   await page.getByRole("log").getByText(/No matches/).waitFor();
-  await page.getByRole("log").getByText("Rule-based fallback").waitFor();
+  await page.getByRole("log").getByText("AI assisted").waitFor();
   await operations.click();
   await button("What is the current backlog?").click();
   await button("Ask copilot").click();
   await page.getByRole("log").getByText(/Overdue: 1 · Due within 24 hours: 2 · Needs review: 4.*3 queued/s).waitFor();
   await button("How is analysis volume trending?").click();
+  await button("Ask copilot").click();
+  await page.getByRole("alert").filter({ hasText: outage }).waitFor();
+  assert.equal(await page.getByLabel("Question", { exact: true }).inputValue(), "How is analysis volume trending?");
+  assert.equal(await page.locator(".exchange").count(), 1);
   await button("Ask copilot").click();
   await page.getByRole("log").getByText(/9 analyses completed.*latest 12 hours accounted for 7, compared with 2/).waitFor();
   await button("Close Copilot").click();

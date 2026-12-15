@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agents.copilot.model import copilot_model
+from app.agents.copilot.queue_plan import Change
 from app.database.models import Analysis, Audit, Document, PolicyVersion
 from app.libs.ai.model_client import OllamaClient
 
@@ -20,18 +21,24 @@ def responses(monkeypatch):
     def handle(request):
         assert str(request.url) == "https://api.openai.com/v1/responses"
         body = json.loads(request.content)
-        assert body["store"] is False and body["tools"] == []
-        assert body["text"]["format"]["strict"]
+        assert body["store"] is False
+        if body["tools"]:
+            assert body["tool_choice"] == "required" and body["parallel_tool_calls"] is False
+            assert all(tool["strict"] for tool in body["tools"])
+        else:
+            assert body["text"]["format"]["strict"]
         assert "example.org" not in body["input"]
         assert "SYN-MEMBER-007" not in body["input"]
         requests.append(body)
         result = outputs.pop(0)
         if isinstance(result, int):
             return httpx.Response(result)
+        message = ({"type": "function_call", "name": "search_cases", "arguments": json.dumps(result)}
+                   if body["tools"] else {"type": "message", "role": "assistant",
+                                         "content": [{"type": "output_text", "text": json.dumps(result)}]})
         return httpx.Response(200, json={
             "status": "completed", "usage": {"input_tokens": 21, "output_tokens": 7},
-            "output": [{"type": "message", "role": "assistant",
-                        "content": [{"type": "output_text", "text": json.dumps(result)}]}],
+            "output": [message],
         })
 
     def transport(**kwargs):
@@ -49,7 +56,10 @@ def responses(monkeypatch):
 def test_workspace_openai(user, sessions, responses, monkeypatch, scope, tool):
     monkeypatch.setattr("app.services.operations.ollama_online", lambda: True)
     requests, outputs = responses
-    outputs.extend([{"tool": tool, "terms": [], "status": "", "expedited": False}, {"lines": [1]}])
+    if scope == "queue":
+        outputs.append(Change(action="search", follow_up=False).model_dump(exclude={"action"}))
+    else:
+        outputs.extend([{"tool": tool, "terms": [], "status": ""}, {"lines": [1]}])
     body = {"scope": scope, "question": "Summarize for reviewer@example.org"}
     if scope == "policy":
         with sessions.begin() as db:
@@ -60,11 +70,12 @@ def test_workspace_openai(user, sessions, responses, monkeypatch, scope, tool):
     client = user("nurse" if scope == "queue" else "systemadmin")
     result = client.post("/api/copilot", json=body).json()
     assert result["provider"] == "openai" and result["mode"] == "agent"
-    assert len(requests) == 2
+    expected = 1 if scope == "queue" else 2
+    assert len(requests) == expected
     assert "internal-key" not in str(requests)
     with sessions() as db:
         details = db.scalar(select(Audit).where(Audit.action == "workspace_copilot")).details
-        assert details["openai_requests"] == 2 and details["prompt_eval_count"] == 42
+        assert details["openai_requests"] == expected and details["prompt_eval_count"] == 21 * expected
         assert "reviewer" not in str(details)
 
 

@@ -60,6 +60,12 @@ def _key() -> bytes:
     return _PROCESS_KEY
 
 
+def queue_context_signature(cookie: str, payload: str) -> str:
+    """Bind a short-lived query to its login without exposing that login to the model."""
+    message = f"queue-v1\0{cookie}\0{payload}".encode()
+    return hmac.new(_key(), message, hashlib.sha256).hexdigest()
+
+
 def _state(db: Session, account: str) -> APIAuthState:
     row = db.scalar(select(APIAuthState).where(APIAuthState.account == account).with_for_update())
     if row is not None:

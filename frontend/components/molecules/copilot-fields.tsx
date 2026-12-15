@@ -1,10 +1,16 @@
-import type { CopilotAnswer } from "@/types/workbench";
+import type { WorkspaceAnswer } from "@/types/workbench";
 
-export function AnswerMode({ mode, provider }: Pick<CopilotAnswer, "mode" | "provider">) {
+export function copilotNotice({ mode, answer }: Pick<WorkspaceAnswer, "mode" | "answer">) {
+  if (!answer?.trim()) return "Copilot couldn’t verify the results. Please try again.";
+  return mode === "fallback" ? answer : "";
+}
+
+export function AnswerMode({ mode, provider }: Pick<WorkspaceAnswer, "mode" | "provider">) {
+  if (mode === "page") return <small className="muted">Results</small>;
+  if (mode === "clarify") return <small className="muted">Clarification</small>;
+  if (mode === "fallback") return null;
   const name = provider === "openai" ? "OpenAI" : provider === "ollama" ? "Ollama" : "";
-  return <small className="muted">
-    {mode === "agent" ? `AI assisted${name ? " · " + name : ""}` : "Rule-based fallback"}
-  </small>;
+  return <small className="muted">AI assisted{name && ` · ${name}`}</small>;
 }
 
 export function CopilotQuestion({ question, setQuestion, pending }: {
