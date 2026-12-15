@@ -9,8 +9,14 @@ from urllib.parse import quote
 
 
 DOCUMENT = Path(__file__).with_name("m20.openvex.json")
+MEDCPT_COMPOSE = "fc325358080e3fc69c3f19d4cb11d96cfc45dd8c2f491bcbbd1eaa473a83063d"
+MEDCPT_OVERLAY = "8b8028941070a5c6d1ba23a62213fbbfc9d2569da9b1d09762b0805044e5aa87"
 # Image IDs must also match the deployment whose input paths were reviewed.
 PROFILES = {
+    MEDCPT_COMPOSE: {
+        "api": "sha256:eb7660f1bf6f8cf3d4af6f83e60e0306b4c09ce0cb4fb314eef20e29f3dad964",
+        "frontend": "sha256:d0f1fc7220cbbc08d74d7de94bdfd2d7a5e1b444671f8f28b274bab5c6165e21",
+    },
     "58bca132c7150177744b9b7656c9d409d38dafa63c11715f21d7f977311e1e3b": {
         "api": "sha256:597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
         "frontend": "sha256:1747c095869fb960ad2ec5deec63d213af813c778cbc83dceb47cd82a3850934",
@@ -57,9 +63,11 @@ def decisions(document):
     return index
 
 
-def assess(report, role, images, compose_hash, document, scanner_exit):
+def assess(report, role, images, compose_hash, document, scanner_exit, overlay_hash=None):
     digest = images[role]
     reviewed = PROFILES.get(compose_hash) == images
+    if compose_hash == MEDCPT_COMPOSE:
+        reviewed = reviewed and overlay_hash == MEDCPT_OVERLAY
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or report["Metadata"]["ImageID"] != digest:
         raise ValueError("Trivy image ID does not match Docker")
     if report["ArtifactType"] != "container_image" or not any(
@@ -81,7 +89,8 @@ def assess(report, role, images, compose_hash, document, scanner_exit):
     if scanner_exit != (10 if rows else 0):
         raise ValueError("Trivy failed or report disagrees with its exit code")
     excluded = sum(r["status"] == "not_affected" for r in rows)
-    return {"product": image, "images": images, "compose_sha256": compose_hash, "document": document["@id"],
+    return {"product": image, "images": images, "compose_sha256": compose_hash,
+            "medcpt_overlay_sha256": overlay_hash, "document": document["@id"],
             "version": document["version"], "raw": len(rows), "not_affected": excluded,
             "blocking": len(rows) - excluded, "findings": rows}
 
@@ -97,7 +106,8 @@ def main():
     images = {"api": args.api_id, "frontend": args.frontend_id}
     result = assess(json.loads(args.report.read_text()), args.role, images,
                     hashlib.sha256(Path("compose.yaml").read_bytes()).hexdigest(),
-                    json.loads(DOCUMENT.read_text()), args.scanner_exit)
+                    json.loads(DOCUMENT.read_text()), args.scanner_exit,
+                    hashlib.sha256(Path("ops/medcpt.compose.yaml").read_bytes()).hexdigest())
     output = args.report.with_name(f"{args.role}-vex.json")
     output.write_text(json.dumps(result, indent=2) + "\n")
     print(f"{args.role}: {result['raw']} raw, {result['not_affected']} not affected, "

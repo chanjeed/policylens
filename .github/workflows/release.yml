@@ -3,8 +3,12 @@ name: PolicyLens release verification
 on:
   workflow_dispatch:
     inputs:
+      reviewed_pair:
+        description: Require the rebuilt ARM64 manifests to match the reviewed local pair
+        type: boolean
+        default: false
       paid_core:
-        description: Authorize one masked OpenAI Core evaluation (up to USD 5)
+        description: Authorize one masked OpenAI Core evaluation (up to USD 4.60)
         type: boolean
         default: false
       local_arm64:
@@ -40,7 +44,11 @@ jobs:
         run: |
           mkdir -p .artifacts/release
           export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
-          if [[ "${{ inputs.local_arm64 }}" == true ]]; then
+          if [[ "${{ inputs.reviewed_pair }}" == true ]]; then
+            test "${{ inputs.local_arm64 }}" = true
+            POLICYLENS_IMAGE_TAG="$POLICYLENS_IMAGE_TAG-rebuild" docker compose -f compose.yaml build --build-arg 'BACKEND_EXTRAS=[retrieval]' api frontend
+            python3 ops/reviewed_pair.py | tee .artifacts/release/manifest-check.txt
+          elif [[ "${{ inputs.local_arm64 }}" == true ]]; then
             docker compose -f compose.yaml build --build-arg 'BACKEND_EXTRAS=[retrieval]' api frontend
           else
             docker compose -f compose.yaml -f ops/ci-offline-build.compose.yaml build --build-arg 'BACKEND_EXTRAS=[retrieval]' api frontend

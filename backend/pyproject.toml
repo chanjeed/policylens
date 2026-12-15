@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-retrieval = ["torch>=2.6,<3", "transformers>=4.53,<5"]
+retrieval = ["torch>=2.6,<3", "transformers==5.27.1"]
 
 [dependency-groups]
 dev = ["pytest>=8,<10"]

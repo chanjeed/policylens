@@ -2,11 +2,13 @@
 
 import json
 import unittest
+from unittest.mock import patch
 from urllib.parse import unquote
 
-from check_vex import DOCUMENT, PROFILES, assess, decisions
+from check_vex import DOCUMENT, MEDCPT_COMPOSE, MEDCPT_OVERLAY, PROFILES, assess, decisions
+from reviewed_pair import bind
 
-REVIEWED_COMPOSE, LIBRARY_COMPOSE = PROFILES
+REVIEWED_COMPOSE, LIBRARY_COMPOSE = (key for key in PROFILES if key != MEDCPT_COMPOSE)
 
 
 class VexTests(unittest.TestCase):
@@ -55,6 +57,26 @@ class VexTests(unittest.TestCase):
         self.report["Metadata"]["ImageID"] = self.digest
         self.assertEqual(self.evaluate(compose=LIBRARY_COMPOSE)["blocking"], 0)
         self.assertEqual(self.evaluate()["blocking"], 1)
+
+    def test_mismatched_rebuild_never_tags_either_image(self):
+        with patch("reviewed_pair.manifest", side_effect=["sha256:" + x * 64 for x in "aabc"]), \
+                patch("reviewed_pair.subprocess.run") as tag:
+            with self.assertRaises(SystemExit):
+                bind("test")
+            tag.assert_not_called()
+
+    def test_medcpt_requires_both_compose_hashes_and_the_pair(self):
+        images = PROFILES[MEDCPT_COMPOSE].copy()
+        self.report["Metadata"]["ImageID"] = images["api"]
+
+        def blocked(overlay):
+            return assess(self.report, "api", images, MEDCPT_COMPOSE, self.doc, 10, overlay)["blocking"]
+
+        self.assertEqual(blocked(MEDCPT_OVERLAY), 0)
+        self.assertEqual(blocked(None), 1)
+        self.assertEqual(blocked("0" * 64), 1)
+        images["frontend"] = PROFILES[LIBRARY_COMPOSE]["frontend"]
+        self.assertEqual(blocked(MEDCPT_OVERLAY), 1)
 
     def test_pending_and_new_cves_block(self):
         pending = self.doc["statements"][0]

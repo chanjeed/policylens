@@ -14,7 +14,8 @@ PIN = "3e1b4047531220434bdb2f25697397fe0202306e95f1fe9e9f881a8265008752"
 CHAT = "gpt-6-luna"
 EMBED = "medcpt"
 BASE = "https://api.openai.com/v1"
-LIMIT = 5_000_000_000  # nano USD
+# Leave room for the prior Core run's conservative USD 0.3358172 reservation.
+LIMIT = 4_600_000_000  # nano USD
 
 
 def verify(root):
