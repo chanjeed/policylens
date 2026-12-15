@@ -3,6 +3,10 @@ name: PolicyLens release verification
 on:
   workflow_dispatch:
     inputs:
+      paid_core:
+        description: Authorize one masked OpenAI Core evaluation (up to USD 5)
+        type: boolean
+        default: false
       local_arm64:
         description: Use the dedicated macOS Docker host with registry access during build
         type: boolean
@@ -17,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ inputs.local_arm64 && inputs.failed_gate != 'none' && 'policylens-release-control' || 'policylens-release' }}
+  group: ${{ inputs.local_arm64 && inputs.failed_gate != 'none' && 'policylens-release-control' || 'policylens-release-openai' }}
   cancel-in-progress: false
 
 env:
@@ -81,7 +85,11 @@ jobs:
           path: .artifacts/release
       - name: Check and run release gate
         shell: bash
+        env:
+          OPENAI_API_KEY: ${{ matrix.name == 'clinical' && inputs.paid_core && inputs.failed_gate == 'none' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch' && github.run_attempt == 1 && secrets.OPENAI_API_KEY || '' }}
         run: |
+          release_key="$OPENAI_API_KEY"
+          unset OPENAI_API_KEY
           if [[ "${{ inputs.local_arm64 }}" != true ]]; then
             gzip -dc .artifacts/release/images.tar.gz | docker load
           fi
@@ -90,15 +98,7 @@ jobs:
             "policylens-frontend:$POLICYLENS_IMAGE_TAG" | diff - .artifacts/release/image-ids.txt
           export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
           trap 'docker compose down --volumes' EXIT
-          if [[ "${{ matrix.name }}" == clinical && "${{ inputs.local_arm64 }}" == true && "$FAILED_GATE" != clinical ]]; then
-            docker volume inspect "${POLICYLENS_CI_MODEL_SOURCE:?Missing local model volume}" >/dev/null
-            docker compose create --pull never --no-build ollama
-            docker run --rm --network none --pull never --entrypoint /bin/sh \
-              --mount "type=volume,source=$POLICYLENS_CI_MODEL_SOURCE,target=/source,readonly" \
-              --mount "type=volume,source=${COMPOSE_PROJECT_NAME}_modeldata,target=/target" \
-              ollama/ollama:0.11.10 -ec 'cp -R /source/models /target/'
-          fi
-          bash ops/check_release.sh '${{ matrix.name }}'
+          printf '%s' "$release_key" | bash ops/check_release.sh '${{ matrix.name }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

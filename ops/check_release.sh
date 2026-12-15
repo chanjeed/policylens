@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run against prebuilt images, preinstalled scanners and a populated model volume.
+# Run against prebuilt images and preinstalled scanners.
 set -Eeuo pipefail
 
 gate="${1:?Specify functional, security, or clinical}"
@@ -80,20 +80,24 @@ case "$gate" in
     fi
     ;;
   clinical)
-    docker compose up --no-build --pull never -d ollama api
+    # Keep the credential off child process environments, logs and disk.
+    release_key=""
+    if [[ ! -t 0 ]]; then release_key=$(cat); fi
+    docker compose up --no-build --pull never -d api
     python3 ops/smoke.py | tee "$evidence/health.txt"
-    docker compose exec -T ollama ollama show "${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}" > /dev/null
-    docker compose exec -T ollama ollama show "${POLICYLENS_EMBED_MODEL:-all-minilm}" > /dev/null
     docker compose exec -T api python -m pytest -q -p no:cacheprovider \
+      tests/evals/test_release_openai.py \
       tests/evals/test_quality_report.py tests/evals/test_compare_quality.py \
       tests/test_quality_history.py tests/test_operations.py tests/services/cases/test_core.py \
       tests/api/test_feedback.py tests/evals/test_feedback_quality.py tests/test_feedback_catalog.py \
       | tee "$evidence/decision-safety.txt"
     docker compose exec -T api python -m evals.run_extraction \
       --enforce | tee "$evidence/extraction.json"
-    # run_quality writes the same JSON to stdout, including failed evaluations.
-    # pipefail propagates both inference errors and an interrupted Docker exec.
-    docker compose exec -T api python -m evals.run_quality --search-mode fts \
-      --enforce | tee "$evidence/quality.json"
+    if [[ -z "$release_key" ]]; then
+      echo 'Clinical gate requires approved paid_core and OPENAI_API_KEY on first dispatch.' >&2
+      exit 1
+    fi
+    printf '%s' "$release_key" | docker compose exec -T api python -m evals.release_openai \
+      | tee "$evidence/quality.json"
     ;;
 esac
