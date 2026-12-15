@@ -57,6 +57,10 @@ try {
   await page.goto("/cases/synthetic");
   const recommendation = page.locator(".recommendation");
   await recommendation.getByText("1 not met · 1 unclear").waitFor();
+  await page.getByText("Check the evidence for 2 flagged criteria.").waitFor();
+  assert.equal(await button("Go to decision").count(), 0);
+  assert(await recommendation.getByText("Duration (Not met)").isHidden());
+  await recommendation.getByText("Flagged items (2)").click();
   await recommendation.getByText("Duration (Not met)").waitFor();
   await recommendation.getByText("Exam (Unclear)").waitFor();
   const human = page.getByRole("region", { name: "Human review" });
@@ -78,6 +82,11 @@ try {
   await button("Review flagged criteria (2)").click();
   await page.getByText("Lumbar MRI · SYN-001 · Version 1").waitFor();
   const filters = page.getByRole("group", { name: "Filter policy criteria" });
+  assert.equal(await button("Needs attention 2").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await page.locator(".criterion-list h3").allTextContents(), ["Duration", "Exam"]);
+  await button("Overview").click();
+  await button("Review criteria").click();
+  await page.locator("#criteria-title:focus").waitFor();
   assert.equal(await button("Needs attention 2").getAttribute("aria-pressed"), "true");
   assert.deepEqual(await page.locator(".criterion-list h3").allTextContents(), ["Duration", "Exam"]);
   await button("Review all criteria (3)").click();
@@ -153,6 +162,7 @@ try {
   await page.reload();
   await button("Overview").waitFor();
   assert.equal(await button("Policy & evidence").count(), 0);
+  assert.equal(await button("Go to decision").count(), 0);
   await button("Overview").press("ArrowRight");
   assert(await button("Documents").evaluate(node => node === document.activeElement));
   assert.equal(await recommendation.count(), 0);

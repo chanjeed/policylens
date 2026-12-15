@@ -1,3 +1,53 @@
+.case-timing > span.deadline-risk { color: var(--red); font-weight: 600; }
+.deadline-warning {
+  padding: 10px 13px;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  background: var(--warm);
+  color: #92400e;
+}
+.review-panels .human-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block: 12px;
+}
+.review-panels .human-review p { margin: 0; font-size: 14px; }
+#decision-heading { scroll-margin-top: 5rem; }
+#decision-heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.decision-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 10px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.decision-summary dt { color: var(--subdued); }
+.decision-summary dd { margin: 0; }
+.decision-summary .badge { white-space: normal; }
+
+@media (max-width: 900px) {
+  .tab-row[aria-label="Case panels"] {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 4px;
+    padding: 4px 0 8px;
+  }
+  .tab-row[aria-label="Case panels"] button {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .tab-row[aria-label="Case panels"] button[aria-pressed="true"] {
+    background: #eef2ff;
+    border-color: var(--accent);
+  }
+}
+
 .review-panels .request-panel {
   border-left: 3px solid var(--accent);
 }

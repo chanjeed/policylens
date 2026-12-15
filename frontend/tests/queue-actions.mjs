@@ -11,7 +11,14 @@ const cases = Array.from({ length: 30 }, (_, i) => ({
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ baseURL: base.href });
+  const page = await browser.newPage({ baseURL: base.href, timezoneId: "Asia/Tokyo" });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.name));
+  page.on("console", message => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource: the server responded with a status of 503")) {
+      errors.push(message.text());
+    }
+  });
   page.setDefaultTimeout(10000);
   let role = "nurse";
   let failPath = "/api/cases";
@@ -38,6 +45,18 @@ try {
   const last = page.getByRole("link", { name: "Review criteria" }).last();
   await page.getByText("Processing", { exact: true }).waitFor();
   await page.getByText(/Last updated/).waitFor();
+  const updated = page.locator(".queue-context time");
+  assert(await updated.evaluate(time => time.innerText === new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
+  }).format(new Date(time.dateTime)) + " UTC"));
+  const helpButton = page.getByRole("button", { name: "Help", exact: true });
+  const guide = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await helpButton.press("Enter");
+  await guide.getByText("Reviewing evidence").waitFor();
+  await page.keyboard.press("/");
+  assert(await guide.evaluate(el => el.contains(document.activeElement)));
+  await page.keyboard.press("Escape");
+  assert(await helpButton.evaluate(el => el === document.activeElement));
   await page.keyboard.press("/");
   assert(await search.evaluate(input => input === document.activeElement));
   await search.fill("MRI");
@@ -53,10 +72,35 @@ try {
   await page.keyboard.press("/");
   assert(await help.evaluate(summary => summary === document.activeElement));
   await help.click();
-  for (const width of [375, 1024, 1280]) {
+  for (const width of [320, 375, 768, 781, 1024, 1100, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
+    assert(await page.locator(".masthead").evaluate(el => el.offsetHeight < 75), String(width));
+    assert(await page.locator(".queue-panel .table-overflow").evaluate(el => el.scrollWidth <= el.clientWidth), String(width));
+    const first = page.locator("tbody tr").first();
+    assert(await first.locator("td").evaluateAll(cells => cells.every(cell =>
+      cell.clientWidth > 0 && cell.scrollWidth <= cell.clientWidth + 1)), String(width));
+    assert(await first.locator(".queue-id a").evaluate(link =>
+      link.offsetHeight <= parseFloat(getComputedStyle(link).lineHeight) + 1), String(width));
   }
+  await page.setViewportSize({ width: 375, height: 812 });
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("needs_review");
+  await page.getByRole("button", { name: "Filters (1)" }).click();
+  assert.equal(await page.locator("tbody tr").count(), 29);
+  await page.getByRole("button", { name: /Remove status/ }).click();
+  assert.equal(await page.locator("tbody tr").count(), 30);
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("deadline:desc");
+  await page.locator("tbody tr").first().getByRole("link", { name: "MRI-129" }).click();
+  const panels = page.getByRole("group", { name: "Case panels" });
+  await panels.waitFor();
+  assert(await panels.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await panels.getByRole("button", { name: "History" }).click();
+  await page.getByRole("heading", { name: "Case history" }).waitFor();
+  await page.locator(".back-link").click();
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("");
+  await page.setViewportSize({ width: 1280, height: 720 });
   const overdue = page.getByRole("button", { name: /^Overdue/ });
   const upcoming = page.getByRole("button", { name: /^Due within 24h/ });
   await overdue.click();
@@ -107,13 +151,25 @@ try {
   assert.equal(await sort.getAttribute("aria-sort"), "ascending");
   await page.getByLabel("Demo account").selectOption("provider");
   await page.getByRole("button", { name: "Provider inbox" }).waitFor();
+  await helpButton.click();
+  assert.equal(await guide.getByText("Reviewing evidence").count(), 0);
+  await guide.getByRole("button", { name: "Close help" }).click();
   assert.equal(await search.inputValue(), "");
   assert.equal(await available.count(), 0);
   assert.equal(await last.count(), 0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await filters.click();
+  assert.equal(await page.locator('td[data-field="assignment"]').count(), 0);
+  assert.equal(await page.getByRole("combobox", { name: "Assignment" }).count(), 0);
+  assert.equal(await page.locator('.queue-sort option[value="assignment:asc"]').count(), 0);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByLabel("Demo account").selectOption("physician");
   await last.click();
   const reason = page.getByLabel("Reason", { exact: true });
   await reason.fill("Synthetic draft");
+  await helpButton.click();
+  await page.keyboard.press("Escape");
+  assert.equal(await reason.inputValue(), "Synthetic draft");
   page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "Previous case" }).click();
   assert.equal(await reason.inputValue(), "Synthetic draft");
@@ -121,6 +177,7 @@ try {
   await page.getByRole("link", { name: "Previous case" }).click();
   await page.getByRole("heading", { name: "MRI-128" }).waitFor();
   assert.equal(await reason.inputValue(), "");
+  assert.deepEqual(errors, []);
   console.log("PASS queue actions, return position, search, sorting and account isolation");
 } finally {
   await browser.close();

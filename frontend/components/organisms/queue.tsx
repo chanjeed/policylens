@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type OnChangeFn, type SortingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCheck, Clock3, Copy, Inbox, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useRef, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, deadline, errorText, label, remaining, caseId, caseReference, caseService, timestamp } from "@/lib/presentation";
@@ -15,7 +15,7 @@ import { assigneeLabel } from "@/lib/assignment";
 import { api, casePath as caseApiPath } from "@/services/api";
 import type { ReviewCase } from "@/types/workbench";
 import Intake from "./intake";
-import { useWorkbenchSession } from "./workbench";
+import { LeaveContext, useWorkbenchSession } from "./workbench";
 import "./queue.css";
 
 const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
@@ -53,6 +53,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   remember: (order: string[]) => void;
 }) {
   const router = useRouter();
+  const guard = useContext(LeaveContext);
   const session = useWorkbenchSession();
   const columns: ColumnDef<ReviewCase>[] = [
     {
@@ -128,6 +129,22 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   });
   return (
     <div className="table-overflow">
+      <label className="queue-mobile queue-sort">
+        Sort by
+        <select value={sorting[0] ? sorting[0].id + (sorting[0].desc ? ":desc" : ":asc") : ""}
+          onChange={event => {
+            const [id, direction] = event.target.value.split(":");
+            setSorting(id ? [{ id, desc: direction === "desc" }] : []);
+          }}>
+          <option value="">Default order</option>
+          {table.getFlatHeaders().filter(({ column }) => column.getCanSort()).map(({ column }) => (
+            <optgroup key={column.id} label={String(column.columnDef.header)}>
+              <option value={column.id + ":asc"}>{String(column.columnDef.header)} ↑</option>
+              <option value={column.id + ":desc"}>{String(column.columnDef.header)} ↓</option>
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <table className="case-table">
         <caption className="sr-only">Prior authorization review queue</caption>
         <thead><tr>
@@ -151,11 +168,15 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
             <tr key={row.id} onClick={(event) => {
               const target = event.target as Element;
               if (target.closest("button") || window.getSelection()?.toString()) return;
+              if (!target.closest("a") && guard?.current && !guard.current.canDiscard()) return;
               remember(table.getRowModel().rows.map(item => item.id));
               if (!target.closest("a")) router.push(casePath(row.original.id));
             }}>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} data-field={cell.column.id}>
+                  {["deadline", "assignment", "action"].includes(cell.column.id) && (
+                    <span className="queue-mobile card-label">{String(cell.column.columnDef.header)}</span>
+                  )}
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}
@@ -172,11 +193,12 @@ export default function Queue() {
   // Workbench clears this in-memory cache on account changes and sign-out.
   const client = useQueryClient();
   const viewKey = ["queue-view", session.account];
-  const { data: saved } = useQuery<QueueView>({ queryKey: viewKey, enabled: false, gcTime: Infinity });
+  const { data: saved } = useQuery<QueueView>({ queryKey: viewKey, queryFn: skipToken, gcTime: Infinity });
   const [search, setSearch] = useState(saved?.search ?? "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const shortcutKey = ["queue-search-shortcut", session.account];
-  const { data: savedShortcut } = useQuery<boolean>({ queryKey: shortcutKey, enabled: false, gcTime: Infinity });
+  const { data: savedShortcut } = useQuery<boolean>({ queryKey: shortcutKey, queryFn: skipToken, gcTime: Infinity });
   const [shortcut, setShortcut] = useState(savedShortcut ?? true);
   const [sorting, setSorting] = useState<SortingState>(saved?.sorting ?? []);
   const [urgency, setUrgency] = useState(saved?.urgency ?? "all");
@@ -188,7 +210,7 @@ export default function Queue() {
   const [restoreY, setRestoreY] = useState(saved?.scrollY);
   const inboxName = session.role === "provider" ? "Provider inbox" : "Request drafts";
   const [intakeOpen, setIntakeOpen] = useState(false);
-  const intake = useRef<{ canDiscard: () => boolean }>(null);
+  const intake = useContext(LeaveContext);
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = useQuery({
@@ -239,7 +261,8 @@ export default function Queue() {
   const statuses = new Set<string>(cases.map(entry => entry.status));
   if (status !== "all") statuses.add(status);
   const caseStatuses = Array.from(statuses).sort();
-  const filtered = Boolean(metric || search || actionable || urgency !== "all" || status !== "all" || assignment !== "all");
+  const filterCount = [urgency, status, assignment].filter(value => value !== "all").length;
+  const filtered = Boolean(metric || search || actionable || filterCount);
   function clearFilters() {
     setAssignment("all");
     setMetric("");
@@ -283,7 +306,7 @@ export default function Queue() {
         </div>
         <div className="button-row">
           <button type="button" className="button" onClick={() => {
-            if (intake.current && !intake.current.canDiscard()) return;
+            if (intake?.current && !intake.current.canDiscard()) return;
             setInbox(!inbox);
             clearFilters();
             setSorting([]);
@@ -296,7 +319,7 @@ export default function Queue() {
           </button>
           {!inbox && session.capabilities.includes("intake") && (
             <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => {
-              if (!intake.current || intake.current.canDiscard()) setIntakeOpen(!intakeOpen);
+              if (!intake?.current || intake.current.canDiscard()) setIntakeOpen(!intakeOpen);
             }}>
               <Icon name="plus" /> {session.role === "provider" ? "New Authorization Request" : "New intake"}
             </button>
@@ -337,7 +360,7 @@ export default function Queue() {
               </label>
             </details>
             {query.dataUpdatedAt > 0 && <span>Last updated <time dateTime={new Date(query.dataUpdatedAt).toISOString()}>
-              {new Date(query.dataUpdatedAt).toLocaleTimeString()}
+              {timestamp(new Date(query.dataUpdatedAt).toISOString(), true)}
             </time></span>}
           </div>
           <div role="group" className="queue-summary" aria-label="Filter open requests">
@@ -370,29 +393,48 @@ export default function Queue() {
                   onChange={(event) => setSearch(event.target.value)} />
                 {shortcut && !intakeOpen && !search && <kbd aria-hidden="true">/</kbd>}
               </label>
-              <label>
-                <span className="sr-only">Urgency</span>
-                <select value={urgency} onChange={(event) => setUrgency(event.target.value)}>
-                  <option value="all">All urgency levels</option><option value="expedited">Expedited</option><option value="standard">Standard</option>
-                  <option value="unverified">Unverified urgency</option>
-                </select>
-              </label>
-              <label>
-                <span className="sr-only">Status</span>
-                <select value={status} onChange={(event) => setStatus(event.target.value)}>
-                  <option value="all">All statuses</option>
-                  {caseStatuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}
-                </select>
-              </label>
-              {!inbox && session.role !== "provider" && (
+              <button type="button" className="button queue-mobile" aria-expanded={filtersOpen}
+                aria-controls="queue-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                Filters ({filterCount})
+              </button>
+              <div id="queue-filters" className="queue-filters" data-open={filtersOpen}>
                 <label>
-                  <span className="sr-only">Assignment</span>
-                  <select value={assignment} onChange={event => setAssignment(event.target.value)}>
-                    <option value="all">All assignments</option>
-                    {session.role !== "intake" && <option value="mine">My cases</option>}
-                    <option value="unassigned">Unassigned</option>
+                  <span className="filter-label">Urgency</span>
+                  <select value={urgency} onChange={(event) => setUrgency(event.target.value)}>
+                    <option value="all">All urgency levels</option><option value="expedited">Expedited</option><option value="standard">Standard</option>
+                    <option value="unverified">Unverified urgency</option>
                   </select>
                 </label>
+                <label>
+                  <span className="filter-label">Status</span>
+                  <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                    <option value="all">All statuses</option>
+                    {caseStatuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}
+                  </select>
+                </label>
+                {!inbox && session.role !== "provider" && (
+                  <label>
+                    <span className="filter-label">Assignment</span>
+                    <select value={assignment} onChange={event => setAssignment(event.target.value)}>
+                      <option value="all">All assignments</option>
+                      {session.role !== "intake" && <option value="mine">My cases</option>}
+                      <option value="unassigned">Unassigned</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+              {!filtersOpen && filterCount > 0 && (
+                <div className="queue-mobile filter-chips">
+                  {urgency !== "all" && <button type="button" onClick={() => setUrgency("all")}>
+                    <span className="sr-only">Remove urgency </span>{urgency === "unverified" ? "Unverified urgency" : label(urgency)} ×
+                  </button>}
+                  {status !== "all" && <button type="button" onClick={() => setStatus("all")}>
+                    <span className="sr-only">Remove status </span>{label(status)} ×
+                  </button>}
+                  {assignment !== "all" && <button type="button" onClick={() => setAssignment("all")}>
+                    <span className="sr-only">Remove assignment </span>{assignment === "mine" ? "My cases" : "Unassigned"} ×
+                  </button>}
+                </div>
               )}
             </div>
             {visible.length === 0 ? (

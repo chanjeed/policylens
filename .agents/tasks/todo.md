@@ -1,5 +1,53 @@
 # PolicyLens の実装
 
+## Phase 8（2026-12-16）
+
+一覧の更新時刻を期限と同じUTCで表示し、審査画面の共通ヘルプからキー操作を確認できるようにする。既存のキャッシュ、権限、Copilotの日時解釈を維持する。
+
+- [x] 一覧・詳細・Copilotのキャッシュ参照で発生するqueryFn警告を解消する。
+- [x] ヘルプをキーボードで開閉でき、モバイルでも操作できるようにする。
+- [x] 型検査、異なるタイムゾーンのChromium、コンソールと回帰テストで確認する。
+
+### Review
+
+pnpm typecheck と queue-actions、draft-protection、case-policy、feedback、nurse-approval、clinical-summary、intake-hints、reviewer-notes が成功。東京・ロサンゼルス設定でUTC表示を照合し、意図した503を除くコンソールエラーなし。320pxでのヘッダー折り返しを修正し、320〜1280pxの7幅で確認。模擬APIを使用し、実バックエンドは未検証。
+
+## Phase 7（2026-12-16）
+
+案件詳細で情報の重複を減らし、審査の権限や確定処理を維持して入力先を見つけやすくする。
+
+- [x] 審査条件の選択を維持し、AIの詳細を展開式にする。
+- [x] 期限警告を状態別に表示し、判断欄への移動と確定前の表示を改善する。
+- [x] 型検査とChromiumで権限、表示、絞り込み、入力保持を確認する。
+
+### Review
+
+pnpm typecheck と case-policy、feedback、nurse-approval、draft-protection、queue-actions、clinical-summary、intake-hints が成功。Chromiumで1280pxと375pxの画面を確認。模擬APIを使用し実バックエンド結合は未検証。
+
+## Phase 6（2026-12-16）
+
+一覧のデータと操作をデスクトップと共有する。1024pxで表内に横スクロールが残ったため幅1100px以下でカード、絞り込み、並べ替えを表示する。詳細のパネル選択は幅900px以下で折り返す。
+
+- [x] ID・期限・状態・次の操作が狭い画面で読め、担当者の表示権限を守る。
+- [x] 絞り込み、並べ替え、案件移動、離脱保護を維持する。
+- [x] 型検査とChromiumでスマホ、タブレット、デスクトップを確認する。
+
+### Review
+
+pnpm typecheck、queue-actions、draft-protection、clinical-summary、case-policy、intake-hints、feedback、nurse-approval が成功。模擬APIで一覧幅320・375・768・1024・1100・1280pxを検証。実端末と実バックエンドは未検証。
+
+## Phase 5（2026-12-16）
+
+目的は自動更新や画面遷移による審査判断・受付入力の消失防止。保存先は追加せず、権限エラー時は旧データを表示しない。
+
+- [x] Workbenchで案件リンク、行クリック、アカウント変更、離脱時の確認を統一する。
+- [x] 案件詳細で一時エラー中の判断送信を止め、書類変更時は確認後に再開する。
+- [x] frontendで型検査とChromiumによる503、版変更、離脱取消、既存審査の検証を行う。
+
+### Review
+
+型検査、draft-protection、queue-actions、feedback、nurse-approval、intake-hints、case-policy が模擬APIで成功。Chromiumで履歴移動・再読み込み取消、セッション再確認、案件403も確認。実バックエンド、Safari、Firefoxは未検証。
+
 ## Phase 4（2026-12-16）
 
 - [x] 一覧の更新時刻、指標の配置、案件詳細の案内と審査結果の表示を整理する。

@@ -1,6 +1,7 @@
 "use client";
 
 import FileInput from "@/components/atoms/file-input";
+import type { LeaveGuard } from "./workbench";
 import { useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
@@ -121,7 +122,7 @@ function readPdf(file: File) {
 }
 
 export default function Intake({ complete, close, intakeCoordinator, ref }: {
-  ref?: Ref<{ canDiscard: () => boolean }>;
+  ref?: Ref<LeaveGuard>;
   complete: (id: string) => void;
   close: () => void;
   intakeCoordinator: boolean;
@@ -136,7 +137,7 @@ export default function Intake({ complete, close, intakeCoordinator, ref }: {
   function canDiscard() {
     return !pending && (!dirty.current || window.confirm("Discard unsaved request details and selected files?"));
   }
-  useImperativeHandle(ref, () => ({ canDiscard }));
+  useImperativeHandle(ref, () => ({ canDiscard, hasChanges: () => pending || dirty.current }));
 
   function setChannel(next: Channel) {
     if (next === channel || !canDiscard()) return;

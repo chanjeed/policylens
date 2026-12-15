@@ -215,7 +215,7 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
           {error}
           <button className="button primary" disabled={mutation.isPending}>Submit response</button>
         </form>
-      ) : <p className="notice mt-3">Awaiting the provider’s response. The decision deadline still applies.</p>}
+      ) : <p className="notice case-guidance mt-3">Awaiting the provider’s response. The decision deadline still applies.</p>}
     </section>
   );
 
@@ -225,7 +225,8 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
   const suggestions = (entry.information_request_suggestions ?? []).filter(item => reviewer || item.kind !== "clinical");
   const showForm = Boolean(draft && reviewer) || selection !== null;
   const deadline = Date.parse(entry.due_at ?? "");
-  const earliest = Math.floor(Date.now() / 60000) * 60000 + 60000;
+  const now = Date.now();
+  const earliest = Math.floor(now / 60000) * 60000 + 60000;
   const start = draft?.due_at ? Date.parse(draft.due_at) : Math.min(Date.now() + 48 * 3600000, deadline);
   function appendItems({ items, message: preview }: DraftSelection): void | false {
     if (!message.current || !pdf.current || !items.length) return false;
@@ -257,12 +258,12 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
           {reviewer && <p className="muted mt-3">Review the latest version under Documents and Policy &amp; evidence.</p>}
         </section>
       )}
-      {entry.clinical_draft_pending && role === "intake" && <p className="notice">A clinician is preparing a request. It has not been sent.</p>}
+      {entry.clinical_draft_pending && role === "intake" && <p className="notice case-guidance">A clinician is preparing a request. It has not been sent.</p>}
       {canDraft && (
         <section className="panel detail-panel request-panel" aria-label="Information request draft">
           <div className="section-heading"><h2>Information request draft</h2></div>
           {draft && <p className="muted">Awaiting clinical sign-off · The provider cannot see this draft.</p>}
-          {!draft && <p className="muted">{reviewer
+          {!draft && deadline >= earliest && <p className="muted">{reviewer
             ? "Prepare and send a request directly, or save it for later review."
             : "Prepare administrative requests only. A nurse or physician must review and send them."}</p>}
           {!draft && attachments && <ul className="missing-list"><li>Attachments</li></ul>}
@@ -272,7 +273,14 @@ export default function RequestPanel({ entry }: { entry: ReviewCase }) {
               {suggestionForm}
             </details>
           )}
-          {!(deadline >= earliest) ? <p role="alert" className="notice">No future response time is available. Check the decision deadline.</p> : showForm ? (
+          {!(deadline >= earliest) ? (
+            <p role="alert" className={deadline <= now ? "error-panel" : "deadline-warning"}>
+              <strong>Cannot set a response deadline. </strong>
+              {!Number.isFinite(deadline) ? "Check the missing or invalid decision deadline."
+                : deadline <= now ? "The decision deadline has passed."
+                : "The next available response time falls after the decision deadline."}
+            </p>
+          ) : showForm ? (
             <form className="stack" onSubmit={submit}>
               <label htmlFor="request-message">Message to provider</label>
               <textarea ref={message} id="request-message" name="message" required

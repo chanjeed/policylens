@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/atoms/icon";
@@ -104,7 +104,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
 
 export default function ContextChat({ pathname }: { pathname: string }) {
   const id = pathname.startsWith("/policies/") ? decodeURIComponent(pathname.slice(10)) : "";
-  const policy = useQuery<PolicyRecord>({ queryKey: ["policies", id], enabled: false });
+  const policy = useQuery<PolicyRecord>({ queryKey: ["policies", id], queryFn: skipToken });
   if (pathname === "/") return <Chat scope="queue" description="Search all cases you can access, regardless of table filters."
     prompts={["Which cases have 6d left before deadline?", "Count cases by status",
       "Which cases should I review first?", "Which cases are overdue?", "Which expedited cases are at risk?"]} />;

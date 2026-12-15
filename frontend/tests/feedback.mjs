@@ -63,6 +63,9 @@ try {
     await button("Confirm approval").click();
   };
   await page.goto("/cases/synthetic");
+  await button("Go to decision").click();
+  await page.locator("#decision-heading:focus").waitFor();
+  assert.equal(signatures.length, 0);
   const reason = page.getByLabel("Reason", { exact: true });
   await page.getByLabel("Outcome", { exact: true }).selectOption("denied");
   await reason.fill("   ");
@@ -71,6 +74,10 @@ try {
   await reason.fill("Synthetic denial");
   await button("Record decision").click();
   await button("Confirm denial").waitFor();
+  const dialog = page.getByRole("dialog");
+  assert.deepEqual(await dialog.locator("dt").allTextContents(), ["Case ID", "Service", "Document version", "Decision"]);
+  assert.equal(await dialog.locator(".badge-critical").innerText(), "Denial");
+  await dialog.getByText("Synthetic denial").waitFor();
   await button("Back to editing").click();
   assert.equal(await reason.inputValue(), "Synthetic denial");
   assert.equal(signatures.length, 0);
@@ -83,6 +90,7 @@ try {
   await page.reload();
   await sign("missing_evidence");
   await button("Select for evaluation").click();
+  assert.equal(await button("Go to decision").count(), 0);
   assert.deepEqual(signatures[1], { ...signature, feedback_code: "missing_evidence" });
   await page.getByLabel("Synthetic example").selectOption(example.case_id);
   await page.getByText(/Synthetic evidence/).waitFor();

@@ -1,13 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { reviewAction } from "@/lib/review-action";
 import type { QueueView } from "./queue";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CaseChatTarget } from "./workbench";
+import { CaseChatTarget, LeaveContext } from "./workbench";
 import { DrawerState } from "../providers/providers";
 import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -16,7 +16,7 @@ import Icon from "@/components/atoms/icon";
 import { caseReference, caseService, closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
-import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields, type DecisionGuard } from "./case-actions";
+import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
 import { useFaxPreview } from "./fax-preview";
 import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
@@ -300,12 +300,14 @@ function RecommendationDetails({ groups, onReview }: { groups: CriteriaGroups; o
   return (
     <div className="my-2 space-y-2">
       <p>{not_met.length} not met · {unclear.length} unclear</p>
-      <ul className="list-disc pl-4 text-sm">
-        {attention.slice(0, 3).map(item => (
-          <li key={item.criterion_id}>{item.description || item.criterion_id} ({label(item.status)})</li>
-        ))}
-      </ul>
-      {attention.length > 3 && <p className="muted">And {attention.length - 3} more</p>}
+      <details className="text-sm">
+        <summary className="cursor-pointer">Flagged items ({attention.length})</summary>
+        <ul className="mt-2 list-disc pl-4">
+          {attention.map(item => (
+            <li key={item.criterion_id}>{item.description || item.criterion_id} ({label(item.status)})</li>
+          ))}
+        </ul>
+      </details>
       <button type="button" className="citation-link" onClick={onReview}>
         Review flagged criteria ({attention.length})
       </button>
@@ -426,18 +428,17 @@ function DuplicateReview({ entry }: { entry: ReviewCase }) {
   );
 }
 
-function QueueNavigation({ caseId, canLeave }: { caseId: string; canLeave?: () => boolean }) {
+function QueueNavigation({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
   const { data: view } = useQuery<QueueView>({
-    queryKey: ["queue-view", session.account], enabled: false, gcTime: Infinity,
+    queryKey: ["queue-view", session.account], queryFn: skipToken, gcTime: Infinity,
   });
   const order = view?.order ?? [];
   const index = order.indexOf(caseId);
   function adjacent(id: string | undefined, text: string) {
     if (!id) return null;
     return (
-      <Link className="button" href={`/cases/${encodeURIComponent(id)}`} prefetch={false}
-        onNavigate={event => { if (canLeave && !canLeave()) event.preventDefault(); }}>{text}</Link>
+      <Link className="button" href={`/cases/${encodeURIComponent(id)}`} prefetch={false}>{text}</Link>
     );
   }
   return (
@@ -455,7 +456,7 @@ function QueueNavigation({ caseId, canLeave }: { caseId: string; canLeave?: () =
 }
 
 export default function CaseDetail({ caseId }: { caseId: string }) {
-  const decision = useRef<DecisionGuard>(null);
+  const decision = useContext(LeaveContext);
   const session = useWorkbenchSession();
   const router = useRouter();
   const panel = useSearchParams().get("panel");
@@ -498,7 +499,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const canUpload = session.capabilities.includes("upload") && editable;
   const canCorrect = session.role === "intake" && editable;
 
-  if (query.isError) return (
+  const refreshFailed = query.isError && !!entry &&
+    (query.error instanceof TypeError || (query.error instanceof ApiError && query.error.status >= 500));
+  if (query.isError && !refreshFailed) return (
     <>
       <QueueNavigation caseId={caseId} />
       <div className="error-panel" role="alert">
@@ -517,6 +520,15 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const canAsk = session.capabilities.includes("copilot");
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
   const groups = groupCriteria(entry.criteria ?? []);
+  const canJump = canDecide && (!nurse || entry.nurse_approval_blocker === null);
+  const overdue = !closed && Date.parse(entry.due_at ?? "") <= Date.now();
+  const reason = entry.reason?.trim();
+  const genericReason = !reason || reason === label(entry.status) || reason === action?.label ||
+    (entry.status === "needs_review" && action?.tab === "evidence" && reason === "Clinical review required");
+  const attentionCount = groups.attention.length;
+  const guidance = !genericReason ? reason : action?.tab === "evidence" && attentionCount > 0
+    ? `Check the evidence for ${attentionCount} flagged ${attentionCount === 1 ? "criterion" : "criteria"}.`
+    : null;
 
   function reviewCriteria(filter: CriteriaFilter) {
     setPolicySelection(null);
@@ -546,7 +558,15 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
 
   return (
     <>
-      <QueueNavigation caseId={caseId} canLeave={() => decision.current?.canLeave() ?? true} />
+      <QueueNavigation caseId={caseId} />
+      {refreshFailed && (
+        <div className="error-panel" role="alert">
+          <p>Could not refresh this case. Showing the last available information. Retry before recording a decision.</p>
+          <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            {query.isFetching ? "Loading…" : "Retry loading case"}
+          </button>
+        </div>
+      )}
       <section className="page-heading case-heading">
         <div>
           <h1>{caseReference(entry)}</h1>
@@ -554,21 +574,28 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         </div>
         <div className="case-timing">
           <div><Badge value={entry.urgency_review ?? entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>
-          <span><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
+          <span className={overdue ? "deadline-risk" : undefined}><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
+          {canJump && (
+            <button type="button" className="citation-link" onClick={() => {
+              const heading = document.getElementById("decision-heading");
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: "start" });
+            }}>Go to decision</button>
+          )}
         </div>
       </section>
       {entry.assigned_to !== undefined && ["intake", "nurse", "physician"].includes(session.role) && (
         <CaseAssignment key={`${session.account}-${entry.id}-${entry.assigned_to}`} entry={entry} closed={closed} />
       )}
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
-      {(!entry.analysis_status || entry.analysis_status === "completed") && (entry.reason || action) && (
+      {(!entry.analysis_status || entry.analysis_status === "completed") && (guidance || action) && (
         <section aria-label={action ? "Next action" : "Case status"} className="notice case-guidance flex flex-wrap items-center justify-between gap-2">
           <div><strong>{action ? "Next action" : "Case status"}</strong>
-            <p>{entry.reason || label(entry.status)}</p>
+            {guidance && <p>{guidance}</p>}
           </div>
           {action && (
             <button type="button" className="button" onClick={() => {
-              if (action.tab === "evidence") return reviewCriteria("all");
+              if (action.tab === "evidence") return reviewCriteria(criteriaFilter);
               setTab("overview");
               requestAnimationFrame(() => {
                 const target = document.getElementById("intake-review") ?? document.getElementById("overview-title");
@@ -627,7 +654,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                     </>
                   ) : entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
                 </div>
-                <span>AI recommendation <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} /></span>
+                {!showRecommendation && <Badge value={null} fallback={entry.analysis_status === "failed"
+                  ? "Analysis failed" : entry.analysis_status === "completed" ? "No recommendation" : "Analysis pending"} />}
               </div>
               <Criteria groups={groups} filter={criteriaFilter} setFilter={setCriteriaFilter}
                 openCitation={openCitation} openPolicy={openPolicy} />
@@ -663,8 +691,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             )}
             {showRecommendation && (
               <aside className="panel detail-panel recommendation">
-                <div className="section-heading"><h2>AI recommendation</h2></div>
-                <Badge value={entry.ai_recommendation} />
+                <div className="section-heading"><h2>AI recommendation</h2><Badge value={entry.ai_recommendation} /></div>
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
                   <>
                     <RecommendationDetails groups={groups} onReview={() => reviewCriteria("attention")} />
@@ -675,12 +702,11 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                     )}
                   </>
                 )}
-                <p className="muted">A reviewer records the final decision.</p>
                 <details className="workflow-help">
                   <summary>How to verify this recommendation</summary>
+                  <p>A reviewer records the final decision.</p>
                   <p>Open Policy &amp; evidence. Compare the policy wording with the submitted record using the page links where available.</p>
                   <p>Needs attention groups criteria marked Not met or Unclear. Review all criteria to see the complete assessment before deciding.</p>
-                  <p>With a panel button focused, use <kbd>←</kbd> or <kbd>→</kbd> to move and <kbd>Enter</kbd> to open.</p>
                 </details>
               </aside>
             )}
@@ -705,7 +731,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 />
               </section>
             )}
-            {canDecide && <DecisionForm ref={decision} key={`${session.account}-${entry.id}-${entry.document_version}-${entry.second_review_pending}`}
+            {canDecide && <DecisionForm ref={decision} refreshFailed={refreshFailed} key={`${session.account}-${entry.id}-${entry.second_review_pending}`}
               entry={entry} nurse={nurse} onComplete={() => void query.refetch()} />}
           </Panel>
         )}

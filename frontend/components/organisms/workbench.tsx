@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Activity, ShieldCheck, UserRound } from "lucide-react";
+import { Activity, CircleHelp, ShieldCheck, UserRound } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
@@ -24,6 +24,8 @@ const Helix = dynamic(() => import("@/components/atoms/helix"), { ssr: false });
 const SessionContext = createContext<Session | null>(null);
 const sessionKey = ["session"] as const;
 export const CaseChatTarget = createContext<HTMLDivElement | null>(null);
+export type LeaveGuard = { canDiscard: () => boolean; hasChanges: () => boolean };
+export const LeaveContext = createContext<React.RefObject<LeaveGuard | null> | null>(null);
 
 export function useWorkbenchSession() {
   const session = useContext(SessionContext);
@@ -31,7 +33,77 @@ export function useWorkbenchSession() {
   return session;
 }
 
+function ReviewHelp({ session }: { session: Session }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="button review-help-toggle" aria-label="Help" aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}>
+        <CircleHelp size={17} aria-hidden /><span>Help</span>
+      </button>
+      <dialog ref={dialog} aria-labelledby="help-title"
+        className="workflow-help m-auto max-h-[85dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-xl bg-white p-5 shadow-xl backdrop:bg-slate-900/40">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="help-title">Keyboard shortcuts</h2>
+          <button type="button" className="icon-button" aria-label="Close help" onClick={() => dialog.current?.close()}>
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        <h3 className="font-semibold">Review queue</h3>
+        <p><kbd>/</kbd> Focus search outside input fields when intake is closed. Turn this shortcut on or off in Queue help.</p>
+        <p><kbd>Esc</kbd> Clear the search text and keep other filters.</p>
+        <h3 className="font-semibold">Case panels</h3>
+        <p>Focus a panel button with <kbd>Tab</kbd>. Use <kbd>←</kbd> or <kbd>→</kbd> to move between buttons.</p>
+        <p><kbd>Home</kbd> and <kbd>End</kbd> move to the first and last buttons.</p>
+        <p><kbd>Enter</kbd> or <kbd>Space</kbd> opens the focused panel.</p>
+        <h3 className="font-semibold">Deadlines</h3>
+        <p>Queue updates and decision deadlines use UTC. Overdue means the deadline has passed or has just been reached.</p>
+        {session.capabilities.includes("review_documents") && (
+          <>
+            <h3 className="font-semibold">Reviewing evidence</h3>
+            <p>Use Policy &amp; evidence to check the source pages. Needs attention shows criteria marked Not met or Unclear. Human review shows the decision status.</p>
+          </>
+        )}
+        <p><kbd>Esc</kbd> Close help.</p>
+      </dialog>
+    </>
+  );
+}
+
 export default function Workbench({ children, library = false }: { children: ReactNode; library?: boolean }) {
+  const guard = useRef<LeaveGuard>(null);
+  useEffect(() => {
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (!guard.current?.hasChanges()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    function followLink(event: MouseEvent) {
+      if (!guard.current || event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest("a");
+      if (!link || link.target === "_blank" || link.hasAttribute("download") ||
+        link.origin !== location.origin || link.pathname === location.pathname) return;
+      if (!guard.current.canDiscard()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    function traverse(event: Event) {
+      const navigation = event as Event & { navigationType: string; destination: { sameDocument: boolean } };
+      if (navigation.navigationType === "traverse" && navigation.destination.sameDocument &&
+        event.cancelable && guard.current && !guard.current.canDiscard()) event.preventDefault();
+    }
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    navigation?.addEventListener("navigate", traverse);
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", followLink, true);
+    return () => {
+      navigation?.removeEventListener("navigate", traverse);
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", followLink, true);
+    };
+  }, []);
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useContext(DrawerState);
@@ -55,11 +127,18 @@ export default function Workbench({ children, library = false }: { children: Rea
     },
   });
   const session = sessionQuery.data;
+  const paused = !!session && sessionQuery.isError && (sessionQuery.error instanceof TypeError ||
+    (sessionQuery.error instanceof ApiError && sessionQuery.error.status >= 500));
+  useEffect(() => {
+    if (!paused) return;
+    document.querySelectorAll<HTMLDialogElement>(".workbench-content dialog[open]").forEach(dialog => dialog.close());
+    setOpen(false);
+  }, [paused, setOpen]);
   const managesPolicies = !!session?.capabilities.includes("manage_policies");
   const home = managesPolicies ? "/policies" : "/";
   const destination = managesPolicies ? "Policy library" : "Review queue";
   const switching = !!session && managesPolicies !== library;
-  const available = !!session && !switching && !busy;
+  const available = !!session && !switching && !busy && !paused;
 
   function dismiss() {
     setOpen(false);
@@ -88,6 +167,7 @@ export default function Workbench({ children, library = false }: { children: Rea
   }, [switching, busy, router, home]);
 
   async function change(nextAccount: Account | null) {
+    if (guard.current && !guard.current.canDiscard()) return;
     setOpen(false);
     setBusy(true);
     setNotice("");
@@ -136,6 +216,7 @@ export default function Workbench({ children, library = false }: { children: Rea
                 )}
               </nav>
               <div className="session-controls">
+                {available && !library && <ReviewHelp session={session} />}
                 {available && <button type="button" className="button copilot-toggle" ref={trigger}
                   aria-label="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
                   <Icon name="spark" /><span>Copilot</span>
@@ -164,7 +245,13 @@ export default function Workbench({ children, library = false }: { children: Rea
         if (open && event.key === "Escape" && drawer.current?.contains(event.target as Node)) dismiss();
       }}>
         {notice && <p className="error-panel" role="alert">{notice}</p>}
-        {busy || switching || sessionQuery.isPending ? <p className="panel blank" role="status">Loading workbench…</p> : sessionQuery.isError ? (
+        {paused && (
+          <div role="alert" className="error-panel">
+            <p>Could not verify your session. Work is paused. Retry to resume.</p>
+            <button type="button" className="button" disabled={sessionQuery.isFetching} onClick={() => void sessionQuery.refetch()}>Retry session</button>
+          </div>
+        )}
+        {busy || switching || sessionQuery.isPending ? <p className="panel blank" role="status">Loading workbench…</p> : sessionQuery.isError && !paused ? (
           <section className="panel sign-in">
             <h1>Workbench unavailable</h1>
             <p>{errorText(sessionQuery.error)}</p>
@@ -173,9 +260,11 @@ export default function Workbench({ children, library = false }: { children: Rea
         ) : session ? (
           <SessionContext.Provider value={session}>
             <CaseChatTarget.Provider value={target}>
-              <div className="workbench-content">{children}</div>
+              <LeaveContext.Provider value={guard}>
+                <div key={session.account} className="workbench-content" hidden={paused} inert={paused}>{children}</div>
+              </LeaveContext.Provider>
             </CaseChatTarget.Provider>
-            <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open}
+            <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open || paused}
               tabIndex={-1} aria-labelledby="drawer-title">
               <div className="drawer-heading">
                 <h2 id="drawer-title"><Icon name="spark" /> PolicyLens Copilot</h2>

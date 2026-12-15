@@ -110,10 +110,10 @@ export function remaining(value: string | null | undefined, now: number) {
   return hours < 24 ? `${hours}h ${minutes % 60}m left` : `${Math.floor(hours / 24)}d ${hours % 24}h left`;
 }
 
-export function timestamp(value: string | null | undefined) {
+export function timestamp(value: string | null | undefined, includeSeconds = false) {
   if (!value || !Number.isFinite(Date.parse(value))) return "—";
   return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    dateStyle: "medium", timeStyle: includeSeconds ? "medium" : "short", timeZone: "UTC",
   }).format(new Date(value)) + " UTC";
 }
 

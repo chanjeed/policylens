@@ -31,10 +31,14 @@ try {
   await page.reload();
   await page.getByText(entry.nurse_approval_blocker).waitFor();
   assert(await approve.isDisabled());
+  const jump = page.getByRole("button", { name: "Go to decision" });
+  assert.equal(await jump.count(), 0);
   entry.nurse_approval_blocker = null;
   entry.ai_recommendation = "approve";
   await page.reload();
   await approve.waitFor();
+  await jump.click();
+  await page.locator("#decision-heading:focus").waitFor();
   assert.equal(await page.getByLabel("Outcome", { exact: true }).count(), 0);
   assert.equal(signatures.length, 0);
   await approve.click();

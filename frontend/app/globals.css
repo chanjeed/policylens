@@ -114,6 +114,18 @@ p + p { margin-top: .65rem; }
   border-color: #e1e6ef;
 }
 .session-controls select option { color: var(--ink); background: var(--surface); }
+@media (max-width: 980px) {
+  .masthead .masthead-content:has(.review-help-toggle) { gap: 10px; padding-inline: 12px; flex-wrap: nowrap; }
+  .session-controls:has(.review-help-toggle) { min-width: 0; }
+  .session-controls:has(.review-help-toggle) select { min-width: 0; }
+  .review-help-toggle span { display: none; }
+  .session-controls .review-help-toggle { width: 37px; padding: 0; }
+}
+@media (max-width: 540px) {
+  .masthead-content:has(.review-help-toggle) .wordmark span:last-child { display: none; }
+  .session-controls:has(.review-help-toggle) { gap: 5px; }
+  .session-controls .button.copilot-toggle { width: 37px; padding: 0; }
+}
 .icon-button {
   display: inline-grid;
   place-items: center;
