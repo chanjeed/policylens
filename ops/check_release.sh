@@ -22,6 +22,10 @@ finish() {
 }
 trap finish EXIT
 
+# Keep the same assertions on every run. An intentional failure stops this
+# gate before expensive checks and is distinguishable from a tool failure.
+python3 ops/verify_gate_control.py "$gate" | tee "$evidence/control.txt"
+
 case "$gate" in
   functional)
     python3 scripts/verify_fixtures.py | tee "$evidence/fixtures.txt"
@@ -93,5 +97,3 @@ case "$gate" in
       --enforce | tee "$evidence/quality.json"
     ;;
 esac
-
-python3 ops/verify_gate_control.py "$gate" | tee "$evidence/control.txt"
