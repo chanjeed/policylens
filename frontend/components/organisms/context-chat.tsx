@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/atoms/icon";
 import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
 import { errorText } from "@/lib/presentation";
-import { post } from "@/services/api";
+import { useCopilotStream } from "@/hooks/use-copilot-stream";
 import type { PolicyRecord } from "@/types/policy";
 import type { WorkspaceAnswer } from "@/types/workbench";
 
@@ -18,6 +18,7 @@ type ChatProps = {
 };
 
 function Chat({ scope, policyId, description, prompts }: ChatProps) {
+  const stream = useCopilotStream(scope + policyId);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -36,11 +37,12 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
     setPending(true);
     setNotice("");
     try {
-      const response = await post<WorkspaceAnswer>("/api/copilot", {
+      const response = await stream.ask<WorkspaceAnswer>("/api/copilot", {
         scope, policy_id: policyId, question: text, previous: latest?.context || undefined,
         next_page: nextPage || undefined,
         timezone: scope === "queue" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
       });
+      if (!response) return;
       const issue = copilotNotice(response);
       if (issue) {
         setNotice(issue);
@@ -92,6 +94,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
       {suggestions.map(prompt => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
     </div>
     <form className="stack" onSubmit={event => { event.preventDefault(); void ask(); }}>
+      {stream.progress}
       <CopilotQuestion question={question} setQuestion={setQuestion} pending={pending} />
       {notice && <p className="error-panel" role="alert">{notice}</p>}
       <button className="button primary" disabled={pending || !question.trim()}>{pending ? "Checking records…" : "Ask copilot"} <Icon name="arrow" /></button>

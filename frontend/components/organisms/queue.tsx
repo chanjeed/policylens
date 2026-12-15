@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { closedStatuses, deadline, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
+import { closedStatuses, deadline, errorText, label, remaining, caseId, caseReference, caseService, timestamp } from "@/lib/presentation";
 import { reviewAction } from "@/lib/review-action";
 import { assigneeLabel } from "@/lib/assignment";
 import { api, casePath as caseApiPath } from "@/services/api";
@@ -21,39 +21,6 @@ import "./queue.css";
 const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
 const isExpedited = ({ urgency }: ReviewCase) => urgency === "expedited" || urgency === "urgent";
 const hour = 3_600_000;
-const caseId = (entry: ReviewCase) => entry.external_id || entry.id;
-const caseReference = (entry: ReviewCase) => {
-  const id = caseId(entry);
-  return id.length > 18 ? `#${id.slice(-8).toUpperCase()}` : id;
-};
-
-// Titles from dataset/synthetic_policies/policy_manifest.json.
-const demoServices = new Map([
-  ["SYN-SVC-001", "Lumbar MRI"],
-  ["SYN-SVC-002", "Cataract Extraction"],
-  ["SYN-SVC-003", "Total Knee Arthroplasty"],
-  ["SYN-SVC-004", "Epidural Steroid Injection"],
-  ["SYN-SVC-005", "Botulinum Toxin Injection"],
-  ["SYN-SVC-006", "Positive Airway Pressure Device"],
-  ["SYN-SVC-007", "Home Oxygen Equipment"],
-  ["SYN-SVC-008", "Wheelchair Seating"],
-  ["SYN-SVC-009", "Wound Care"],
-  ["SYN-SVC-010", "Outpatient Physical Therapy"],
-  ["SYN-SVC-011", "Shoulder MRI"],
-  ["SYN-SVC-012", "Spinal Fusion"],
-  ["SYN-SVC-013", "Knee Brace"],
-  ["SYN-SVC-014", "Home Sleep Apnea Test"],
-  ["SYN-SVC-015", "Continuous Glucose Monitor"],
-  ["SYN-SVC-016", "Outpatient Occupational Therapy"],
-  ["SYN-SVC-017", "Outpatient Speech Therapy"],
-  ["SYN-SVC-018", "Home Nebulizer"],
-  ["SYN-SVC-019", "Compression Garment"],
-  ["SYN-SVC-020", "Low Vision Rehabilitation"],
-]);
-
-function queueService(entry: ReviewCase) {
-  return entry.service_name?.trim() || demoServices.get(entry.service_code ?? "") || serviceLabel(entry);
-}
 const casePath = (id: string) => `/cases/${encodeURIComponent(id)}`;
 
 async function copyId(id: string) {
@@ -102,8 +69,8 @@ function CaseTable({ cases, now, sorting, remember }: {
         );
       },
     },
-    { id: "service", header: "Service", accessorFn: queueService,
-      cell: ({ row }) => <span title={row.original.service_code ?? undefined}>{queueService(row.original)}</span>,
+    { id: "service", header: "Service", accessorFn: caseService,
+      cell: ({ row }) => <span title={row.original.service_code ?? undefined}>{caseService(row.original)}</span>,
     },
     {
       accessorKey: "urgency", header: "Urgency",
@@ -260,7 +227,7 @@ export default function Queue() {
   const lookup = search.trim().toLowerCase();
   const visible = subset.filter((entry) => (
     (!actionable || reviewAction(entry, session)) &&
-    [entry.external_id, entry.id, caseReference(entry), entry.service_code, queueService(entry)]
+    [entry.external_id, entry.id, caseReference(entry), entry.service_code, caseService(entry)]
       .some((value) => value?.toLowerCase().includes(lookup)) &&
     (urgency === "all" || (urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
     (status === "all" || entry.status === status)

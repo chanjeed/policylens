@@ -1,6 +1,7 @@
 "use client";
 
 import FileInput from "@/components/atoms/file-input";
+import { useCopilotStream } from "@/hooks/use-copilot-stream";
 import { useState, type FormEvent, type ReactNode } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
@@ -303,6 +304,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const stream = useCopilotStream(entry.id);
   const prompts = [
     "What is this case about?",
     "Summarize the clinical evidence with source pages.",
@@ -320,9 +322,10 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
     setPending(true);
     setNotice("");
     try {
-      const answer = await post<CopilotAnswer>(`${casePath(entry.id)}/copilot`, {
+      const answer = await stream.ask<CopilotAnswer>(`${casePath(entry.id)}/copilot`, {
         question: prompt, previous: exchanges.at(-1)?.question,
       });
+      if (!answer) return;
       const issue = copilotNotice(answer);
       if (issue) {
         setNotice(issue);
@@ -339,7 +342,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
 
   return (
     <section className="panel detail-panel copilot" aria-labelledby="copilot-heading">
-      <div className="section-heading"><h2 id="copilot-heading">Case · {entry.external_id || entry.id}</h2></div>
+      <div className="section-heading"><h2 id="copilot-heading">{entry.external_id?.trim() ? `Case · ${entry.external_id}` : "Case Copilot"}</h2></div>
       {exchanges.length > 0 && (
         <div className="exchanges" role="log" aria-live="polite">
           {exchanges.map(({ question, answer }, index) => (
@@ -361,6 +364,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
         {prompts.map((prompt) => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
       </div>
       <form className="stack" onSubmit={ask}>
+        {stream.progress}
         <CopilotQuestion question={question} setQuestion={setQuestion} pending={pending} />
         {notice && <p className="error-panel" role="alert">{notice}</p>}
         <button type="submit" className="button primary" disabled={pending || !question.trim()}>{pending ? "Reviewing case…" : "Ask copilot"} <Icon name="arrow" /></button>

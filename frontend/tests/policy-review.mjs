@@ -109,15 +109,17 @@ try {
   await button("Next").click();
   await button("Add C11").click();
   await button("Add C12").click();
-  assert(await button("Add C13").isDisabled());
+  await button("Add C13").click();
   const alternatives = page.getByLabel(/Alternative conditions/);
   for (let i = 0; i < 4; i++) {
     await page.getByText("Supporting pages and alternatives", { exact: true }).nth(i).click();
     await alternatives.nth(i).fill("A\nB\nC\nD\nE");
   }
-  await page.getByText(/Current paths: 28/).waitFor();
+  await page.getByText("Analysis paths (29)", { exact: false }).waitFor();
+  assert(await button("Save draft").isEnabled());
+  await alternatives.first().fill("A\nB\nC\nD\nE\nF");
   assert(await button("Save draft").isDisabled());
-  for (let i = 12; i >= 1; i--) await button(`Remove criterion ${i}`).click();
+  for (let i = 13; i >= 1; i--) await button(`Remove criterion ${i}`).click();
 
   await page.setViewportSize({ width: 375, height: 820 });
   await page.getByLabel("Category").selectOption({ label: "Unclassified (1)" });

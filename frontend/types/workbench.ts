@@ -112,6 +112,7 @@ export interface ReviewCase {
   analysis_status?: "queued" | "running" | "failed" | "completed";
   can_retry_analysis?: boolean;
   ai_recommendation?: string | null;
+  clinical_summary?: Citation[];
   final_decision?: string | null;
   second_review_pending?: boolean;
   missing_fields?: string[];

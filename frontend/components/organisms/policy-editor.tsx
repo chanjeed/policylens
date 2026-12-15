@@ -92,7 +92,7 @@ function SourceExcerpts({ candidates, summary, selected, onAdd, onInspect }: {
                 </button>
               </div>
               <p className="my-2">{candidate.text}</p>
-              <Button type="button" variant="outline" disabled={added || selected.length >= 12}
+              <Button type="button" variant="outline" disabled={added}
                 onClick={() => onAdd(candidate)}>
                 {added ? "Added" : "Add"} {candidate.id}
               </Button>
@@ -100,7 +100,7 @@ function SourceExcerpts({ candidates, summary, selected, onAdd, onInspect }: {
           );
         })}
       </div>
-      <a href="#coverage-criteria" className="citation-link">Review criteria ({selected.length}/12)</a>
+      <a href="#coverage-criteria" className="citation-link">Review criteria ({selected.length})</a>
     </section>
   );
 }
@@ -113,7 +113,7 @@ export default function PolicyEditor({ definition, policyId, pageCount, busy, on
   });
 
   const paths = rules.reduce((sum, rule) => sum + Math.max(1, rule.criterion.any_of.length), 0);
-  const invalidPaths = paths > 24 || rules.some(rule => rule.criterion.any_of.length > 5);
+  const invalidPaths = rules.some(rule => rule.criterion.any_of.length > 5);
 
   function addRule(criterion: PolicyCriterion) {
     setRules(current => [...current, { key: (current.at(-1)?.key ?? -1) + 1, criterion }]);
@@ -179,8 +179,8 @@ export default function PolicyEditor({ definition, policyId, pageCount, busy, on
         <label>Limitations (optional)<textarea name="limitations" maxLength={2000} defaultValue={definition.limitations} /></label>
         {!!candidates.length && <SourceExcerpts candidates={candidates} summary={definition.review_summary}
           selected={rules.map(rule => rule.criterion)} onAdd={addRule} onInspect={onInspect} />}
-        <h2 id="coverage-criteria" tabIndex={-1} className="mt-4">Coverage criteria ({rules.length}/12)</h2>
-        <div className="muted">Analysis paths ({paths}/24) · Each criterion counts as one path or one per alternative.</div>
+        <h2 id="coverage-criteria" tabIndex={-1} className="mt-4">Coverage criteria ({rules.length})</h2>
+        <div className="muted">Analysis paths ({paths}) · Each criterion counts as one path or one per alternative.</div>
         {rules.map(({ key, criterion }, index) => (
           <fieldset key={key} className="stack min-w-0 border-t border-slate-200 py-3">
             <div className="flex items-center justify-between">
@@ -230,10 +230,10 @@ export default function PolicyEditor({ definition, policyId, pageCount, busy, on
           </fieldset>
         ))}
         {invalidPaths && <p role="alert" className="error-panel">
-          Use at most 5 alternatives per criterion and 24 paths in total. Current paths: {paths}.
+          Use at most 5 alternatives per criterion.
         </p>}
         <div className="button-row justify-between">
-          <Button variant="outline" type="button" disabled={rules.length >= 12} onClick={() => addRule(emptyCriterion)}>
+          <Button variant="outline" type="button" onClick={() => addRule(emptyCriterion)}>
             <Icon name="plus" /> Add criterion
           </Button>
           <Button type="submit" disabled={!rules.length || invalidPaths}>Save draft</Button>

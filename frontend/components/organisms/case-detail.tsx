@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
+import { caseReference, caseService, closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
@@ -79,9 +79,35 @@ function PolicyCheck({ diagnostic }: { diagnostic: NonNullable<ReviewCase["polic
   );
 }
 
-function Overview({ entry, viewDocuments, onCorrect }: {
+function ClinicalSummary({ citations, openCitation }: {
+  citations: Citation[];
+  openCitation: (citation: Citation) => void;
+}) {
+  const excerpts = citations.filter(item => item.text?.trim() && item.document_id && item.page > 0);
+  if (!excerpts.length) return null;
+
+  return (
+    <section className="panel detail-panel" aria-labelledby="clinical-summary">
+      <div className="section-heading"><h2 id="clinical-summary">Clinical summary</h2></div>
+      <p className="muted text-sm">Selected excerpts cover only part of the clinical record. Verify each finding against its source.</p>
+      <ul className="mt-3 space-y-3">
+        {excerpts.map((item, index) => (
+          <li key={`${item.document_id}-${item.page}-${index}`}>
+            <p className="whitespace-pre-wrap break-words">{item.text}</p>
+            <button type="button" className="citation-link" onClick={() => openCitation(item)}>
+              <Icon name="document" width={15} height={15} /> Source · p. {item.page}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   entry: ReviewCase;
   viewDocuments: () => void;
+  openCitation?: (citation: Citation) => void;
   onCorrect?: () => Promise<unknown>;
 }) {
   const fields = displayFields(entry.fields).filter(field => !onCorrect || !Object.hasOwn(editableFields, field.name));
@@ -103,6 +129,7 @@ function Overview({ entry, viewDocuments, onCorrect }: {
           <div><dt>Service</dt><dd>{serviceLabel(entry)}</dd></div>
         </dl>
       </section>
+      {openCitation && <ClinicalSummary citations={entry.clinical_summary ?? []} openCitation={openCitation} />}
       {review.length > 0 && (
         <section className="panel detail-panel" aria-labelledby="intake-review">
           <div className="section-heading"><h2 id="intake-review">Intake review required</h2></div>
@@ -464,7 +491,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const hasAside = canDecide || showRecommendation || showEvidence || !!selectedPolicy;
   const overview = (
     <>
-      <Overview entry={entry} viewDocuments={() => setTab("documents")} onCorrect={canCorrect ? () => query.refetch() : undefined} />
+      <Overview entry={entry} viewDocuments={() => setTab("documents")}
+        openCitation={canReview ? openCitation : undefined} onCorrect={canCorrect ? () => query.refetch() : undefined} />
       {session.capabilities.includes("unmask") && <Identifiers caseId={entry.id} />}
     </>
   );
@@ -474,8 +502,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       <Link href="/" className="back-link"><Icon name="back" /> Review queue</Link>
       <section className="page-heading case-heading">
         <div>
-          <h1>{entry.external_id || entry.id}</h1>
-          <p>{serviceLabel(entry)}</p>
+          <h1>{caseReference(entry)}</h1>
+          <p>{caseService(entry)}</p>
         </div>
         <div className="case-timing">
           <div><Badge value={entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>

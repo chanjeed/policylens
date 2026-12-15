@@ -42,7 +42,6 @@ const errors: Record<string, string> = {
   duplicate_version: "This plan already has that policy version. Enter a different version.",
   duplicate_effective_date: "Another published version uses this effective date. Choose a different date or retire that version.",
   invalid_policy: "Check the policy fields, unique criterion IDs, and page numbers against the PDF.",
-  too_many_paths: "Use at most 24 criteria including alternative conditions.",
   invalid_pdf: "Choose a readable, unencrypted PDF up to 40 MB and 200 pages.",
   invalid_policy_state: "This action is unavailable for the current policy status. Reload and try again.",
   search_unavailable: "Search is unavailable. Check the local model and try again.",

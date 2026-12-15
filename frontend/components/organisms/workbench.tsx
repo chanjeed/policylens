@@ -71,6 +71,19 @@ export default function Workbench({ children, library = false }: { children: Rea
   }, [open, available, pathname]);
 
   useEffect(() => {
+    if (!open || !available) return;
+
+    function closeOnOutsideClick(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Node) || drawer.current?.contains(target) || trigger.current?.contains(target)) return;
+      setOpen(false);
+    }
+
+    document.addEventListener("click", closeOnOutsideClick, true);
+    return () => document.removeEventListener("click", closeOnOutsideClick, true);
+  }, [open, available, setOpen]);
+
+  useEffect(() => {
     if (switching && !busy) router.replace(home);
   }, [switching, busy, router, home]);
 

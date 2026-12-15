@@ -32,7 +32,11 @@ try {
       const current = { inputs: 100 * days, outputs: 21, cached: 4, measured: 1, records: 1, priced: 1, cost: 12000000 };
       return route.fulfill({ json: { current, previous: current, buckets: [current], per_job: null } });
     }
-    if (path === "/api/copilot") {
+    if (path === "/api/copilot/stream") {
+      const respond = result => route.fulfill({
+        contentType: "text/event-stream",
+        body: `event: result\ndata: ${JSON.stringify(result)}\n\nevent: done\ndata: {}\n\n`,
+      });
       const body = route.request().postDataJSON();
       assert.equal(body.scope, page.url().endsWith("/operations") ? "operations" : "library");
       assert.equal(body.timezone, undefined);
@@ -40,10 +44,10 @@ try {
         assert.equal(body.previous, "operations-plan");
         if (copilotOffline) {
           copilotOffline = false;
-          return route.fulfill({ json: { mode: "fallback", answer: outage, links: [], context: "" } });
+          return respond({ mode: "fallback", answer: outage, links: [], context: "" });
         }
       }
-      return route.fulfill({ json: { mode: "agent", answer: responses.get(body.question), links: [], context: body.scope + "-plan" } });
+      return respond({ mode: "agent", answer: responses.get(body.question), links: [], context: body.scope + "-plan" });
     }
     if (path === "/api/session") return route.fulfill({ json: {
       account, role: account, capabilities: account === "systemadmin" ? ["manage_policies"] : [],
@@ -66,11 +70,13 @@ try {
   await page.getByRole("log").getByText(/No matches/).waitFor();
   await page.getByRole("log").getByText("AI assisted").waitFor();
   await operations.click();
+  await page.locator("#copilot-drawer").waitFor({ state: "hidden" });
   await page.getByText("121", { exact: true }).first().waitFor();
   await page.getByLabel("AI usage period").selectOption("7");
   await page.getByText("721", { exact: true }).first().waitFor();
   await page.getByLabel("AI usage period").selectOption("30");
   await page.getByText("3,021", { exact: true }).first().waitFor();
+  await button("Copilot").click();
   await button("What is the current backlog?").click();
   await button("Ask copilot").click();
   await page.getByRole("log").getByText(/Overdue: 1 · Due within 24 hours: 2 · Needs review: 4.*3 queued/s).waitFor();

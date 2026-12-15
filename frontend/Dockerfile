@@ -6,6 +6,7 @@ COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 ARG POLICYLENS_API_ORIGIN=http://api:8000
+ARG NEXT_PUBLIC_COPILOT_STREAMING=true
 ENV POLICYLENS_API_ORIGIN=${POLICYLENS_API_ORIGIN}
 RUN pnpm build
 

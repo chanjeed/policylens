@@ -228,7 +228,7 @@ try {
   }
   assert.equal(await log.getByText("AI assisted", { exact: true }).count(), 4);
   await page.getByRole("log").getByRole("link", { name: "synthetic" }).click();
-  await page.getByRole("heading", { name: "Case · synthetic" }).waitFor();
+  await page.getByRole("heading", { name: "Case Copilot", exact: true }).waitFor();
   assert.equal(await page.getByRole("log").count(), 0);
   assert.deepEqual(questions, [edited, "Why?"]);
   console.log("PASS review assistance, queue answers, timezone, pagination, follow-ups, reset and explicit submission");

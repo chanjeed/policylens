@@ -1,3 +1,16 @@
+.copilot-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+  color: #5b21b6;
+  font-size: 0.875rem;
+}
+.copilot-progress details { flex-basis: 100%; }
+.copilot-progress summary { cursor: pointer; }
+
 .button.copilot-toggle {
   color: #5b21b6;
   background: #f5f3ff;
