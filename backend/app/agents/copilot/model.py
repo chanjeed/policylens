@@ -20,8 +20,10 @@ class CaseTools(BaseModel):
 class OpenAICopilot(OllamaClient):
     """Local embeddings only. Routing and evidence selection use Responses."""
 
-    def generate(self, schema, *, instructions, payload, num_predict=1100):
-        content = json.dumps(sanitized_value(payload, (), None), ensure_ascii=False)
+    def generate(self, schema, *, instructions, payload, num_predict=1100, recognized_titles=()):
+        content = json.dumps(sanitized_value(
+            payload, (), None, recognized_titles=recognized_titles,
+        ), ensure_ascii=False)
         if len(content) > 72_000:
             raise AnalysisUnavailable("Copilot input exceeds the demo budget.")
         return openai_client.generate(

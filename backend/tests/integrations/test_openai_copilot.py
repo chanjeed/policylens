@@ -1,5 +1,6 @@
 """Synthetic Copilot contracts. Never use a real key or connect to the network."""
 
+from datetime import timedelta
 import json
 
 import httpx
@@ -8,7 +9,7 @@ from sqlalchemy import select
 
 from app.agents.copilot.model import copilot_model
 from app.agents.copilot.queue_plan import Change
-from app.database.models import Analysis, Audit, Document, PolicyVersion
+from app.database.models import Analysis, Audit, Case, Document, PolicyVersion, now
 from app.libs.ai.model_client import OllamaClient
 
 
@@ -48,6 +49,33 @@ def responses(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
     return requests, outputs
+
+
+def test_wound_care_follow_up_preserves_service_and_deadline(user, sessions, responses):
+    requests, outputs = responses
+    with sessions.begin() as db:
+        for key, code, hours in [("W1", "009", 150), ("W2", "009", 151),
+                                 ("W3", "009", 48), ("M1", "001", 150)]:
+            db.add(Case(id=key, provider_id="provider-demo", service_code="SYN-SVC-" + code,
+                        deadline_at=now() + timedelta(hours=hours)))
+    client = user("provider")
+
+    def ask(question, previous=None, **filters):
+        outputs.append(Change(action="search", follow_up=bool(previous), **filters).model_dump(exclude={"action"}))
+        return client.post("/api/copilot", json={
+            "scope": "queue", "question": question, "previous": previous,
+        }).json()
+
+    first = ask("Which cases have 6d left before deadline?", deadline={"op": "display", "value": 6})
+    assert len(first["links"]) == 3
+    second = ask("Only Wound Care case", first["context"], service="Wound Care")
+    wire = json.loads(requests[-1]["input"])
+    assert wire["question"] == "Only Wound Care case"
+    assert wire["prior_filters"]["deadline"] == {"op": "display", "value": 6}
+    assert [item["id"] for item in second["links"]] == ["W1", "W2"]
+    ask("Only Lumbar MRI for Jane Doe, reviewer@example.org", second["context"], service="Lumbar MRI")
+    masked = json.loads(requests[-1]["input"])["question"]
+    assert "Only Lumbar MRI" in masked and "Jane" not in masked and "Doe" not in masked
 
 
 @pytest.mark.parametrize("scope,tool", [

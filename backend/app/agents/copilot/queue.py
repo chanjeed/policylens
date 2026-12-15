@@ -8,8 +8,20 @@ from app.agents.copilot import queue_query
 from app.agents.copilot.model import copilot_model
 from app.agents.copilot.queue_plan import Change, QueuePlan, Strict
 from app.database.models import now
-from app.privacy.sanitization import mask_calendar_dates
+from app.privacy.sanitization import PERSON_PATTERN, mask_calendar_dates
 from app.services.auth import queue_context_signature
+
+
+# The privacy scrubber can match a leading capitalized word together with a
+# service, or stop before an acronym (e.g. "Only Lumbar" in "Only Lumbar MRI").
+# Generate exact safe spans exclusively from bundled labels, never user input.
+SERVICE_SPANS = frozenset(
+    match.group()
+    for title in queue_query.SERVICES.values()
+    for prefix in ("", "Only ", "Show ", "Show Only ", "Just ", "Count ", "Find ")
+    for suffix in ("", " Case", " Cases")
+    for match in PERSON_PATTERN.finditer(prefix + title + suffix)
+)
 
 
 INSTRUCTIONS = """Choose exactly one read-only queue tool for the CURRENT question in any language.
@@ -67,9 +79,19 @@ def _plan(body, previous, metrics):
         action = "next"
     else:
         question, dates = mask_calendar_dates(body.question)
-        change = copilot_model(metrics).generate(
+        model = copilot_model(metrics)
+        payload = {"question": question}
+        if previous and metrics.get("provider") == "openai":
+            # Give the planner context without sending case rows, dates or arbitrary service codes.
+            plan = previous.plan
+            payload["prior_filters"] = {
+                "status": plan.status, "urgency": plan.urgency, "documents": plan.documents,
+                "deadline": plan.deadline.model_dump(exclude={"date"}, exclude_defaults=True),
+                "received": plan.received, "service_filtered": bool(plan.service),
+            }
+        change = model.generate(
             Change, instructions=INSTRUCTIONS + ("" if previous else " No prior results. Set follow_up=false."),
-            num_predict=450, payload={"question": question},
+            num_predict=450, payload=payload, recognized_titles=SERVICE_SPANS,
         )
         action = change.action
     metrics["tool"] = Change.tool_names[action]
@@ -82,8 +104,9 @@ def _plan(body, previous, metrics):
         raise queue_query.Clarify("I can't query that field. I can filter dates, service, status, urgency "
                                   "and document availability. Physician assignments aren't recorded.")
     if action == "clarify":
-        raise queue_query.Clarify("Please specify the filter and period. For documents, choose no attachment, "
-                                  "an outstanding PDF request or missing clinical evidence.")
+        if previous:
+            raise queue_query.Clarify("I kept your previous search. Which filter would you like to change?")
+        raise queue_query.Clarify("Which cases should I search for? You can specify a service, status or deadline.")
     if change.follow_up and not previous:
         raise queue_query.Clarify("Please start with the cases you want to filter.")
     if action == "group" and not change.group_by:
