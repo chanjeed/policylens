@@ -15,7 +15,7 @@ MEDCPT_OVERLAY = "8b8028941070a5c6d1ba23a62213fbbfc9d2569da9b1d09762b0805044e5aa
 PROFILES = {
     MEDCPT_COMPOSE: {
         "api": "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
-        "frontend": "sha256:81b85d5dfd07648953e38d11e8a92b5516008a39f5e14eafd2324e6954b5d5c8",
+        "frontend": "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942",
     },
     "58bca132c7150177744b9b7656c9d409d38dafa63c11715f21d7f977311e1e3b": {
         "api": "sha256:597ac7c4c6c6d9ca94146fbc01c4e1dbf221f1a807368317ab7180be9da9f0bc",
