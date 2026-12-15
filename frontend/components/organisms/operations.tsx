@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import Badge from "@/components/atoms/badge";
 import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
+import AiUsage from "./ai-usage";
 
 type Snapshot = {
   generated_at: string;
@@ -69,6 +70,7 @@ function Overview({ data }: { data: Snapshot }) {
       </dl>
       <p className="muted text-sm">Worker status is inferred from analysis job leases and queue delays. Unknown can mean the worker is idle.</p>
     </section>
+    <AiUsage />
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="panel grid content-start gap-4 p-5">
         <h2>Processing · Last 24 hours</h2>
@@ -113,6 +115,7 @@ function Overview({ data }: { data: Snapshot }) {
 }
 
 export default function Operations({ phoenixPort }: { phoenixPort: number }) {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: ["operations"],
     queryFn: ({ signal }) => api<Snapshot>("/api/operations", {
@@ -127,7 +130,7 @@ export default function Operations({ phoenixPort }: { phoenixPort: number }) {
         <p>Refreshes every 30 seconds{query.data && ` · Last updated ${timestamp(query.data.generated_at)}`}</p>
       </div>
       <div className="button-row">
-        <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
+        <Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["operations"] })} disabled={query.isFetching}>
           <RefreshCw size={16} /> Refresh
         </Button>
         <Button asChild>

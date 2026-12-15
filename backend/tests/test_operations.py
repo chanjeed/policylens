@@ -10,6 +10,39 @@ from app.main import app
 from app.services import operations
 
 
+def test_generation_usage(user, sessions, monkeypatch):
+    instant = now()
+    monkeypatch.setattr("app.services.ai_usage.now", lambda: instant)
+    url = "/api/operations/usage"
+    assert user("nurse").get(url).status_code == 403
+    admin = user("systemadmin")
+    assert admin.get(url + "?days=3").status_code == 422
+    with sessions.begin() as db:
+        for hours, action, extra in [
+            (24, "model_call", {"job_id": "private", "estimated_cost_nano_usd": 7}),
+            (1, "model_call", {"job_id": "private", "estimated_cost_nano_usd": 11}),
+            (2, "copilot", {"cached_input_tokens": 3}),
+            (3, "model_call", {"stage": "embedding"}),
+            (25, "workspace_copilot", {}),
+        ]:
+            db.add(Audit(action=action, outcome="failed" if hours == 24 else "recorded",
+                         actor_id="private", actor_role="system", created_at=instant - timedelta(hours=hours),
+                         details={"prompt_eval_count": 10, "eval_count": 2, **extra}))
+    response = admin.get(url + "?days=1")
+    assert "private" not in response.text
+    data = response.json()
+    assert data["current"] == dict(inputs=30, outputs=6, cached=3, measured=3, records=3, priced=2, cost=18)
+    assert data["per_job"] == 18
+    assert data["previous"]["priced"] == 0
+    assert data["previous"]["inputs"] == 10
+    assert len(data["buckets"]) == 24
+    assert data["buckets"][0]["cost"] == 7
+    for days in (7, 30):
+        data = admin.get(url + f"?days={days}").json()
+        assert len(data["buckets"]) == days
+        assert data["current"]["inputs"] == 40
+
+
 def test_admin_only_and_outage(user, monkeypatch):
     probes = []
 

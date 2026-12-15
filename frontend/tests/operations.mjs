@@ -27,6 +27,11 @@ try {
   };
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/operations/usage") {
+      const days = Number(new URL(route.request().url()).searchParams.get("days"));
+      const current = { inputs: 100 * days, outputs: 21, cached: 4, measured: 1, records: 1, priced: 1, cost: 12000000 };
+      return route.fulfill({ json: { current, previous: current, buckets: [current], per_job: null } });
+    }
     if (path === "/api/copilot") {
       const body = route.request().postDataJSON();
       assert.equal(body.scope, page.url().endsWith("/operations") ? "operations" : "library");
@@ -61,6 +66,11 @@ try {
   await page.getByRole("log").getByText(/No matches/).waitFor();
   await page.getByRole("log").getByText("AI assisted").waitFor();
   await operations.click();
+  await page.getByText("121", { exact: true }).first().waitFor();
+  await page.getByLabel("AI usage period").selectOption("7");
+  await page.getByText("721", { exact: true }).first().waitFor();
+  await page.getByLabel("AI usage period").selectOption("30");
+  await page.getByText("3,021", { exact: true }).first().waitFor();
   await button("What is the current backlog?").click();
   await button("Ask copilot").click();
   await page.getByRole("log").getByText(/Overdue: 1 · Due within 24 hours: 2 · Needs review: 4.*3 queued/s).waitFor();
