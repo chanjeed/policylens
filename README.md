@@ -11,6 +11,22 @@ still requires a matching type, so it excludes unclassified policies.
 
 ## Run locally
 
+Run `make` from the repository root to list shortcuts for the base Ollama stack.
+Export `POLICYLENS_DB_PASSWORD` as described below, reusing the original password for an existing database.
+
+~~~sh
+make setup       # First run only. Builds images and downloads models.
+make up          # Start or resume the local demo at http://localhost:3000
+make ps          # Check service status
+make demo-files  # Prepare .artifacts/demo for the review flow
+make stop        # Stop services including the fax watcher, keeping data
+~~~
+
+While the stack is running, use `make logs` to follow logs and `make smoke` to create
+a synthetic request and check both models. Run `make test` for backend pytest and
+frontend typecheck and build (requires local pnpm and installed frontend dependencies).
+After source changes, run `make build && make up` to refresh the containers.
+
 The base stack uses Ollama. The [OpenAI demo setup and rollback](docs/openai-demo.md) describes separate opt-ins for paid Copilot conversations on synthetic data and worker generation on verified fixtures. Keep Ollama running for local embeddings.
 
 For local tracing of policy extraction, case analysis, retrieval, embeddings and Ollama retries, see the [Phoenix guide (日本語)](docs/phoenix.md). It also covers CPU, memory and token throughput. Tracing is off by default.
