@@ -1,5 +1,13 @@
 # Synthetic evaluation
 
+Use `--trace-output decisions.jsonl` to create a new file and flush a record after each case.
+Choose a fresh filename for each run. The JSON report also includes `runs[].decision_traces`.
+Each synthetic case records the expected and final recommendation, review flags, and
+criterion results before and after validation for each alternative. A path marked
+`met` may still require corroboration. Check its reason and the final review flags.
+The trace excludes evidence excerpts and prompts. An interrupted request may already
+have been billed even if its completed record is absent.
+
 Run from the repository root after starting the Compose services, including the local model:
 
 ```sh

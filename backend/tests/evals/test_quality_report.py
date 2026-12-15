@@ -43,6 +43,18 @@ def test_report_scores_grounded_approval_against_packaged_label():
     # A single annotated fixture verifies scoring only. The release gate needs 200 cases.
     assert not passes_gate(summary)
 
+    def pending(**kwargs):
+        sample = annotated_sample(**kwargs)
+        sample["recommendation"] = "manual_review"
+        sample["criteria"][1]["result"] = "unclear"
+        return sample
+
+    report = measure([label], Path(DATASET), "fts", pending)
+    assert report["false_pends"] == [{
+        "case_id": label["case_id"], "criterion_mismatches": {"SYN-001-C2": "unclear"},
+        "review_flags": [], "missing_field_count": 0, "policy_correct": True,
+    }]
+
 
 def test_citation_provenance_checks_document_page_and_exact_excerpt():
     pages = ["The note documents six completed weeks."]
