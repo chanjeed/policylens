@@ -1,6 +1,21 @@
+.queue-context {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--subdued);
+}
+.queue-context .workflow-help { max-width: 64ch; }
+.queue-context input[type="checkbox"] { width: 16px; min-height: 16px; }
+.search-field kbd { position: absolute; right: 10px; pointer-events: none; }
+.search-field:focus-within kbd { display: none; }
+.search-field:has(kbd) input { padding-right: 32px; }
 .queue-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -83,13 +98,17 @@
 .case-table td[data-field="action"] small { display: block; white-space: normal; }
 .case-table td[data-field="service"] { min-width: 120px; overflow-wrap: anywhere; }
 
+@media (max-width: 1200px) {
+  .queue-summary button { grid-template-columns: 1fr auto; padding: 10px; }
+  .queue-summary button span:first-child { display: none; }
+}
 @media (max-width: 980px) {
   .queue-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .queue-summary button:first-child { grid-column: 1 / -1; }
   .queue-summary button { min-height: 56px; padding: 9px 12px; }
 }
 @media (max-width: 700px) {
   .queue-summary button { grid-template-columns: 1fr auto; gap: 6px; font-size: 12px; }
-  .queue-summary button span:first-child { display: none; }
   .queue-summary strong { font-size: 21px; }
   .queue-panel .queue-toolbar { padding: 12px; gap: 8px; }
   .queue-panel .queue-toolbar label { flex: 1; min-width: 0; }

@@ -33,7 +33,7 @@ a:hover { color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
-:where(button, a, input, select, textarea, iframe):focus-visible {
+:where(button, a, input, select, textarea, iframe, summary):focus-visible {
   outline: 2px solid #6366f1;
   outline-offset: 3px;
 }
@@ -336,7 +336,22 @@ textarea { min-width: 0; width: 100%; resize: vertical; }
 .document-list li a { white-space: nowrap; }
 .document-list .document-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 7px 14px; font-size: .8rem; }
 .action-form { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
+.workflow-help { color: #475569; font-size: 13px; line-height: 1.55; }
+.workflow-help summary { cursor: pointer; font-weight: 600; color: #4338ca; }
+.workflow-help[open] > :not(summary) { margin-top: 8px; }
+.workflow-help kbd, .search-field kbd {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+  color: #475569;
+}
+.notice.case-guidance { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
+.human-review { border-left: 3px solid #0f766e; }
+.human-review p { margin-top: 9px; }
 .recommendation { border-left: 3px solid #8b5cf6; }
+.recommendation .workflow-help { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .recommendation p { margin-top: 9px; }
 .source-preview iframe { width: 100%; height: clamp(310px, 50vh, 530px); border: 1px solid var(--line); border-radius: 6px; }
 .source-preview a { font-size: .8rem; white-space: nowrap; }

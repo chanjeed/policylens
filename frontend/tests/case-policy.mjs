@@ -59,11 +59,31 @@ try {
   await recommendation.getByText("1 not met · 1 unclear").waitFor();
   await recommendation.getByText("Duration (Not met)").waitFor();
   await recommendation.getByText("Exam (Unclear)").waitFor();
+  const human = page.getByRole("region", { name: "Human review" });
+  await human.getByText("No final decision recorded").waitFor();
+  const help = recommendation.getByText("How to verify this recommendation");
+  await help.click();
+  await recommendation.getByText(/Compare the policy wording/).waitFor();
+  await help.click();
+  await button("Overview").press("ArrowRight");
+  assert(await button("Policy & evidence").evaluate(node => node === document.activeElement));
+  assert.equal(await button("Overview").getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Policy criteria" }).waitFor();
+  await button("Policy & evidence").press("Home");
+  assert(await button("Overview").evaluate(node => node === document.activeElement));
+  await page.keyboard.press("Enter");
+  await button("Review criteria").click();
+  await page.locator("#criteria-title:focus").waitFor();
   await button("Review flagged criteria (2)").click();
   await page.getByText("Lumbar MRI · SYN-001 · Version 1").waitFor();
   const filters = page.getByRole("group", { name: "Filter policy criteria" });
   assert.equal(await button("Needs attention 2").getAttribute("aria-pressed"), "true");
   assert.deepEqual(await page.locator(".criterion-list h3").allTextContents(), ["Duration", "Exam"]);
+  await button("Review all criteria (3)").click();
+  assert.equal(await button("All 3").getAttribute("aria-pressed"), "true");
+  await button("Review criteria").click();
+  await page.locator("#criteria-title:focus").waitFor();
   for (const [name, expected] of [
     ["Needs attention 2", ["Duration", "Exam"]],
     ["Not met 1", ["Duration"]],
@@ -89,6 +109,7 @@ try {
 
   await jump("Policy p.4", 4);
   await button("Evidence · p. 2").click();
+  await page.locator("#evidence-title:focus").waitFor();
   await page.getByText("Clinical excerpt").waitFor();
   assert.equal(await page.getByTitle("Evidence page 2").getAttribute("src"), "/api/cases/synthetic/documents/chart#page=2");
   assert.equal(await preview.count(), 0);
@@ -120,11 +141,22 @@ try {
   await button("View policy").waitFor({ state: "detached" });
   assert.equal(await button("Policy p.4").count(), 0);
   await button("Evidence · p. 2").waitFor();
+  entry.second_review_pending = true;
+  await page.reload();
+  await human.getByText("Awaiting second review").waitFor();
+  entry.second_review_pending = false;
+  entry.final_decision = "approved";
+  await page.reload();
+  await human.getByText("Approved", { exact: true }).waitFor();
+  assert.equal(await button("Review criteria").count(), 0);
   role = "provider";
   await page.reload();
   await button("Overview").waitFor();
   assert.equal(await button("Policy & evidence").count(), 0);
+  await button("Overview").press("ArrowRight");
+  assert(await button("Documents").evaluate(node => node === document.activeElement));
   assert.equal(await recommendation.count(), 0);
+  assert.equal(await human.count(), 0);
   assert.deepEqual(errors, []);
   console.log("PASS applied edition, primary and supporting pages, evidence, stale and unavailable PDFs, role boundary");
 } finally {

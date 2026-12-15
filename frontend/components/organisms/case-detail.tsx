@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { reviewAction } from "@/lib/review-action";
-import { useContext, useEffect, useState } from "react";
+import type { QueueView } from "./queue";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaseChatTarget } from "./workbench";
 import { DrawerState } from "../providers/providers";
@@ -15,7 +16,7 @@ import Icon from "@/components/atoms/icon";
 import { caseReference, caseService, closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
-import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
+import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields, type DecisionGuard } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
 import { useFaxPreview } from "./fax-preview";
 import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
@@ -124,7 +125,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   return (
     <>
       <section className="panel detail-panel">
-        <div className="section-heading"><h2>Case overview</h2></div>
+        <div className="section-heading"><h2 id="overview-title" tabIndex={-1}>Case overview</h2></div>
         <dl className="field-grid">
           <div><dt>Received</dt><dd>{timestamp(entry.received_at)}</dd></div>
           <div><dt>Decision deadline</dt><dd>{timestamp(entry.due_at)}</dd></div>
@@ -134,7 +135,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
       {openCitation && <ClinicalSummary citations={entry.clinical_summary ?? []} openCitation={openCitation} />}
       {review.length > 0 && (
         <section className="panel detail-panel" aria-labelledby="intake-review">
-          <div className="section-heading"><h2 id="intake-review">Intake review required</h2></div>
+          <div className="section-heading"><h2 id="intake-review" tabIndex={-1}>Intake review required</h2></div>
           {policyCheck && (entry.policy_diagnostic
             ? <PolicyCheck diagnostic={entry.policy_diagnostic} />
             : <p>Applicable policy · Check the current analysis before requesting records.</p>)}
@@ -425,7 +426,36 @@ function DuplicateReview({ entry }: { entry: ReviewCase }) {
   );
 }
 
+function QueueNavigation({ caseId, canLeave }: { caseId: string; canLeave?: () => boolean }) {
+  const session = useWorkbenchSession();
+  const { data: view } = useQuery<QueueView>({
+    queryKey: ["queue-view", session.account], enabled: false, gcTime: Infinity,
+  });
+  const order = view?.order ?? [];
+  const index = order.indexOf(caseId);
+  function adjacent(id: string | undefined, text: string) {
+    if (!id) return null;
+    return (
+      <Link className="button" href={`/cases/${encodeURIComponent(id)}`} prefetch={false}
+        onNavigate={event => { if (canLeave && !canLeave()) event.preventDefault(); }}>{text}</Link>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Link href="/" className="back-link"><Icon name="back" /> Review queue</Link>
+      {index >= 0 && order.length > 1 && (
+        <nav aria-label="Case navigation" className="flex flex-wrap items-center gap-2">
+          {adjacent(order[index - 1], "Previous case")}
+          <span className="muted text-sm">Case {index + 1} of {order.length}</span>
+          {adjacent(order[index + 1], "Next case")}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 export default function CaseDetail({ caseId }: { caseId: string }) {
+  const decision = useRef<DecisionGuard>(null);
   const session = useWorkbenchSession();
   const router = useRouter();
   const panel = useSearchParams().get("panel");
@@ -441,6 +471,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const entry = query.data;
   useEffect(() => {
     setCriteriaFilter("all");
+    setCitation(null);
   }, [caseId, entry?.document_version]);
   useEffect(() => {
     // An OCR match may have consolidated a fax after the original receipt.
@@ -451,6 +482,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     setPolicySelection(null);
     setCitation(value);
     setTab("evidence");
+    requestAnimationFrame(() => document.getElementById("evidence-title")?.focus());
   }
 
   const chatTarget = useContext(CaseChatTarget);
@@ -466,7 +498,17 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const canUpload = session.capabilities.includes("upload") && editable;
   const canCorrect = session.role === "intake" && editable;
 
-  if (query.isError) return <><Link href="/" className="back-link"><Icon name="back" /> Review queue</Link><p className="error-panel" role="alert">{errorText(query.error)}</p></>;
+  if (query.isError) return (
+    <>
+      <QueueNavigation caseId={caseId} />
+      <div className="error-panel" role="alert">
+        <p>Could not load this case. {errorText(query.error)}</p>
+        <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {query.isFetching ? "Loading…" : "Retry loading case"}
+        </button>
+      </div>
+    </>
+  );
   if (!entry) return <p className="panel blank" role="status">Loading case…</p>;
 
   const action = reviewAction(entry, session);
@@ -476,11 +518,11 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const showRecommendation = canReview && Boolean(entry.ai_recommendation);
   const groups = groupCriteria(entry.criteria ?? []);
 
-  function reviewFlaggedCriteria() {
+  function reviewCriteria(filter: CriteriaFilter) {
     setPolicySelection(null);
     setCitation(null);
     setTab("evidence");
-    setCriteriaFilter("attention");
+    setCriteriaFilter(filter);
     requestAnimationFrame(() => document.getElementById("criteria-title")?.focus());
   }
   const policy = canReview && tab === "evidence" ? entry.applied_policy : null;
@@ -492,7 +534,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     : undefined;
   const selectedPolicy = policySelection?.path === policyPath ? policySelection : null;
   const showEvidence = canReview && tab === "evidence" && !selectedPolicy && citation !== null;
-  const hasAside = canDecide || showRecommendation || showEvidence || !!selectedPolicy;
+  const showDecision = canReview && (showRecommendation || !!entry.final_decision || entry.second_review_pending);
+  const hasAside = canDecide || showRecommendation || showDecision || showEvidence || !!selectedPolicy;
   const overview = (
     <>
       <Overview entry={entry} viewDocuments={() => setTab("documents")}
@@ -503,7 +546,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
 
   return (
     <>
-      <Link href="/" className="back-link"><Icon name="back" /> Review queue</Link>
+      <QueueNavigation caseId={caseId} canLeave={() => decision.current?.canLeave() ?? true} />
       <section className="page-heading case-heading">
         <div>
           <h1>{caseReference(entry)}</h1>
@@ -519,10 +562,19 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       )}
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
       {(!entry.analysis_status || entry.analysis_status === "completed") && (entry.reason || action) && (
-        <section aria-label="Next action" className="notice flex flex-wrap items-center justify-between gap-2">
-          <span>{entry.reason || label(entry.status)}</span>
-          {action && tab !== action.tab && (
-            <button type="button" className="button" onClick={() => setTab(action.tab)}>
+        <section aria-label={action ? "Next action" : "Case status"} className="notice case-guidance flex flex-wrap items-center justify-between gap-2">
+          <div><strong>{action ? "Next action" : "Case status"}</strong>
+            <p>{entry.reason || label(entry.status)}</p>
+          </div>
+          {action && (
+            <button type="button" className="button" onClick={() => {
+              if (action.tab === "evidence") return reviewCriteria("all");
+              setTab("overview");
+              requestAnimationFrame(() => {
+                const target = document.getElementById("intake-review") ?? document.getElementById("overview-title");
+                target?.focus();
+              });
+            }}>
               {action.label}
             </button>
           )}
@@ -532,7 +584,24 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       {physician && canReview && entry.final_decision && !entry.second_review_pending &&
         <EvaluationCandidate key={`${session.account}-${entry.id}-${entry.document_version}`}
           account={session.account} entry={entry} />}
-      <div className="tab-row" role="group" aria-label="Case panels">
+      <div className="tab-row" role="group" aria-label="Case panels" aria-describedby="panel-keys"
+        onKeyDown={event => {
+          if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.nativeEvent.isComposing) return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+          const index = buttons.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          let next: number;
+          switch (event.key) {
+            case "ArrowLeft": next = (index + buttons.length - 1) % buttons.length; break;
+            case "ArrowRight": next = (index + 1) % buttons.length; break;
+            case "Home": next = 0; break;
+            case "End": next = buttons.length - 1; break;
+            default: return;
+          }
+          event.preventDefault();
+          buttons[next].focus();
+        }}>
+        <span className="sr-only" id="panel-keys">Use left and right arrows to move between panels. Press Enter or Space to open.</span>
         {tabs.filter(({ id }) => (id !== "evidence" || canReview) && (id !== "notes" || canUseNotes)).map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => {
             if (id !== "evidence") setPolicySelection(null);
@@ -558,7 +627,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                     </>
                   ) : entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
                 </div>
-                <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} />
+                <span>AI recommendation <Badge value={entry.ai_recommendation} fallback={entry.analysis_status === "failed" ? "Analysis failed" : "Analysis pending"} /></span>
               </div>
               <Criteria groups={groups} filter={criteriaFilter} setFilter={setCriteriaFilter}
                 openCitation={openCitation} openPolicy={openPolicy} />
@@ -584,14 +653,35 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         {hasAside && <Separator className="review-divider" aria-label="Resize case panels" />}
         {hasAside && (
           <Panel id="case-review" minSize="34%" className="detail-aside">
+            {showDecision && (
+              <section className="panel detail-panel human-review" aria-labelledby="review-result">
+                <h2 id="review-result">Human review</h2>
+                {entry.second_review_pending ? <p>Awaiting second review</p>
+                  : entry.final_decision ? <p>Final decision <Badge value={entry.final_decision} /></p>
+                  : <p>No final decision recorded</p>}
+              </section>
+            )}
             {showRecommendation && (
               <aside className="panel detail-panel recommendation">
                 <div className="section-heading"><h2>AI recommendation</h2></div>
                 <Badge value={entry.ai_recommendation} />
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
-                  <RecommendationDetails groups={groups} onReview={reviewFlaggedCriteria} />
+                  <>
+                    <RecommendationDetails groups={groups} onReview={() => reviewCriteria("attention")} />
+                    {groups.all.length > 0 && (
+                      <button type="button" className="citation-link" onClick={() => reviewCriteria("all")}>
+                        Review all criteria ({groups.all.length})
+                      </button>
+                    )}
+                  </>
                 )}
                 <p className="muted">A reviewer records the final decision.</p>
+                <details className="workflow-help">
+                  <summary>How to verify this recommendation</summary>
+                  <p>Open Policy &amp; evidence. Compare the policy wording with the submitted record using the page links where available.</p>
+                  <p>Needs attention groups criteria marked Not met or Unclear. Review all criteria to see the complete assessment before deciding.</p>
+                  <p>With a panel button focused, use <kbd>←</kbd> or <kbd>→</kbd> to move and <kbd>Enter</kbd> to open.</p>
+                </details>
               </aside>
             )}
             {selectedPolicy && (
@@ -604,7 +694,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             {showEvidence && (
               <section className="panel detail-panel source-preview" aria-label="Evidence preview">
                 <div className="section-heading">
-                  <h2>Evidence · page {citation.page}</h2>
+                  <h2 id="evidence-title" tabIndex={-1}>Evidence · page {citation.page}</h2>
                   <a href={documentPath(entry.id, citation.document_id, citation.page)} target="_blank" rel="noreferrer">Open masked PDF <span aria-hidden="true">↗</span></a>
                 </div>
                 <iframe
@@ -615,7 +705,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 />
               </section>
             )}
-            {canDecide && <DecisionForm key={`${session.account}-${entry.id}-${entry.document_version}-${entry.second_review_pending}`}
+            {canDecide && <DecisionForm ref={decision} key={`${session.account}-${entry.id}-${entry.document_version}-${entry.second_review_pending}`}
               entry={entry} nurse={nurse} onComplete={() => void query.refetch()} />}
           </Panel>
         )}

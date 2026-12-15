@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
+import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type OnChangeFn, type SortingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCheck, Clock3, Copy, Inbox, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
 import { closedStatuses, deadline, errorText, label, remaining, caseId, caseReference, caseService, timestamp } from "@/lib/presentation";
@@ -32,7 +32,8 @@ async function copyId(id: string) {
   }
 }
 
-interface QueueView {
+export interface QueueView {
+  order: string[];
   assignment: string;
   search: string;
   urgency: string;
@@ -44,11 +45,12 @@ interface QueueView {
   scrollY: number;
 }
 
-function CaseTable({ cases, now, sorting, remember }: {
+function CaseTable({ cases, now, sorting, setSorting, remember }: {
   cases: ReviewCase[];
   now: number;
   sorting: SortingState;
-  remember: (sorting: SortingState) => void;
+  setSorting: OnChangeFn<SortingState>;
+  remember: (order: string[]) => void;
 }) {
   const router = useRouter();
   const session = useWorkbenchSession();
@@ -120,7 +122,7 @@ function CaseTable({ cases, now, sorting, remember }: {
     });
   }
   const table = useReactTable({
-    initialState: { sorting },
+    state: { sorting }, onSortingChange: setSorting,
     columns, data: cases, getRowId: (entry) => entry.id, enableMultiSort: false,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
   });
@@ -149,7 +151,7 @@ function CaseTable({ cases, now, sorting, remember }: {
             <tr key={row.id} onClick={(event) => {
               const target = event.target as Element;
               if (target.closest("button") || window.getSelection()?.toString()) return;
-              remember(table.getState().sorting);
+              remember(table.getRowModel().rows.map(item => item.id));
               if (!target.closest("a")) router.push(casePath(row.original.id));
             }}>
               {row.getVisibleCells().map((cell) => (
@@ -172,6 +174,11 @@ export default function Queue() {
   const viewKey = ["queue-view", session.account];
   const { data: saved } = useQuery<QueueView>({ queryKey: viewKey, enabled: false, gcTime: Infinity });
   const [search, setSearch] = useState(saved?.search ?? "");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const shortcutKey = ["queue-search-shortcut", session.account];
+  const { data: savedShortcut } = useQuery<boolean>({ queryKey: shortcutKey, enabled: false, gcTime: Infinity });
+  const [shortcut, setShortcut] = useState(savedShortcut ?? true);
+  const [sorting, setSorting] = useState<SortingState>(saved?.sorting ?? []);
   const [urgency, setUrgency] = useState(saved?.urgency ?? "all");
   const [status, setStatus] = useState(saved?.status ?? "all");
   const [metric, setMetric] = useState(saved?.metric ?? "");
@@ -181,6 +188,7 @@ export default function Queue() {
   const [restoreY, setRestoreY] = useState(saved?.scrollY);
   const inboxName = session.role === "provider" ? "Provider inbox" : "Request drafts";
   const [intakeOpen, setIntakeOpen] = useState(false);
+  const intake = useRef<{ canDiscard: () => boolean }>(null);
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = useQuery({
@@ -191,6 +199,21 @@ export default function Queue() {
     },
     refetchInterval: 15_000,
   });
+
+  useEffect(() => {
+    if (!shortcut || intakeOpen) return;
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== "/" || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchInput.current) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable ||
+        event.target.closest("input, textarea, select, dialog, #copilot-drawer, [role=textbox]"))) return;
+      event.preventDefault();
+      searchInput.current.focus();
+      searchInput.current.select();
+    }
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, [shortcut, intakeOpen]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -213,14 +236,29 @@ export default function Queue() {
     queryFn: ({ signal }) => api<ReviewCase>(caseApiPath(receivedCaseId!), { signal }),
     enabled: !!receivedCaseId && !inbox && !query.isFetching && !cases.some(item => item.id === receivedCaseId),
   });
-  const caseStatuses = Array.from(new Set(cases.map((entry) => entry.status))).sort();
+  const statuses = new Set<string>(cases.map(entry => entry.status));
+  if (status !== "all") statuses.add(status);
+  const caseStatuses = Array.from(statuses).sort();
+  const filtered = Boolean(metric || search || actionable || urgency !== "all" || status !== "all" || assignment !== "all");
+  function clearFilters() {
+    setAssignment("all");
+    setMetric("");
+    setSearch("");
+    setUrgency("all");
+    setStatus("all");
+    setActionable(false);
+  }
   const open = cases.filter(isOpen);
   const expedited = open.filter(isExpedited);
-  const risk = open.filter((entry) => deadline(entry.due_at) <= now + 24 * hour);
+  const upcoming = open.filter(entry => {
+    const due = deadline(entry.due_at);
+    return due > now && due <= now + 24 * hour;
+  });
   const metrics = [
     { name: "Open requests", items: open, icon: Inbox },
     { name: "Expedited", items: expedited, icon: Zap },
-    { name: "Due within 24h or overdue", items: risk, icon: Clock3 },
+    { name: "Overdue", items: open.filter(entry => deadline(entry.due_at) <= now), icon: Clock3 },
+    { name: "Due within 24h", items: upcoming, icon: Clock3 },
     { name: label("needs_review"), items: open.filter((entry) => entry.status === "needs_review"), icon: ClipboardCheck },
   ];
   const subset = metrics.find(({ name }) => name === metric)?.items ?? cases;
@@ -245,23 +283,27 @@ export default function Queue() {
         </div>
         <div className="button-row">
           <button type="button" className="button" onClick={() => {
-            setInbox(!inbox); setSearch(""); setUrgency("all"); setStatus("all"); setMetric(""); setActionable(false);
-            setAssignment("all");
+            if (intake.current && !intake.current.canDiscard()) return;
+            setInbox(!inbox);
+            clearFilters();
+            setSorting([]);
             setIntakeOpen(false); setReceivedCaseId(null);
           }}>
             <Inbox size={16} aria-hidden />{inbox ? "Review queue" : inboxName}
           </button>
           <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <Icon name="refresh" /> Refresh
+            <Icon name="refresh" /> {query.isFetching ? "Refreshing…" : query.isError ? "Retry queue" : "Refresh"}
           </button>
           {!inbox && session.capabilities.includes("intake") && (
-            <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => setIntakeOpen((open) => !open)}>
+            <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => {
+              if (!intake.current || intake.current.canDiscard()) setIntakeOpen(!intakeOpen);
+            }}>
               <Icon name="plus" /> {session.role === "provider" ? "New Authorization Request" : "New intake"}
             </button>
           )}
         </div>
       </section>
-      {intakeOpen && <Intake intakeCoordinator={session.role === "intake"} close={() => setIntakeOpen(false)} complete={(id) => {
+      {intakeOpen && <Intake ref={intake} intakeCoordinator={session.role === "intake"} close={() => setIntakeOpen(false)} complete={(id) => {
         setIntakeOpen(false);
         setReceivedCaseId(id);
         void query.refetch();
@@ -272,11 +314,32 @@ export default function Queue() {
         </p>
       )}
       {query.isError ? (
-        <p className="error-panel" role="alert">{errorText(query.error)}</p>
+        <div className="error-panel" role="alert">
+          <p>Could not load the queue. {errorText(query.error)}</p>
+          {filtered && <button type="button" className="queue-clear" onClick={clearFilters}>Clear filters</button>}
+        </div>
       ) : query.isPending ? (
         <p className="panel blank" role="status">Loading requests…</p>
       ) : (
         <>
+          <div className="queue-context">
+            <details className="workflow-help">
+              <summary>Queue help</summary>
+              <p>Counts show open requests before search and local filters. Select a count to filter the list. Select it again to remove that filter.</p>
+              <p>Overdue includes deadlines already reached. Due within 24h covers the next 24 hours.</p>
+              <p>Search by case ID, service name or code. Press <kbd>Esc</kbd> in search to clear only the search text.</p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={shortcut} onChange={event => {
+                  setShortcut(event.target.checked);
+                  client.setQueryData(shortcutKey, event.target.checked);
+                }} />
+                Use <kbd>/</kbd> to focus search when intake is closed
+              </label>
+            </details>
+            {query.dataUpdatedAt > 0 && <span>Last updated <time dateTime={new Date(query.dataUpdatedAt).toISOString()}>
+              {new Date(query.dataUpdatedAt).toLocaleTimeString()}
+            </time></span>}
+          </div>
           <div role="group" className="queue-summary" aria-label="Filter open requests">
             {metrics.map(({ name, items, icon: MetricIcon }) => (
               <button type="button" key={name} aria-pressed={metric === name}
@@ -294,15 +357,18 @@ export default function Queue() {
                 <button type="button" aria-pressed={actionable} className={actionable ? "button primary" : "button"}
                   onClick={() => setActionable(!actionable)}>Available to review</button>
               )}
-              {(metric || search || actionable || urgency !== "all" || status !== "all" || assignment !== "all") && (
-                <button type="button" className="queue-clear" onClick={() => {
-                  setAssignment("all");
-                  setMetric(""); setSearch(""); setUrgency("all"); setStatus("all"); setActionable(false);
-                }}>Clear filters</button>
+              {filtered && visible.length > 0 && (
+                <button type="button" className="queue-clear" onClick={clearFilters}>Clear filters</button>
               )}
               <label className="search-field">
                 <Icon name="search" /><span className="sr-only">Find a case</span>
-                <input placeholder="Find a case or service" value={search} onChange={(event) => setSearch(event.target.value)} />
+                <input ref={searchInput} placeholder="Find a case or service" value={search}
+                  aria-keyshortcuts={shortcut && !intakeOpen ? "/ Escape" : "Escape"}
+                  onKeyDown={event => {
+                    if (event.key === "Escape" && !event.nativeEvent.isComposing) setSearch("");
+                  }}
+                  onChange={(event) => setSearch(event.target.value)} />
+                {shortcut && !intakeOpen && !search && <kbd aria-hidden="true">/</kbd>}
               </label>
               <label>
                 <span className="sr-only">Urgency</span>
@@ -321,10 +387,7 @@ export default function Queue() {
               {!inbox && session.role !== "provider" && (
                 <label>
                   <span className="sr-only">Assignment</span>
-                  <select value={assignment} onChange={event => {
-                    setAssignment(event.target.value);
-                    setStatus("all");
-                  }}>
+                  <select value={assignment} onChange={event => setAssignment(event.target.value)}>
                     <option value="all">All assignments</option>
                     {session.role !== "intake" && <option value="mine">My cases</option>}
                     <option value="unassigned">Unassigned</option>
@@ -333,11 +396,14 @@ export default function Queue() {
               )}
             </div>
             {visible.length === 0 ? (
-              <p className="blank">{cases.length ? "No cases match these filters." : "No requests in this queue yet."}</p>
+              <div className="blank">
+                {filtered ? <>No cases match these filters. <button type="button" className="queue-clear" onClick={clearFilters}>Clear filters</button></>
+                  : "No requests in this queue yet."}
+              </div>
             ) : (
-              <CaseTable cases={visible} now={now} sorting={saved?.sorting ?? []}
-                remember={sorting => client.setQueryData<QueueView>(viewKey, {
-                  search, urgency, status, metric, inbox, actionable, assignment, sorting, scrollY: window.scrollY,
+              <CaseTable cases={visible} now={now} sorting={sorting} setSorting={setSorting}
+                remember={order => client.setQueryData<QueueView>(viewKey, {
+                  search, urgency, status, metric, inbox, actionable, assignment, sorting, order, scrollY: window.scrollY,
                 })} />
             )}
           </section>

@@ -1,5 +1,46 @@
 # PolicyLens の実装
 
+## Phase 4（2026-12-16）
+
+- [x] 一覧の更新時刻、指標の配置、案件詳細の案内と審査結果の表示を整理する。
+- [x] 折りたたみヘルプ、検索とパネル移動のキー操作を追加し、入力中の競合を避ける。
+- [x] 型検査、模擬案件のキーボード操作、狭い画面と既存審査の回帰テストで確認する。
+
+### Review
+
+設定の反映遅延を画面内の状態更新で修正。pnpm typecheck、queue-actions（375・1024・1280px、設定復元）、case-policy、clinical-summary、nurse-approval、feedback、intake-hints（模擬セッション）が成功。実バックエンドとスクリーンリーダーは未検証。
+
+## Phase 3（2026-12-16）
+
+- [x] 担当変更と0件表示で条件・ソートを維持し、条件解除で再表示する。
+- [x] 一覧の表示順で前後移動し、アカウントをまたいで一覧を共有しない。
+- [x] 読み込み失敗から再取得し、型検査と模擬案件テストで確認する。
+
+### Review
+
+pnpm typecheck、queue-actions、nurse-approval、feedback、case-policy、intake-hints（模擬セッション）が成功。503からの再取得、前後移動時の判断破棄とキャンセルを確認。実バックエンド結合は未検証。
+
+## Phase 2（2026-12-16）
+
+- [x] 案件詳細で既存の権限と状態に合わせて次の操作を表示し、同じタブでも対象に移動する。
+- [x] AI提案と審査結果を分け、全条件・要確認条件・引用ページへの移動を型検査と模擬案件のブラウザテストで検証する。
+
+### Review
+
+型検査、case-policy、clinical-summary、nurse-approval、feedback、copilot-stream が成功。review-assistance は通常のJSON応答を模擬するため、別環境で NEXT_PUBLIC_COPILOT_STREAMING=false にして成功。実バックエンド結合は未検証。
+
+## Phase 1（2026-12-16）
+
+受付・審査・一覧で誤操作を防ぐ。APIや保存先は変更しない。
+
+- [x] 審査確認を取り消すと入力を維持し、確定時のみ送信する。
+- [x] 受付の閉じる操作と方式変更で入力破棄を確認する。
+- [x] 期限到達済みと今後24時間を分離し、型検査とブラウザテストで確認する。
+
+### Review
+
+pnpm typecheck、Playwright の nurse-approval、feedback、queue-actions、intake-hints（模擬セッション）が成功。fhir、information-requests は構文確認のみ。実バックエンドとの結合は未検証。
+
 ## 英語課題の満点に向けた提出タスク（2026-12-15）
 
 [英語課題PDF](../../AI-Powered_Prior_Authorization_Copilot.pdf) の p.5 で必須範囲、p.6 で提出物、p.7 で評価基準を確認する。配点は設計20、実装20、安全性20、AI品質15、運用15、発表10。

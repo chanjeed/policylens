@@ -38,6 +38,10 @@ try {
   assert.equal(await page.getByLabel("Outcome", { exact: true }).count(), 0);
   assert.equal(signatures.length, 0);
   await approve.click();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  assert.equal(signatures.length, 0);
+  await approve.click();
+  await page.getByRole("button", { name: "Confirm approval" }).click();
   await approve.waitFor({ state: "detached" });
   assert.deepEqual(signatures, [{ outcome: "approved", reason: "", document_version: 3 }]);
   console.log("PASS nurse capability, unavailable eligibility, blocker and explicit approval");

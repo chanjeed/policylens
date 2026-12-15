@@ -45,6 +45,7 @@ try {
   await page.locator("#portal-json").fill(JSON.stringify(bundle));
   await submit.click();
   await page.getByRole("alert").filter({ hasText: "Use Import FHIR" }).waitFor();
+  page.once("dialog", dialog => dialog.accept());
   await fhir.click();
   await paste.fill('{"resourceType":"Patient"}');
   await submit.click();

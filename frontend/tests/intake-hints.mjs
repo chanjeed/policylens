@@ -112,6 +112,10 @@ try {
       await fax.tap();
       await (await chooser).setFiles(pdf("scan.pdf"));
       await fax.locator("..").getByText("scan.pdf").waitFor();
+      intake.page.once("dialog", dialog => dialog.dismiss());
+      await intake.button("Close intake form").tap();
+      assert.equal(await fax.evaluate(el => el.files[0].name), "scan.pdf");
+      intake.page.once("dialog", dialog => dialog.accept());
       await fax.setInputFiles([]);
       await fax.locator("..").getByText("No file selected").waitFor();
     }

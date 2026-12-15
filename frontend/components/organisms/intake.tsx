@@ -1,7 +1,7 @@
 "use client";
 
 import FileInput from "@/components/atoms/file-input";
-import { useRef, useState, type FormEvent } from "react";
+import { useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
@@ -120,7 +120,8 @@ function readPdf(file: File) {
   });
 }
 
-export default function Intake({ complete, close, intakeCoordinator }: {
+export default function Intake({ complete, close, intakeCoordinator, ref }: {
+  ref?: Ref<{ canDiscard: () => boolean }>;
   complete: (id: string) => void;
   close: () => void;
   intakeCoordinator: boolean;
@@ -131,9 +132,15 @@ export default function Intake({ complete, close, intakeCoordinator }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const form = useRef<HTMLFormElement>(null);
+  const dirty = useRef(false);
+  function canDiscard() {
+    return !pending && (!dirty.current || window.confirm("Discard unsaved request details and selected files?"));
+  }
+  useImperativeHandle(ref, () => ({ canDiscard }));
 
   function setChannel(next: Channel) {
-    if (next === channel) return;
+    if (next === channel || !canDiscard()) return;
+    dirty.current = false;
     checklist.changeService(null);
     selectChannel(next);
   }
@@ -190,7 +197,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
     <section className="panel intake-panel" aria-labelledby="intake-title">
       <div className="panel-heading">
         <h2 id="intake-title">{intakeCoordinator ? "New intake" : "New Authorization Request"}</h2>
-        <button type="button" className="icon-button on-light" disabled={pending} onClick={close} aria-label="Close intake form"><Icon name="close" /></button>
+        <button type="button" className="icon-button on-light" disabled={pending} onClick={() => { if (canDiscard()) close(); }} aria-label="Close intake form"><Icon name="close" /></button>
       </div>
       <div className="segmented flex-wrap" role="group" aria-label="Intake channel">
         {!intakeCoordinator && (
@@ -206,6 +213,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
       </div>
       <form className="stack grid-cols-1" ref={form} onSubmit={submit} key={channel}
         onChange={event => {
+          dirty.current = true;
           setNotice("");
           const input = event.target;
           if (channel !== "form" || !(input instanceof HTMLInputElement)) return;
@@ -235,7 +243,10 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           </>
         ) : (
           <>
-            {channel === "form" ? <AuthorizationFields onCode={code => checklist.changeService(form.current, code)} /> : (
+            {channel === "form" ? <AuthorizationFields onCode={code => {
+              dirty.current = true;
+              checklist.changeService(form.current, code);
+            }} /> : (
               <>
                 <p className="muted">For demos and integration testing. A selected file takes priority over pasted JSON.</p>
                 <IntakeLabel htmlFor="portal-file" label="Portal JSON file" />

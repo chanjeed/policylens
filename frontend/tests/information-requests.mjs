@@ -122,6 +122,7 @@ try {
   await page.getByLabel("Outcome").selectOption("approved");
   await page.getByLabel("Reason", { exact: true }).fill("Synthetic exercise. Supporting records reviewed.");
   await click("Record decision");
+  await click("Confirm approval");
   await page.getByRole("heading", { name: "Reviewer decision" }).waitFor({ state: "hidden" });
   assert.equal((await detail()).status, "approved");
   await page.goto(base.href);

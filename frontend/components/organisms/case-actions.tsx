@@ -2,9 +2,9 @@
 
 import FileInput from "@/components/atoms/file-input";
 import { useCopilotStream } from "@/hooks/use-copilot-stream";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import Icon from "@/components/atoms/icon";
-import { errorText, label } from "@/lib/presentation";
+import { caseId, caseService, errorText, label } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
 import { feedbackCategories, type Citation, type CopilotAnswer, type ReviewCase } from "@/types/workbench";
 import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
@@ -249,16 +249,67 @@ export function Identifiers({ caseId }: { caseId: string }) {
   );
 }
 
-export function DecisionForm({ entry, nurse, onComplete }: { entry: ReviewCase; nurse: boolean; onComplete: () => void }) {
+export type DecisionGuard = { canLeave: () => boolean };
+
+export function DecisionForm({ entry, nurse, onComplete, ref }: {
+  entry: ReviewCase; nurse: boolean; onComplete: () => void; ref?: Ref<DecisionGuard>;
+}) {
+  const decision = useRef<HTMLFormElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState({ outcome: "", reason: "", version: 0, id: "" });
+  const confirmation = (
+    <dialog ref={dialog} aria-labelledby="confirm-decision"
+      className="m-auto w-[min(30rem,92vw)] rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+      <div className="stack break-words">
+        <h2 id="confirm-decision">Confirm review decision</h2>
+        <p>{caseId(entry)} · {caseService(entry)} · Document version {preview.version}</p>
+        <strong>{preview.outcome}</strong>
+        {preview.reason && <p className="max-h-[35vh] overflow-auto whitespace-pre-wrap">{preview.reason}</p>}
+        <div className="button-row">
+          <button type="button" className="button" onClick={() => dialog.current?.close()}>Back to editing</button>
+          <button type="submit" name="confirm-decision" className="button primary">Confirm {preview.outcome.toLowerCase()}</button>
+        </div>
+      </div>
+    </dialog>
+  );
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+
+  useImperativeHandle(ref, () => ({
+    canLeave() {
+      if (pending) return false;
+      if (!decision.current) return true;
+      const data = new FormData(decision.current);
+      return !(data.get("reason") || data.get("outcome") || data.get("feedback_code")) ||
+        window.confirm("Discard your unsaved decision and open another case?");
+    },
+  }));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     if (pending || (nurse && entry.nurse_approval_blocker !== null)) return;
+    const reason = String(data.get("reason") ?? "").trim();
+    if (!nurse && !reason) {
+      setFailed(true);
+      setNotice("Enter a reason for your decision.");
+      return;
+    }
+    const outcome = nurse ? "Approval" : data.get("outcome") === "denied" ? "Denial"
+      : data.get("outcome") === "partial" ? "Partial approval" : "Approval";
+    if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") !== "confirm-decision") {
+      setPreview({ outcome, reason, version: entry.document_version, id: entry.id });
+      dialog.current?.showModal();
+      return;
+    }
+    dialog.current?.close();
+    if (entry.id !== preview.id || entry.document_version !== preview.version || reason !== preview.reason || outcome !== preview.outcome) {
+      setFailed(true);
+      setNotice("The case or decision changed. Review it again before submitting.");
+      return;
+    }
     const category = nurse ? null : data.get("feedback_code");
     setPending(true);
     setNotice("");
@@ -294,6 +345,7 @@ export function DecisionForm({ entry, nurse, onComplete }: { entry: ReviewCase; 
           <button type="submit" className="button primary" aria-describedby="approval-help" disabled={blocked || pending || (Boolean(notice) && !failed)}>
             {pending ? "Recording…" : "Approve"}
           </button>
+          {confirmation}
         </form>
       </aside>
     );
@@ -303,7 +355,7 @@ export function DecisionForm({ entry, nurse, onComplete }: { entry: ReviewCase; 
     <aside className="panel detail-panel" aria-labelledby="decision-heading">
       <div className="section-heading"><h2 id="decision-heading">{entry.second_review_pending ? "Second reviewer decision" : "Reviewer decision"}</h2><span className="muted">Document version {entry.document_version}</span></div>
       {entry.second_review_pending && <p className="muted">A different physician must record the same outcome.</p>}
-      <form className="stack" onSubmit={submit}>
+      <form ref={decision} className="stack" onSubmit={submit}>
         <label htmlFor="outcome">Outcome</label>
         <select id="outcome" name="outcome" required defaultValue="">
           <option value="" disabled>Select an outcome</option>
@@ -321,6 +373,7 @@ export function DecisionForm({ entry, nurse, onComplete }: { entry: ReviewCase; 
         <p id="feedback-help" className="muted text-sm">A category on the final signature flags this case for evaluation review. The written reason stays separate.</p>
         {notice && <p className={failed ? "error-panel" : "notice"} role={failed ? "alert" : "status"}>{notice}</p>}
         <button type="submit" className="button primary" disabled={pending}>{pending ? "Recording…" : "Record decision"} <Icon name="arrow" /></button>
+        {confirmation}
       </form>
     </aside>
   );
