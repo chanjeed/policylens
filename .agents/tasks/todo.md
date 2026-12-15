@@ -1,5 +1,124 @@
 # PolicyLens の実装
 
+## OpenAI 接続先 (2026-12-15)
+
+- [x] 共通の HTTPS ベース URL を両 Compose 設定から渡し、直接通信と SDK の既定値・変更時のパス・不正設定をモックで検証する。
+
+### Review
+
+関連テスト58件成功。両方の Compose でサンプル URL の展開を確認。実サービスへの通信は未実施。
+
+## FDE prototype の簡素化 (2026-12-15)
+
+- [x] 既知のページ装飾を照合時のみ除き、引用原文の維持を018-Kで検証した。
+- [x] 3件と関連症例を再精査し、生成コードと既存200件の一致を確認した。
+- [x] 共通指示を短縮し、外部APIを使わずPDFとバックエンドの回帰テストを実行した。
+
+### Review
+
+対象30件成功、通信を無効にしたDockerで全体527件成功、ローカルモデル依存6件と任意PDF依存1件はスキップ。C2を10件改訂し、承認から保留に変わった4件中011-Aのみ旧モデル出力が承認。Phase 4の報告は旧ラベルのまま保持。新Promptでの実測は未実施。
+
+## 誤保留の改善 ExecPlan (2026-12-15)
+
+目的は合成症例で確認した誤保留の低減。既存の作業差分と通常APIの出力を維持し、実モデル送信・課金はしない。
+
+- [x] Phase 1 で evals.run_quality の経路別判定、変更理由、推奨結果を原文なしで記録し、中断時にも完了分を保存する。
+- [x] Phase 2 で日週換算と患側の照合を実装し、境界、反対側、予定、曖昧な期間を検証する。
+- [x] Phase 3 で経路別に否定と意味の裏付けを判定し、引用と矛盾の検査を維持する。
+- [x] backend で .venv/bin/python -m pytest tests/services/analysis tests/evals を実行後、全体テストと正解入力による再検証を行う。実モデルの精度とは区別する。
+
+### Review
+
+正解と引用を入力した250件の推奨一致、誤保留を再現した8件のPDFと模擬モデルによる承認、保留対象のEdge 40件で誤った肯定を与えた場合の保留を確認。ホストではTesseractがなくFAX関連3件が失敗したため、通信を切った既存Dockerイメージで全体を再実行し521件成功。ローカルモデル依存6件、任意のMedicare PDF依存1件はスキップ。実モデル再測定なし。
+
+## [Copilot ExecPlan](copilot-execplan.md) (2026-12-15)
+
+- [x] MRI 条件の誤マスキングを合成例で修正し、実モデルとブラウザで再検証
+- [ ] 同一条件での旧版との速度・費用比較、人間によるレビュー
+- [x] Phase 6 実行イメージで全件回帰、Playwright で中断、未認証時の拒否を確認
+- [x] Phase 7 稼働中の API・画面を更新し、デモ5問を実行、旧版復帰と再起動を確認
+- [ ] Ollama Queue の互換性を再検証するまでは既定の legacy を維持
+- [x] Phase 0 既存テストとモデル呼び出し経路を記録
+- [x] Phase 1 SDK の動的ツール選択と追加推論の停止を確認
+- [x] Phase 2 共通 Agent とリクエスト単位の Context を実装
+- [x] Phase 3 5スコープのツール制御と複合質問を検証
+- [x] Phase 4 SSE で検証済み回答のみ返す
+- [x] Phase 5 進捗、停止、入力保持による手動再送を両UIに適用
+
+### Copilot Review
+
+2026-12-15 MRI 修正版。オフライン回帰460件成功・7件スキップ。別途プライバシー関連33件、実モデル指定5件成功（重複あり）。ローカル検出後も MRI を保持し、人名・MRI を含む施設名を隠すことを確認。反映後 Playwright で合成症例2件の MRI 限定件数を DB と照合し、他サービスのみの症例で0件を確認。両方とも OpenAI・SSE 正常終了。
+
+2026-12-15 更新分。実行環境の Docker で460件成功、失敗なし、3件スキップ（Ollama を要する2件、任意の Medicare PDF 1件）。既存200件のハッシュは固定したまま EDGE 50件を除外し、全50件の外部推論拒否を回帰テスト。OCR・FAXも通過。旧版と新版の /api/health は 3000・8000 両方で成功。デモは OpenAI gpt-6-luna、SDK 0.27.0、SSE を使用。Playwright で Queue 検索、続く件数、Case 不足条件、複合質問、承認質問で回答と進捗を受信。Stop 時の入力保持・中断監査、未認証401、根拠2件の応答を確認。実際の回答の医学的妥当性は人間のレビュー対象。
+
+2026-12-15 変更前の Copilot は64件成功、2件スキップ（7.11秒）。既存 Case はツール選択1回と必要時の根拠選択、Workspace は計画と行選択、Queue ページ送りは推論なし。SDK は計画だけを1ターンで確定し既存の根拠選択を維持。
+
+最終関連テストは75件成功、ローカルモデル必須2件スキップ。途中の全件実行は452件成功、5件失敗、2件スキップ。デモPDFの固定ハッシュは既存200件で一致しEDGE込み250件で不一致（2件）。FAXプレビューとOCR重複判定（3件）は環境の再確認が必要。ホストにTesseractなし。信頼対象は変更していない。
+
+OpenAI gpt-6-luna で合成質問6件がHTTP 200。search_evidence、count、search、criteria、backlog、patient_mri_history と search_evidence の複合。入力2641、出力215トークン。中継込み各2.0〜4.9秒。料金未算出。Ollama qwen2.5:7b はCase成功、Queueは中継80秒でタイムアウト。
+
+受信テスト2件、pnpm typecheck、pnpm build、Next.js開発プロキシの先行受信確認が成功。Bruno、実ブラウザ、稼働環境へのデプロイは未実施。[切替手順](../../docs/copilot-checks.md)参照。
+
+## Baseline (2026-12-15)
+
+- [x] 6件の根拠を再判定し、生成コードと既存200件の一致を確認。
+- [x] 指示変更によりAPIで再送なしの後半151件を対象に測定。結果は backend/evals/baseline-20261215.md に記録。
+
+### Review
+
+評価テスト5件成功。151件の開始記録は重複なし。149件成功、中断1件、APIエラー1件。先頭99件は再送対象外。250件全体の精度は未確定。
+
+## Golden dataset ExecPlan (2026-12-15)
+
+- [x] 既存200件を照合し、意味上の要確認6件を dataset/synthetic_policies/README.md に記録。
+- [x] 最初の5サービスに各10件を追加。200件固定のリリース条件を維持するため別JSONとした。
+- [x] backend/.venv/bin/python で生成・監査し、既存評価テストと追加50件の読込を確認。
+
+### Review
+
+tests/evals は5件成功。全250件のPDF照合、スタブで追加50件の読込、--edge と --enforce の併用拒否を確認。実モデル評価と臨床レビューは未実施。
+
+## FAX folder intake ExecPlan (2026-12-15)
+
+### Purpose and progress
+
+合成 PDF がフォルダに届いたときに手入力なしで案件を登録できるようにする。
+- [x] scripts/fax_simulator.py で原本を保持して incoming にコピーする。
+- [x] scripts/fax_watcher.py と compose.yaml の任意サービスで受信し、成功と失敗を分ける。
+- [x] 一時 DB で受付、重複、再起動、エラー処理を検証する。
+
+### Context, decisions and recovery
+
+既存の backend/app/routers/intakes.py の POST /api/intakes/fax を使い、
+同一提供者と PDF の再送は既存 API に委ねる。認証はデモセッションのみ。
+標準ライブラリを使い、監視を止めれば通常の手動受付に戻れる。
+processing は再起動時に再確認し、error は原因確認後に再投入する。
+
+### Steps and acceptance
+
+リポジトリ直下で docker compose --profile fax config --quiet を確認し、
+backend で python -m pytest -q を実行。分離環境で同じ PDF を2回受け付けて
+案件が1件、無効な PDF が error に残り、原本が変化しないことを確認する。
+
+### Review
+
+2026-12-15 検証結果を反映。Compose config と diff check 成功。ローカル API と一時 SQLite で
+同一合成 PDF 2通が processed、無効1通が error、案件・文書・受付・ジョブ各1件。原本のハッシュは不変。
+ホストでは Tesseract が見つからず OCR 関連3件失敗。Docker の作業先を /workspace/backend に指定し、
+現行コードで 448 passed, 3 skipped。常設サービスの起動と実 DB への投入は対象外。
+
+## Operations AI usage ExecPlan
+
+管理者の既存 API で監査記録を期間集計し、個別情報を返さず画面に表示する。
+未計測は N/A とし、分析単価は期間中に生成を記録したジョブ単位で算出する。
+- [x] 24h / 7d / 30d と直前期間の集計、欠損、権限を pytest で確認
+- [x] 型、ビルド、画面の期間変更を確認後、稼働版との差分を確認して反映
+
+### Review
+
+分離した Docker で 388 passed, 3 skipped。型検査、ビルド、Playwright 成功。
+ローカル反映後に画面 200、匿名 API 401、3期間の集計を確認。45件中費用記録なし、API 単価未設定。
+
 ## Optional case assignment ExecPlan
 
 2026-12-15. Intake can delegate to a nurse or physician, nurses can refer to physicians and clinicians can claim work. Assignment never grants access, blocks review or changes decision rules. Add nullable ownership via Alembic, audited API writes, queue filters and a case control. Keep unrelated local work out of release. Roll back by restoring the prior application with the additive schema retained.
@@ -130,6 +249,62 @@ Share visibility in the root provider. Keep case actions owned by the case page 
 ### Review
 Typecheck, production build, git diff --check and Playwright scripts review-assistance, operations and policy-review passed with synthetic API responses. Live worker and integrated smoke tests were not run.
 
+## Luna low
+- [x] Set the demo worker and inference default to gpt-6-luna, send low effort only for Luna, align audit and documentation.
+- [x] Check mock requests, offline tests and active worker configuration. Preserve the previous worker for rollback.
+
+### Review
+284 offline tests passed and 2 optional tests skipped. The running policylens-openai-luna-worker-1 issued a mocked request with low effort and store=false. Database and API health passed. The v2 worker is stopped. No live inference was requested during deployment.
+
+## 大規模ポリシーの審査 ExecPlan
+
+### Purpose and Progress
+
+管理者が13件以上の確認済み基準を保存・公開し、全基準を分析できるようにする。
+
+- [x] 保存と分析の制約を調査
+- [x] 保存・公開と分割分析の実装、ローカル検証
+
+### Context, Discoveries and Decision Log
+
+2026-12-14 Codex。backend/app/services/policies/library.py の Definition から総数制限を外す。経路は代替条件ごとの判定単位。backend/app/services/policies/extraction.py で代替条件が消えるため、この処理も外す。
+
+### Plan of Work and Interfaces
+
+frontend/components/organisms/policy-editor.tsx の追加制限を外す。backend/app/services/analysis/assessment.py の assess_criteria は既存の引数を維持し、12基準かつ24経路以内で順にモデルを呼び、Findings に集約する。依存追加なし。
+
+### Validation and Recovery
+
+backend で .venv/bin/pytest tests/services、frontend で pnpm typecheck を実行。128件が順序通り残ること、13件目の追加と確認操作を検証する。失敗時は該当処理を修正して再実行する。DB移行はなく、大規模版の公開後は旧版のAPIに戻す前に互換性を確認する。
+
+### Review and Outcomes
+
+2026-12-14 検証結果を追記。tests/services/analysis/test_policy_batches.py で128基準・148経路の公開処理と順序維持をモックで確認。サービス全体は153件成功、FAX重複判定1件失敗（tesseract 未検出）。pnpm typecheck と git diff --check は成功。既存の3000番では旧制限が残ったため、変更後の frontend を別途起動して POLICYLENS_UI_URL=http://127.0.0.1:33621 node tests/policy-review.mjs を実行し成功。実モデルと稼働環境への反映は未検証。
+
+## OpenAI demo ExecPlan
+
+### Purpose and progress
+- [x] Allow Responses only for verified synthetic inputs or pinned public policy PDFs, after masking. Keep local embeddings, free text and default offline deployment.
+- [x] Exercise schema, fallback, audit and routing with mock transports, run backend regression tests and validate Compose.
+
+### Design and verification
+Use an explicit Compose overlay and a worker-only secret. Keep live calls and PHI out of tests. Revert by starting the base Compose profile. Compare identical synthetic cases with provider and fallback recorded before claiming quality or latency changes.
+
+### Review
+The merged Compose configuration grants the secret only to the worker and retains the two private networks. Host tests lacked Tesseract. Running current sources with the dataset path and OpenTelemetry dependency in the isolated OCR image passed 282 tests. Two optional tests skipped for local Ollama and Medicare documents. Live inference, billing and quality comparison remain unverified.
+
+## Clinical summary ExecPlan
+
+### Purpose and progress
+- [x] 分析時にマスキング済みページから抽出型の診療要約を作成し、現在版だけを審査担当者に返す。
+- [x] Overview の引用遷移、権限、既存判定と推論回数、ビルドを確認しローカル本番へ反映する。
+
+### Review
+反映用コンテナで248件合格、2件スキップ。ホストのOCR依存3件はコンテナで合格。ローカルOllama合成1例でモデル呼び出し3回、充足3件、要約2項目。型・ビルド・ブラウザ4本合格。APIとワーカーは既存ネットワークに再接続し、3000番で既存5案件中4件の要約とPDF、受付・提供者への非公開を確認。臨床的な網羅性は未評価。
+
+### Decisions and validation
+既存推論の出典選択と臨床見出しを利用する。抽出文を保存済みページと照合し、資料全体の要約とは区別する。backend の pytest と frontend の型・ブラウザテストを行う。旧版イメージとフロントを保持し、失敗時は元に戻す。DB移行・再分析は行わない。
+
 ## Operations Dashboard ExecPlan
 
 ### Purpose and context
@@ -148,6 +323,22 @@ backend で pytest、frontend で pnpm typecheck と関連テストを実行す�
 
 ### Review
 Docker 内の pytest は247件成功、モデルと任意PDFに依存する2件はスキップ。ホストのOCR 3件の失敗はDockerで解消。pnpm typecheck、pnpm build、node tests/operations.mjs（合成応答、障害復旧・権限・390px幅・別ポート）、Compose設定検証に成功。実環境での結合・障害訓練は未実施。指標と復旧手順は docs/operations.md に記載。
+
+## 審査支援 UI ExecPlan
+
+### Purpose and progress
+- [x] ②〜⑤ 一覧から確認対象へ移動し、判定根拠と質問候補を確認できる。
+- [x] ⑥〜⑧ 低信頼度項目、資料候補、一覧復帰を確認できる。
+- [x] フロントエンドの型、ブラウザ、実 API、本番ビルドを検証する。
+
+### Decisions and context
+一覧は詳細より情報が少ないため、frontend/lib/review-action.ts で状態とセッションから確認先だけを決める。個人割当や署名可否は推定しない。資料候補は受領の証明に使わない。既存の判定・期限・権限・API を維持する。
+
+### Steps and validation
+frontend で案件詳細、一覧、質問・受付、書類選択を分担し、共通導線を統合する。pnpm typecheck、pnpm build 後、別ポートで tests の関連 Playwright と合成案件で一覧から根拠までを確認する。3000 番の現行版は維持し、再試行時も同じ手順で別ポートを使う。
+
+### Review
+型チェック、ビルド、case-policy、review-assistance、queue-actions、intake-hints が通過。一覧復帰は描画後に位置を復元し3回連続で確認。受付は既存APIの許可オリジン外だったため専用SQLite APIで確認。実APIの合成案件2件で判定IDと件数が一致。画面の質問候補2件をAPIクライアントから送信し引用1件・3件を確認。回答の医学的な正確性、送信を伴う資料依頼の全工程、リリースCIは未検証。
 
 ## Reviewer Notes ExecPlan
 

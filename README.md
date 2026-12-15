@@ -11,6 +11,8 @@ still requires a matching type, so it excludes unclassified policies.
 
 ## Run locally
 
+The base stack uses Ollama. The [OpenAI demo setup and rollback](docs/openai-demo.md) describes separate opt-ins for paid Copilot conversations on synthetic data and worker generation on verified fixtures. Keep Ollama running for local embeddings.
+
 For local tracing of policy extraction, case analysis, retrieval, embeddings and Ollama retries, see the [Phoenix guide (日本語)](docs/phoenix.md). It also covers CPU, memory and token throughput. Tracing is off by default.
 
 For queue health, recent analysis outcomes and deadline risk, open **System Admin → Policy library → Operations**. See the [dashboard guide (日本語)](docs/operations.md) for metric definitions and recovery checks.
@@ -33,6 +35,22 @@ bash ops/check_stack.sh
 Run these commands in the same shell. Generate the password only when initializing a fresh database volume. On subsequent starts, supply the same password from your local secret manager. The last step requires Python 3 on the host, creates a synthetic request, checks the UI proxy and database, and calls both models from the worker. For occupied ports, export `POLICYLENS_UI_PORT` and `POLICYLENS_API_PORT` before starting Compose.
 
 The model checks expect the weights to be provisioned on the local Ollama service. The workbench is at http://localhost:3000 and OpenAPI at http://localhost:8000/docs. The database has no host port in Compose. Compose enables passwordless synthetic demo accounts, with the browser and API bound to loopback. Keep this profile local and use only synthetic or public data. The database password is an ephemeral shell variable. The API uses a process-local session signing key unless a sufficiently long signing secret is provided. A restart invalidates those sessions.
+
+## Simulate incoming faxes
+
+Use only synthetic PDFs. After building the current API image and starting the stack above, run the following from the repository root. The optional watcher uses the existing intake demo account and submits standard-priority requests for `provider-demo` (override with `FAX_PROVIDER_ID`). Run one watcher per inbox. Each new case can trigger worker analysis.
+
+~~~sh
+mkdir -p .artifacts/fax/incoming
+export FAX_USER="$(id -u):$(id -g)"
+docker compose --profile fax up -d --no-deps --pull never fax-watcher
+python3 scripts/fax_simulator.py --root .artifacts/fax --count 3 --interval 30
+docker compose logs --tail 20 fax-watcher
+~~~
+
+The simulator copies from the local `dataset/fax_packets/packets` directory. Use `--source DIR` for another synthetic sample or `--interval 0` for a batch. For manual delivery, finish writing a temporary file before renaming it to a unique `.pdf` name in `incoming`. The watcher polls every five seconds and recovers files left in `processing` on restart. Check `processed` for API acceptance and the workbench for subsequent OCR and analysis. Resending identical bytes for the same provider and priority returns the original case. Inspect `error` after failures and copy corrected PDFs back under fresh names.
+
+Stop with `docker compose --profile fax stop fax-watcher`. Local files persist until you clear them. For a single pass without Docker monitoring, stop the watcher and run `python3 scripts/fax_watcher.py --root .artifacts/fax --once` against the local demo API (default `http://127.0.0.1:8000`). The standalone watcher requires Unix file locking (Linux or macOS). The simulator requires hard links in the inbox. Transient upload errors get up to three retries.
 
 ## Manage policies
 

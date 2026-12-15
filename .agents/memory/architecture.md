@@ -1,5 +1,9 @@
 # PolicyLens architecture
 
+Copilot supports one request-scoped SDK planner with dynamic read tools (POLICYLENS_COPILOT_ENGINE=agents_sdk, default legacy). The SDK returns validated selections only. Existing local services execute queries and recheck session and data versions. POST streaming routes expose progress and a verified result. Preserve private, no-store, no-transform for SSE in the API middleware.
+
+The optional Compose fax profile polls a local synthetic inbox and submits PDFs via the demo session and existing FAX endpoint. The watcher has no database credentials. API acceptance is separate from asynchronous worker completion.
+
 Optional reviewer assignment uses cases.assigned_to (0011_case_assignment). The queue filters before limiting results. Assignment changes compare the previous account atomically and are audited independently of access and decision permissions.
 
 Copilot uses a per-request snapshot of patient directory names and explicit names from case extraction fields with local qwen2.5:7b entity recognition for both providers. Inference and lookup failures block the affected model call. This is synthetic-demo protection, not verified anonymization.
@@ -8,11 +12,15 @@ Patient context joins cases.member_id to patients.id without a case foreign key.
 
 The root React provider keeps Copilot visibility across routes. CaseDetail renders its authorized chat through a portal and passes the previous question. Other views POST to /api/copilot with the last structured query. The model selects a scoped read and composes an extractive response from authorized DB facts. For queue queries the model selects a read tool and supplies a filter delta. The server validates session-signed context for 30 minutes and executes scoped SQL using a fixed reference time. The planner receives the masked question and instructions indicating when prior results are unavailable. Changing account or route clears the displayed conversation.
 
+The optional ops/openai-demo.compose.yaml overlay gives only the worker an API secret and outbound network. Verified synthetic case assessments and pinned synthetic or public policy extraction can use Responses after masking. Other inputs and embeddings stay local. See docs/openai-demo.md for eligibility, usage measurement and rollback. The overlay is for demos without PHI.
+
+Clinical summary is an extractive overview of the current analysis. The analysis service combines labeled clinical observations with source selections from the existing inference. Only excerpts grounded in masked pages are eligible. Reviewers can open the corresponding masked PDF. Older results use labeled observations without rewriting the analysis.
+
 System Admin opens /operations from the policy library. The dashboard polls GET /api/operations every 30 seconds for aggregate case and job data, lease evidence and Ollama reachability. The frontend uses POLICYLENS_PHOENIX_PORT for a loopback link. Phoenix is optional and separate from dashboard data.
 
 Reviewer notes are append-only case records shared by nurses and physicians. The API masks text before persistence. Notes stay separate from decisions, AI input and outbound notices.
 
-Public, CMS and long policy uploads use deterministic source excerpts and bounded Ollama classification. The draft stores review_summary and categorized criteria until manual editing replaces them with reviewed rules. Publishing still requires confirmation and the existing 12-rule and 24-path limits. Short synthetic PDFs retain structured extraction.
+Public, CMS and long policy uploads use deterministic source excerpts and bounded Ollama classification. The draft stores review_summary and categorized criteria until manual editing replaces them with reviewed rules. Publishing still requires confirmation. Case assessment processes all reviewed rules in batches of up to 12 rules and 24 paths. Short synthetic PDFs retain structured extraction.
 
 The optional host monitor samples one local Ollama container using Docker CLI. Independent ollama.resources spans are correlated by time with inference spans. API and worker containers have no Docker socket access.
 
