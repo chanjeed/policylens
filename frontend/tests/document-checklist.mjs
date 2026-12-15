@@ -26,7 +26,10 @@ try {
   const dialog = page.getByRole("dialog");
   const submit = () => button("Submit request").click();
   const field = name => page.getByLabel(name, { exact: true });
-  const service = field("Service code");
+  async function chooseService(code) {
+    await field("Service / Procedure").fill(code);
+    await page.getByRole("option", { name: new RegExp(code) }).click();
+  }
   const upload = page.locator("#portal-attachments");
   const selects = checklist.getByRole("combobox");
   const capture = async (name, target) => {
@@ -39,7 +42,7 @@ try {
     await field("Member ID").fill("SYN-CHECK-" + randomUUID().slice(0, 8));
     await field("Diagnosis codes").fill("M54.50");
     await field("Plan ID").fill("DEMO-HEALTH");
-    await service.fill("SYN-SVC-001");
+    await chooseService("SYN-SVC-001");
   }
   async function send(name) {
     const received = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
@@ -64,7 +67,7 @@ try {
   await dialog.getByText("conservative care summary", { exact: true }).waitFor();
   await button("Review documents").click();
   assert.equal(submissions.length, 0);
-  assert.equal(await service.inputValue(), "SYN-SVC-001");
+  assert.equal(await page.locator('input[name="service_code"]').inputValue(), "SYN-SVC-001");
   await submit();
   const empty = await send("Submit anyway");
   assert.equal(empty.status, "needs_review");
@@ -88,10 +91,10 @@ try {
   await page.keyboard.press("Escape");
   await selects.last().selectOption("1");
   await checklist.getByText(/Pending verification/).waitFor();
-  await service.fill("SYN-SVC-002");
+  await chooseService("SYN-SVC-002");
   await checklist.getByText(/visual assessment report/i).waitFor();
   assert.equal(await selects.first().inputValue(), "");
-  await service.fill("SYN-SVC-001");
+  await chooseService("SYN-SVC-001");
   await checklist.getByText(/conservative care summary/i).waitFor();
   await selects.first().selectOption("1");
   await upload.setInputFiles({ ...file, name: "combined-records.pdf" });

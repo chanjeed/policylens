@@ -44,7 +44,8 @@ try {
   assert(await field("Member ID").evaluate(input => input.validity.valueMissing));
   await field("Member ID").fill(" SYN-PORTAL-001-" + ref + " ");
   await field("Plan ID").fill("TEST-PORTAL");
-  await field("Service code").fill("SYN-SVC-001");
+  await field("Service / Procedure").fill("SYN-SVC-001");
+  await page.getByRole("option", { name: /SYN-SVC-001/ }).click();
   await page.getByLabel("Service date").fill("2027-01-06");
   await page.locator("#portal-urgency").selectOption("expedited");
   assert.equal(await page.locator("#external-id").count(), 0);
@@ -207,7 +208,8 @@ try {
   await open();
   await field("Member ID").fill("SYN-" + ref);
   await field("Plan ID").fill("TEST-PORTAL");
-  await field("Service code").fill("SYN-SVC-002");
+  await field("Service / Procedure").fill("SYN-SVC-002");
+  await page.getByRole("option", { name: /SYN-SVC-002/ }).click();
   await field("Diagnosis codes").fill("M54.50");
   const minimal = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
   await submit();

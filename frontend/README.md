@@ -52,7 +52,7 @@ With Chromium installed for Playwright and a fresh local synthetic deployment ru
 
 Sign in as **Provider** and select **New Authorization Request**. The **Request form** submits the member ID, plan ID, service code, diagnosis codes and urgency under the signed-in provider. Separate multiple diagnosis codes with commas. Add a service date and 10-digit provider NPI when available to help match requests across channels. You can attach up to four supporting PDFs of at most 40 MiB each.
 
-Enter **Plan ID** and **Service code** to preview **Required documents**. Try `DEMO-HEALTH` and `SYN-SVC-001` with the demo catalog. Choose supporting PDFs and match each requested record to a file. You can select the same PDF more than once. Changing either code or replacing files clears the matches.
+Enter **Plan ID** and select **Service / Procedure** to preview **Required documents**. Try `DEMO-HEALTH` and search for `Lumbar MRI` or `SYN-SVC-001`. Click a result or use the arrow keys and Enter. The picker lists the 20 synthetic services in the demo manifest. Publishing policies does not update this list. Choose supporting PDFs and match each requested record to a file. You can select the same PDF more than once. Changing the plan, editing the service or replacing files clears the matches.
 
 If any records are unassigned or the list is uncertain, choose **Review documents** to return or **Submit anyway** to proceed. The checklist stays in the browser. The worker checks the submitted documents after receipt. To test the checklist and the unavailable-service path, run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/document-checklist.mjs` on a disposable local demo.
 

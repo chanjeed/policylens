@@ -1,5 +1,20 @@
 # PolicyLens の実装
 
+## Provider service selection ExecPlan
+
+### Purpose and progress
+- [x] Replace direct code entry in frontend/components/organisms/intake.tsx with a searchable Service / Procedure combobox.
+- [x] Verify selection, clearing, document lookup and submission in Chromium.
+
+### Context, discoveries and decisions
+2026-12-15 Codex found no provider catalog endpoint. Use the 20 synthetic names and codes from dataset/synthetic_policies/policy_manifest.json independently of plan coverage so unmatched plans still work. Keep the existing service_code contract and dependencies.
+
+### Work and acceptance
+Add a React picker, update intake-label.tsx and document-checklist.tsx, adapt provider tests and document the demo limit. From frontend run pnpm typecheck and node tests/service-picker.mjs against local Next dev. Expect MRI selection to send SYN-SVC-001 and edits to invalidate the selection. Tests with mocked APIs can be repeated without storing cases. To undo, revert only these UI and test hunks.
+
+### Review and outcomes
+2026-12-15 Completed. pnpm typecheck, git diff --check and tests/service-picker.mjs passed with local Next on port 3147. Checked all 20 manifest entries and touch selection at 390px. API calls were mocked to avoid creating records in a shared environment. Live demo suites remain unverified.
+
 ## Copilot name protection ExecPlan
 
 ### Purpose and decisions

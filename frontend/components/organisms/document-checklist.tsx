@@ -45,10 +45,10 @@ export function useDocumentChecklist() {
     refetchOnReconnect: false,
   });
 
-  function changeService(form: HTMLFormElement | null) {
+  function changeService(form: HTMLFormElement | null, selectedCode?: string) {
     const data = form && new FormData(form);
     const plan_id = String(data?.get("plan_id") ?? "").trim();
-    const service_code = String(data?.get("service_code") ?? "").trim();
+    const service_code = selectedCode ?? String(data?.get("service_code") ?? "").trim();
     setService(plan_id && service_code ? { plan_id, service_code } : null);
     setLookup(null);
     setChoices({});
@@ -63,7 +63,7 @@ export function useDocumentChecklist() {
   const policy = lookup ? query.data : undefined;
   const documents = policy?.documents ?? [];
   const missing = documents.filter((_, index) => !choices[index]);
-  const message = !service ? "Enter a Plan ID and Service code to see which records to include."
+  const message = !service ? "Enter a Plan ID and select a service to see which records to include."
     : lookup && query.isError ? "The document list is unavailable. You can still submit for review."
     : !policy ? "Checking the document list…"
     : policy.status === "matched" ? "" : explanations[policy.status];

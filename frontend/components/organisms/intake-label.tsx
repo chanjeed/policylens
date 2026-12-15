@@ -13,8 +13,8 @@ const hints = {
     help: "Enter the plan covering this service. Check the patient’s coverage record for the plan identifier.",
     example: "DEMO-HEALTH",
   },
-  "Service code": {
-    help: "Enter the code for the test, procedure or treatment requested on the clinician’s order.",
+  "Service / Procedure": {
+    help: "Search by name or code and select the service requested on the clinician’s order.",
     example: "SYN-SVC-001 (lumbar MRI)",
   },
   "Service date": {

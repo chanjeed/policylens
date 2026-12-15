@@ -5,6 +5,7 @@ import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
 import IntakeLabel from "./intake-label";
+import ServicePicker from "./service-picker";
 import { DocumentChecklist, useDocumentChecklist } from "./document-checklist";
 
 type IntakeResponse = { id: string };
@@ -71,7 +72,7 @@ function Urgency({ id }: { id: string }) {
   );
 }
 
-function AuthorizationFields() {
+function AuthorizationFields({ onCode }: { onCode: (code: string) => void }) {
   return (
     <>
       <p className="muted">Submit for your signed-in provider. You can send supporting records later if needed.</p>
@@ -84,10 +85,7 @@ function AuthorizationFields() {
           <IntakeLabel htmlFor="plan-id" label="Plan ID" />
           <input id="plan-id" name="plan_id" maxLength={64} required />
         </div>
-        <div className="stack min-w-0">
-          <IntakeLabel htmlFor="service-code" label="Service code" />
-          <input id="service-code" name="service_code" maxLength={64} required />
-        </div>
+        <ServicePicker onCode={onCode} />
         <div className="stack min-w-0">
           <IntakeLabel htmlFor="service-date" label="Service date" optional />
           <input id="service-date" name="service_date" type="date" />
@@ -210,7 +208,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           setNotice("");
           const input = event.target;
           if (channel !== "form" || !(input instanceof HTMLInputElement)) return;
-          if (input.name === "plan_id" || input.name === "service_code") checklist.changeService(event.currentTarget);
+          if (input.name === "plan_id") checklist.changeService(event.currentTarget);
           if (input.name === "attachments") checklist.changeFiles(input);
         }} autoComplete="off">
         {channel === "fax" ? (
@@ -236,7 +234,7 @@ export default function Intake({ complete, close, intakeCoordinator }: {
           </>
         ) : (
           <>
-            {channel === "form" ? <AuthorizationFields /> : (
+            {channel === "form" ? <AuthorizationFields onCode={code => checklist.changeService(form.current, code)} /> : (
               <>
                 <p className="muted">For demos and integration testing. A selected file takes priority over pasted JSON.</p>
                 <IntakeLabel htmlFor="portal-file" label="Portal JSON file" />

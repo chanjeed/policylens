@@ -55,13 +55,13 @@ try {
   assert(await member.evaluate(el => el === document.activeElement));
 
   for (const [label, example] of Object.entries({
-    "Member ID": "SYN-MEMBER-004", "Plan ID": "DEMO-HEALTH", "Service code": "SYN-SVC-001",
+    "Member ID": "SYN-MEMBER-004", "Plan ID": "DEMO-HEALTH", "Service / Procedure": "SYN-SVC-001",
     "Service date": "2027", "Diagnosis codes": "M54.50", Urgency: "72 hours",
     "Provider NPI": "1234567893", "Supporting PDFs": "clinical-note.pdf",
   })) {
     await help(label).hover();
     await check(label, example);
-    if (label === "Service code" && evidence) {
+    if (label === "Service / Procedure" && evidence) {
       await page.screenshot({ path: evidence + "/desktop.png", style: "nextjs-portal{display:none}" });
     }
     // Radix tracks the pointer path so the user can move onto the help text.
