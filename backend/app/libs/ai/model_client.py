@@ -1,4 +1,4 @@
-"""Structured inference through a designated local Ollama instance."""
+"""Local inference and optional structured generation for verified demo inputs."""
 
 import json
 import math
@@ -33,6 +33,18 @@ class EmbeddingTooLong(AnalysisUnavailable):
     """Ollama rejected at least one passage in an embedding batch."""
 
 
+def openai_base_url() -> str:
+    value = os.getenv("POLICYLENS_OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+    try:
+        url = httpx.URL(value)
+    except httpx.InvalidURL:
+        raise AnalysisUnavailable("Invalid OpenAI base URL.") from None
+    if (url.scheme != "https" or not url.host or url.userinfo
+            or "?" in value or "#" in value or "\\" in value):
+        raise AnalysisUnavailable("Invalid OpenAI base URL.")
+    return str(url).rstrip("/")
+
+
 def openai_model() -> str:
     return os.getenv("POLICYLENS_OPENAI_MODEL", "gpt-6-luna")
 
@@ -55,7 +67,9 @@ def _api_key() -> str:
 class OllamaClient:
     _prepare_payload = staticmethod(sanitized_value)
 
-    def __init__(self, *, audit: Audit | None = None, on_retry: Callable[[], None] | None = None):
+    def __init__(self, *, audit: Audit | None = None, on_retry: Callable[[], None] | None = None,
+                 verified_policy_pdf: bool = False):
+        self.verified_policy_pdf = verified_policy_pdf
         self.on_retry = on_retry
         address = os.environ.get("POLICYLENS_OLLAMA_URL", "http://ollama:11434")
         parsed = urlsplit(address)
@@ -109,6 +123,8 @@ class OllamaClient:
         started = perf_counter()
         is_generation = route == "/api/chat"
         event = {
+            "provider": "ollama",
+            "model": body.get("model"),
             "stage": "generation" if is_generation else "embedding",
             "status": "unavailable",
             "masked_prompt": (
@@ -192,6 +208,7 @@ class OllamaClient:
         reference_date=None,
         recognized_titles: Iterable[str] = (),
         audit: Audit | None = None,
+        verified_case: bool = False,
     ) -> Schema:
         with span("model.prepare") as preparation:
             scrubbed = self._prepare_payload(
@@ -201,6 +218,21 @@ class OllamaClient:
             preparation.set(char_count=len(content))
             if len(content) > 72_000:
                 raise AnalysisUnavailable("Review evidence exceeded the local model budget.")
+        if (verified_case or self.verified_policy_pdf) and openai_demo_enabled():
+            from app.libs.ai import openai_client
+
+            key = _api_key()
+            self.total_calls += 1
+            try:
+                return openai_client.generate(
+                    schema, model=openai_model(),
+                    api_key=key, instructions=instructions, content=content,
+                    timeout=min(timeout, 60), num_predict=num_predict, audit=audit or self.audit,
+                )
+            except openai_client.OpenAIUnavailable:
+                # One remote attempt only. Refusals and validation failures stop the workflow.
+                if self.on_retry:
+                    self.on_retry()
         response = self._post(
             "/api/chat",
             {

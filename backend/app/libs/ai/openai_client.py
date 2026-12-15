@@ -7,7 +7,7 @@ from time import perf_counter
 
 import httpx
 
-from app.libs.ai.model_client import AnalysisUnavailable, Audit, Schema
+from app.libs.ai.model_client import AnalysisUnavailable, Audit, Schema, openai_base_url
 from app.observability import telemetry
 
 
@@ -131,7 +131,7 @@ def generate(
         try:
             with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
                 response = client.post(
-                    "https://api.openai.com/v1/responses", json=body,
+                    f"{openai_base_url()}/responses", json=body,
                     headers={"Authorization": f"Bearer {api_key}"},
                 )
             request.set(http_status=response.status_code)

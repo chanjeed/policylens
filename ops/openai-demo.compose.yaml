@@ -1,0 +1,19 @@
+# Opt in only on synthetic demo hosts. The base stack remains offline.
+services:
+  worker:
+    environment:
+      POLICYLENS_GENERATION_PROVIDER: openai
+      POLICYLENS_OPENAI_BASE_URL: ${POLICYLENS_OPENAI_BASE_URL-https://api.openai.com/v1}
+      POLICYLENS_OPENAI_MODEL: ${POLICYLENS_OPENAI_MODEL:-gpt-6-luna}
+      POLICYLENS_OPENAI_INPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_INPUT_USD_PER_MILLION:-}
+      POLICYLENS_OPENAI_OUTPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_OUTPUT_USD_PER_MILLION:-}
+      POLICYLENS_OPENAI_CACHED_INPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_CACHED_INPUT_USD_PER_MILLION:-}
+    secrets: [openai_api_key]
+    networks: [openai_demo]
+
+secrets:
+  openai_api_key:
+    environment: OPENAI_API_KEY
+
+networks:
+  openai_demo:

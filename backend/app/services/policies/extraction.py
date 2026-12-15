@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
 from app.services.analysis.intake import META_TEXT
-from app.libs.ai.model_client import AnalysisUnavailable, InferenceTimeout, OllamaClient
+from app.libs.ai.model_client import AnalysisUnavailable, InferenceTimeout, OllamaClient, openai_demo_enabled
+from app.libs.ai.provenance import trusted_policy
+from app.workers.model_audit import audit_policy_call
 from app.database.models import PolicyVersion, now
 from app.libs.ocr import UnreadableDocument, read_pdf
 from app.services.policies import lcd_candidates
@@ -367,9 +369,6 @@ def _verify(suggestions: Suggestions, selected: dict[int, str], pages: list[str]
             "required_documents": list(documents.values()), "supporting_pages": _support(item, selected),
             "any_of": _alternatives(text, item.any_of),
         })
-    if sum(max(1, len(rule["any_of"])) for rule in criteria) > 24:
-        for rule in criteria:
-            rule["any_of"] = []  # Keep complete criteria within the publication path limit.
     return {
         **suggestions.model_dump(exclude={"criteria"}),
         "effective_date": _effective_date(pages),
@@ -421,8 +420,14 @@ def _process_claim(session_factory, record_id, revision, data, started_at, extra
             if not any(text.strip() for text in pages):
                 raise UnreadableDocument("No readable text.")
         progress("analyzing")
-        suggestions = extract_policy(pages, source=source, on_batch=start_batch,
-                                     model=OllamaClient(on_retry=lambda: progress("retrying")))
+        client = OllamaClient(
+            on_retry=lambda: progress("retrying"),
+            verified_policy_pdf=openai_demo_enabled() and trusted_policy(data),
+            audit=lambda event: audit_policy_call(
+                session_factory, event, policy_version_id=record_id, revision=revision,
+            ),
+        )
+        suggestions = extract_policy(pages, source=source, on_batch=start_batch, model=client)
     except InferenceTimeout:
         error = "suggestions_timeout"
     except UnreadableDocument:

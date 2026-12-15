@@ -43,7 +43,7 @@ class Definition(BaseModel):
     effective_date: date
     scope: str = Field(default="", max_length=2000)
     limitations: str = Field(default="", max_length=2000)
-    criteria: list[Rule] = Field(min_length=1, max_length=12)
+    criteria: list[Rule] = Field(min_length=1)
 
     @property
     def identity(self) -> str:
@@ -58,8 +58,6 @@ class Definition(BaseModel):
         return f"{self.identity}:{self.effective_date}"
 
     def checked(self, pages: list[str]) -> dict:
-        if sum(max(1, len(rule.any_of)) for rule in self.criteria) > 24:
-            raise WorkflowError(422, "too_many_paths")
         # Each branch gets a distinct ID when expanded for the model.
         ids = set()
         for rule in self.criteria:
