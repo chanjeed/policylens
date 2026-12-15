@@ -4,7 +4,6 @@ from collections import Counter
 
 from app.services.policies.search import Passage, Policy
 from .assessment import Findings, criterion_paths
-from .clinical_rules import check_evidence as _check_evidence  # Re-exported by the worker pipeline.
 from .evidence import PathOutcome, validate_path
 
 MIN_FIELD_CONFIDENCE = 0.82

@@ -22,7 +22,7 @@
 
 1. [`validate_path()`](../../backend/app/services/analysis/evidence.py#L21) は候補に存在する引用かを照合する。回答の重複・欠落、無効な引用は `unclear` になり、理由は区別して記録できる。
 2. [`evaluate_support()`](../../backend/app/services/analysis/clinical_rules.py#L16) は否定や矛盾を確認する。[`count_supported()`](../../backend/app/services/analysis/numeric_rules.py#L14) が数量の裏付けを確認できないと、判定は `unclear`、理由は `unsupported_count` になる。
-3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L30) は代替条件ごとの結果を集約する。一つでも充足すれば `met`、全て不充足なら `not_met`、残りは `unclear`。指定された場合に判定履歴へモデル回答、検証後の値、理由を追加する。
-4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L124) は基準が存在し、全て充足し、不足項目・確認フラグがなく、追加の臨床的裏付けも不要な場合に限り承認を推奨する。合成以外の方針には人による確認フラグが付く。
+3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L29) は代替条件ごとの結果を集約する。一つでも充足すれば `met`、全て不充足なら `not_met`、残りは `unclear`。指定された場合に判定履歴へモデル回答、検証後の値、理由を追加する。
+4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) は基準が存在し、全て充足し、不足項目・確認フラグがなく、追加の臨床的裏付けも不要な場合に限り承認を推奨する。合成以外の方針には人による確認フラグが付く。
 
 [審査者の署名](case-lifecycle.md) ・ [質問別のコードとテスト](client-qa.md)

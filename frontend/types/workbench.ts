@@ -19,7 +19,7 @@ export const feedbackCategories = {
   other: "Other",
 } as const;
 
-export type Capability = "intake" | "upload" | "review_documents" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
+type Capability = "intake" | "upload" | "review_documents" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
 
 export interface Session {
   account: Account;

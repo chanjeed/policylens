@@ -194,7 +194,6 @@ tbody tr:hover { background: #f5f7ff; }
 td strong { font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td small, .document-list small { display: block; color: var(--subdued); font-size: .74rem; margin-top: 4px; }
 .deadline-risk { color: var(--red); }
-.reason-cell { color: var(--subdued); min-width: 155px; overflow-wrap: anywhere; }
 .case-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 550; overflow-wrap: anywhere; }
 .case-link svg { flex: 0 0 auto; }
 .badge {

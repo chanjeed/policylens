@@ -2,7 +2,7 @@
 
 画面共有では [質問別のコードとテスト](client-qa.md) から該当する質問を開く。例として「AIが承認するのか」を説明するなら、次の3か所を順に示す。
 
-1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L124) が条件を満たす案件に承認を推奨する。
+1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) が条件を満たす案件に承認を推奨する。
 2. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) が推奨と書類の版を保存する。この時点での状態は `ready` または `needs_review`。
 3. [`decide()`](../../backend/app/workflows/case_decision.py#L14) が審査者の署名を受け、必要な署名が揃ったときに判定を確定する。
 
