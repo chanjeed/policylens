@@ -8,11 +8,49 @@ from sqlalchemy.orm import Session
 from app.services.auth import Principal
 from app.presenters import active_analysis, case_summary, field_projection, redact, utc
 from app.database.models import Case, Document, Submission
+from app.services.patient_context import patient_context
 from app.services.policies.library import published_policies
 from app.services.policies.search import policy_candidates
 
 
 ReadTool = Literal["eligibility", "policy", "history", "code", "case_info"]
+
+
+def patient_answer(db: Session, item: Case, principal: Principal, calls: set[str]) -> str:
+    """Resolve only the current case's member, without accepting model-supplied identifiers."""
+    mri = "patient_mri_history" in calls
+    denied = "patient_denials" in calls or "patient_denial_reason" in calls
+    latest = "patient_latest_decision" in calls or "patient_denial_reason" in calls
+    context = patient_context(
+        db, item, principal, service="MRI" if mri else None, denied_only=denied, limit=1 if latest else 5,
+    )
+    if context is None:
+        return "Patient information is unavailable for this case."
+
+    lines = []
+    if "patient_age" in calls:
+        age = context["age"]
+        unit = "year" if age == 1 else "years"
+        lines.append(f"The patient was {age} {unit} old when this case was received." if age is not None
+                     else "Age at case receipt is unavailable.")
+    if calls - {"patient_age"}:
+        total = context["total"]
+        category = ("MRI " if mri else "") + ("denial" if denied else "authorization decision")
+        if total != 1:
+            category += "s"
+        rows = context["decisions"]
+        if not rows:
+            lines.append(f"No prior {category} were found in the available records.")
+        else:
+            summary = f"The available records show {total} prior {category}."
+            if len(rows) < total:
+                summary += " Showing the most recent one." if latest else f" Showing the latest {len(rows)}."
+            lines.append(summary)
+            for row in rows:
+                lines.append(f"- {row['decision_date'][:10]} · {row['service_name']} · {row['decision']}")
+                if latest:
+                    lines.append(f"  {row['reason'] or 'No reason was recorded.'}")
+    return "\n".join(lines)
 
 
 def policy_summary(result: dict) -> dict | None:

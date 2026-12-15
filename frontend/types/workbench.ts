@@ -85,6 +85,17 @@ export interface ReviewCase {
   urgency?: string | null;
   due_at?: string | null;
   received_at: string;
+  patient_context?: {
+    age: number | null;
+    gender: string;
+    total: number;
+    decisions: {
+      decision_date: string;
+      service_name: string;
+      decision: string;
+      reason: string;
+    }[];
+  } | null;
   service_code?: string | null;
   service_name?: string | null;
   policy_id?: string | null;

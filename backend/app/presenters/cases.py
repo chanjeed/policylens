@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.services.cases import content_match
+from app.services.patient_context import patient_context
 from app.services.auth import Principal, demo_fax_preview_enabled
 from app.database.models import Case, Document, Job
 from ..privacy import known_identifiers
@@ -128,4 +129,7 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     if not principal.permits("review_documents"):
         return summary
     summary.update(review_projection(db, case, result))
+    context = patient_context(db, case, principal)
+    if context is not None:
+        summary["patient_context"] = context
     return summary

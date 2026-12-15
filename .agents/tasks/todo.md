@@ -9,6 +9,29 @@
 ### Review
 2026-12-15. pnpm typecheck and git diff --check passed. Live login did not reach the request form. POLICYLENS_MOCK_SESSION=1 POLICYLENS_UI_URL=http://127.0.0.1:3147 node tests/intake-hints.mjs passed for desktop multiple selection, keyboard, reset and mobile single selection and clearing. Non-intake screens share the atom and were not individually exercised.
 
+## Patient context ExecPlan
+
+### Purpose and orientation
+Give reviewers a synthetic patient profile and prior authorization history without changing existing case identifiers. The demo currently has five unmatched cases. CSV sources are local and excluded from images.
+
+### Progress
+- [x] Confirm source keys, decision dates, reviewer roles and current Alembic revision.
+- [x] Create patients and historical_decisions, import 2,000 and 20,000 rows, add repeatable matched demo cases.
+- [x] Use one bounded lookup in case details and Copilot. Mask patient names before inference.
+- [x] Verify isolated migrations, repeat import, permissions, browser and model routing before promotion.
+
+### Review
+2026-12-15. Isolated and deployed PostgreSQL imports added 2,000 patients, 20,000 decisions and five cases. Repeat inserts were zero. The five previous cases and job count stayed unchanged. Offline backend tests passed 387 with three optional skips. Typecheck, production build, two mocked browser suites and a live Nurse browser check across the five examples passed. Local Ollama selected history and latest separately after a tool description correction. Paid OpenAI calls were mocked.
+
+### Decisions and discoveries
+On 2026-12-15 the simulation includes future decisions. Filter strictly before receipt and never later than now. Only nurse and physician reviewers may see a profile. Keep cases.member_id as a logical join and leave unmatched cases alone.
+
+### Plan of work and validation
+In backend run alembic upgrade head, python -m app.cli.patient_seed --root ../dataset and python -m app.cli.patient_demo --root ../dataset. Repeat to confirm no changes. Test backend/app/services/patient_context.py with pytest, run frontend typecheck and build, then verify the Overview and tools using synthetic cases. Do not trigger worker jobs or external model requests.
+
+### Recovery
+Use transaction-scoped imports and reject conflicting records. On failure keep the previous release, leave additive tables in place and retry only after resolving the cause. Do not delete cases or downgrade a populated database.
+
 ## Provider service selection ExecPlan
 
 ### Purpose and progress

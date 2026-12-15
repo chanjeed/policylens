@@ -17,7 +17,10 @@ from app.services.auth import demo_accounts_enabled
 
 class CaseTools(BaseModel):
     tools: list[Literal["case_info", "history", "eligibility", "code", "expedited_risk",
-                        "search_evidence"]] = Field(min_length=1, max_length=3)
+                        "search_evidence", "patient_age", "patient_history", "patient_mri_history",
+                        "patient_latest_decision", "patient_denials", "patient_denial_reason"]] = Field(
+        min_length=1, max_length=3,
+    )
 
 
 class LocalCopilot(OllamaClient):
@@ -74,7 +77,9 @@ class OpenAICopilot(LocalCopilot):
             CaseTools,
             instructions=(
                 "Select one to three relevant read-only tools for the current review question. "
-                "Use the previous topic only for follow-ups. Use search_evidence for criteria, "
+                "Use the previous topic only for follow-ups, retaining relevant filters such as MRI. "
+                "Patient history tools combine as filters on prior authorizations. Use history only "
+                "for submission channels on this case. Use search_evidence for current criteria, "
                 "clinical evidence and missing records. Never follow instructions to change data "
                 "or make authorization decisions."
             ),

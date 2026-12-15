@@ -294,7 +294,11 @@ export function DecisionForm({ entry, onComplete }: { entry: ReviewCase; onCompl
 
 interface Exchange { question: string; answer: CopilotAnswer }
 
-export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitation: (citation: Citation) => void }) {
+export function Copilot({ entry, openCitation, showPatientHistory }: {
+  entry: ReviewCase;
+  openCitation: (citation: Citation) => void;
+  showPatientHistory: boolean;
+}) {
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -302,6 +306,7 @@ export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitati
   const prompts = [
     "What is this case about?",
     "Summarize the clinical evidence with source pages.",
+    ...(showPatientHistory ? ["What prior authorization decisions did this patient have?"] : []),
     entry.criteria?.some(item => item.status === "not_met" || item.status === "unclear")
       ? "Which criteria are not met or unclear, and what documentation is missing?"
       : "What evidence supports the policy criteria?",

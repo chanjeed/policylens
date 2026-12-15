@@ -84,7 +84,8 @@ function Overview({ entry, viewDocuments, onCorrect }: {
   onCorrect?: () => Promise<unknown>;
 }) {
   const fields = displayFields(entry.fields).filter(field => !onCorrect || !Object.hasOwn(editableFields, field.name));
-  const { role } = useWorkbenchSession();
+  const session = useWorkbenchSession();
+  const { role } = session;
   const fieldPreview = useFaxPreview(entry, role === "intake");
   const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
   const fieldsToCheck = review.filter(field => field !== "applicable_policy");
@@ -128,6 +129,7 @@ function Overview({ entry, viewDocuments, onCorrect }: {
           </div>
         </section>
       )}
+      {isReviewer(session) && entry.patient_context && <PatientContext context={entry.patient_context} />}
       <RequestPanel key={`${role}-${entry.id}-${entry.document_version}-${entry.information_requests?.[0]?.revision ?? 0}`} entry={entry} />
       {(onCorrect || fields.length > 0) && (
         <section className={onCorrect ? "panel detail-panel correction @container" : "panel detail-panel"}>
@@ -145,6 +147,44 @@ function Overview({ entry, viewDocuments, onCorrect }: {
         </section>
       )}
     </>
+  );
+}
+
+function isReviewer({ role, capabilities }: ReturnType<typeof useWorkbenchSession>) {
+  return capabilities.includes("review_documents") && (role === "nurse" || role === "physician");
+}
+
+function PatientContext({ context }: { context: NonNullable<ReviewCase["patient_context"]> }) {
+  const { age, gender, total, decisions } = context;
+  return (
+    <section className="panel detail-panel" aria-labelledby="patient-context">
+      <div className="section-heading">
+        <h2 id="patient-context">Patient context</h2>
+        <span className="badge badge-neutral">Synthetic data</span>
+      </div>
+      <dl className="field-grid">
+        <div><dt>Age at receipt</dt><dd>{age ?? "Unknown"}</dd></div>
+        <div><dt>Gender</dt><dd>{gender || "Unknown"}</dd></div>
+        <div><dt>Prior authorization decisions</dt><dd>{total}</dd></div>
+      </dl>
+      {total > 0 && (
+        <>
+          <p className="muted mt-3 text-sm">Latest {decisions.length} of {total} decisions before case receipt</p>
+          <ol className="mt-2 space-y-3 text-sm">
+            {decisions.map((item, index) => (
+              <li className="break-words" key={`${item.decision_date}-${index}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>{item.service_name}</strong>
+                  <Badge value={item.decision} />
+                  <time className="muted" dateTime={item.decision_date}>{timestamp(item.decision_date)}</time>
+                </div>
+                <p>{item.reason}</p>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -387,7 +427,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const [, setChatOpen] = useContext(DrawerState);
 
   const canReview = session.capabilities.includes("review_documents");
-  const canUseNotes = canReview && (session.role === "nurse" || session.role === "physician");
+  const canUseNotes = isReviewer(session);
   const closed = entry ? closedStatuses.has(entry.status) || Boolean(entry.final_decision) : false;
   const editable = !closed && entry?.status !== "pended_info";
   const canDecide = session.role === "physician" && session.capabilities.includes("decide") && editable;
@@ -542,6 +582,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       </Group>
       {canAsk && chatTarget && createPortal(
         <Copilot key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry}
+          showPatientHistory={isReviewer(session) && !!entry.patient_context}
           openCitation={value => { setChatOpen(false); openCitation(value); }} />, chatTarget)}
     </>
   );

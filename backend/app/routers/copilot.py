@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/cases/{case_id}/copilot")
 
 
 _TOPICS = {"case_info", "case_evidence", "expedited_risk", "eligibility", "history", "code"}
+_TOPICS.update(copilot_agent.PATIENT_TOOLS)
 _HISTORY_INTENTS = _TOPICS | {"unsupported_question", "unavailable"}
 
 
@@ -78,6 +79,7 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
             and event.details.get("intent") in _TOPICS
         ), None)
     version = item.document_version
+    member_id = item.member_id
     # End the read snapshot before local inference. Queue polling writes its own audit.
     db.commit()
     metrics = {}
@@ -96,7 +98,7 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
     if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
         deny(db, principal, "copilot", "session_required", status=401, case_id=item.id)
     db.refresh(item)
-    if item.document_version != version or item.merged_into:
+    if item.document_version != version or item.member_id != member_id or item.merged_into:
         deny(db, principal, "copilot", "case_changed", status=409, case_id=item.id)
     record(db, principal, "copilot", "allowed", case_id=item.id, details={
         "intent": intent, "document_version": item.document_version, "citation_count": len(citations),

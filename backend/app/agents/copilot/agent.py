@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.services.analysis.pipeline import META_TEXT, _load_rules, _passages
 from app.presenters import active_analysis, criteria_projection, redact
-from app.agents.copilot.tools import policy_summary, run_read_tool, tool_answer
+from app.agents.copilot.tools import patient_answer, policy_summary, run_read_tool, tool_answer
 from app.agents.copilot.model import copilot_model
 from app.libs.ai.model_client import AnalysisUnavailable
 from app.database.models import Document, PolicyVersion
@@ -18,13 +18,25 @@ from app.services.policies.search import bm25, load_policies, rank_passages
 from app.privacy import known_identifiers
 
 
+PATIENT_TOOLS = {
+    "patient_age": "Patient age at case receipt (患者の年齢、何歳).",
+    "patient_history": "All questions about prior authorization decisions or requests in general, including "
+                       "what prior authorization decisions this patient had (過去の申請一覧・審査履歴).",
+    "patient_mri_history": "Prior MRI requests (過去のMRI申請). Combine with latest or denial tools for MRI follow-ups.",
+    "patient_latest_decision": "Only for a single latest or immediately previous decision (前回の審査結果). "
+                               "Use patient_history for a list or plural decisions.",
+    "patient_denials": "Whether the patient had prior denials and their dates (過去の却下・不承認の有無).",
+    "patient_denial_reason": "Why a prior request was denied (前回の却下・否認理由). Include MRI tool if relevant.",
+}
+
 TOOLS = {
+    **PATIENT_TOOLS,
     "case_info": "Current case summary, status, identifiers, diagnosis, dates, urgency or deadline.",
-    "history": "List submissions and their channels for this case.",
+    "history": "List submission channels for the current case only (今回の提出履歴).",
     "eligibility": "Check availability of membership eligibility verification.",
     "code": "Look up a procedure or service code.",
     "expedited_risk": "Which expedited cases across the review queue are overdue or at risk?",
-    "search_evidence": "Search clinical notes and applicable policy for evidence, criteria, gaps or reasons.",
+    "search_evidence": "Search current clinical notes and applicable policy for evidence, criteria or gaps.",
 }
 
 
@@ -163,6 +175,8 @@ def run(db, case, principal, question, previous, due_answer, metrics, *, previou
     metrics["tools"] = calls
     answers, citations = [], []
     for name in calls:
+        if name in PATIENT_TOOLS:
+            continue
         if name == "search_evidence":
             answer, citations = retrieve(db, case, model, question, previous_question)
         elif name == "expedited_risk":
@@ -170,5 +184,9 @@ def run(db, case, principal, question, previous, due_answer, metrics, *, previou
         else:
             answer = tool_answer(name, run_read_tool(db, case, name, principal))
         answers.append(answer)
+    # Apply combined history filters once, after all inference. Patient records stay local.
+    patient_calls = PATIENT_TOOLS.keys() & calls
+    if patient_calls:
+        answers.append(patient_answer(db, case, principal, patient_calls))
     intent = "case_evidence" if "search_evidence" in calls else calls[0]
     return intent, "\n\n".join(answers), citations
