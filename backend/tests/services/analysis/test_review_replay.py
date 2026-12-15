@@ -55,6 +55,29 @@ def test_adversarial_positive_model_on_edge_cases():
             assert result["recommendation"] == "manual_review", key
 
 
+@pytest.mark.parametrize("suffix", [
+    "006-F", "006-G", "006-J", "006-K",
+    "011-A", "011-F", "011-G", "011-J", "011-K", "019-A",
+])
+def test_missing_clinical_context_blocks_positive_model(suffix):
+    case = CASES["CASE-SYN-" + suffix]
+    result, trace = replay(case, force_positive=True)
+    assert result["recommendation"] == "manual_review"
+    assert trace[1]["validated_result"] == "unclear"
+    assert trace[1]["reason"] == "weak_support"
+
+
+@pytest.mark.parametrize("suffix,explicit", [
+    ("006-K", "A completed polysomnogram confirmed obstructive sleep apnea."),
+    ("011-A", "At follow-up, persistent left shoulder weakness limits overhead reach."),
+    ("019-A", "The clinician measured the ankle and calf for fitting the proposed garment."),
+])
+def test_explicit_clinical_context_supports_positive_model(suffix, explicit):
+    case = CASES["CASE-SYN-" + suffix]
+    supported, _ = replay(case, observation=explicit, force_positive=True)
+    assert supported["recommendation"] == "approve"
+
+
 @pytest.mark.parametrize("suffix,reason", [
     ("001-EDGE02", "unsupported_count"),
     ("003-EDGE02", "unsupported_count"),

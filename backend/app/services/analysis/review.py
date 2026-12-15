@@ -148,6 +148,21 @@ def _explicit_equivalent(rule: str, quote: str) -> bool:
     return False
 
 
+def _missing_context(rule: str, quote: str) -> bool:
+    """A service title cannot supply a missing study type or anatomical site."""
+    rule = rule.casefold()
+    if "completed sleep study" in rule:
+        return not re.search(r"\b(?:sleep[ -](?:study|test(?:ing)?)|polysomnogra(?:m|phy)|PSG|HSAT)\b", quote, re.I)
+    if "shoulder functional limitation" in rule:
+        return not re.search(r"\b(?:shoulders?|glenohumeral)\b", quote, re.I)
+    if "limb measurements" in rule:
+        return not re.search(
+            r"\b(?:limbs?|extremit(?:y|ies)|arms?|forearms?|wrists?|hands?|legs?|thighs?|knees?|"
+            r"calf|calves|ankles?|foot|feet)\b", quote, re.I,
+        )
+    return False
+
+
 def _support_reason(rule: str, quote: str, alternative: bool) -> str:
     """Check only the selected path. Never borrow support from a sibling path."""
     rule = rule.casefold()
@@ -219,6 +234,8 @@ def _validate(
                     reason = "evidence_conflict"
                 elif status == "met" and not _count_supported(path_text, body):
                     status, reason = "unclear", "unsupported_count"
+                elif status == "met" and _missing_context(path_text, body):
+                    status, reason = "unclear", "weak_support"
                 elif status == "met":
                     reason = _support_reason(path_text, body, bool(criterion.any_of))
                 citation = {"document_id": passage.document_id, "page": passage.page, "excerpt": excerpt}
