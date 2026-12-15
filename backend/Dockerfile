@@ -10,7 +10,8 @@ RUN apt-get update \
     && useradd --system --gid policylens --create-home policylens
 WORKDIR /workspace/backend
 COPY backend/pyproject.toml ./
-RUN python -m pip install --no-cache-dir -e . 'pytest>=8,<10'
+ARG BACKEND_EXTRAS=""
+RUN python -m pip install --no-cache-dir -e ".${BACKEND_EXTRAS}" 'pytest>=8,<10'
 COPY backend/ ./
 COPY scripts/ /workspace/scripts/
 COPY docs/backend/ /workspace/docs/backend/

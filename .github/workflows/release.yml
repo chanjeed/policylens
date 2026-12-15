@@ -41,9 +41,9 @@ jobs:
           mkdir -p .artifacts/release
           export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
           if [[ "${{ inputs.local_arm64 }}" == true ]]; then
-            docker compose -f compose.yaml build api frontend
+            docker compose -f compose.yaml build --build-arg 'BACKEND_EXTRAS=[retrieval]' api frontend
           else
-            docker compose -f compose.yaml -f ops/ci-offline-build.compose.yaml build api frontend
+            docker compose -f compose.yaml -f ops/ci-offline-build.compose.yaml build --build-arg 'BACKEND_EXTRAS=[retrieval]' api frontend
           fi
           docker image inspect --format '{{.Id}}' \
             "policylens-api:$POLICYLENS_IMAGE_TAG" \
@@ -98,6 +98,9 @@ jobs:
             "policylens-frontend:$POLICYLENS_IMAGE_TAG" | diff - .artifacts/release/image-ids.txt
           export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
           trap 'docker compose down --volumes' EXIT
+          if [[ "${{ matrix.name }}" == clinical && "$FAILED_GATE" != clinical ]]; then
+            export COMPOSE_FILE=compose.yaml:ops/medcpt.compose.yaml
+          fi
           printf '%s' "$release_key" | bash ops/check_release.sh '${{ matrix.name }}'
       - uses: actions/upload-artifact@v4
         if: always()
@@ -130,6 +133,7 @@ jobs:
           fi
           export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 20)"
           trap 'docker compose down --volumes' EXIT
+          export COMPOSE_FILE=compose.yaml:ops/medcpt.compose.yaml
           docker compose up --no-build --pull never -d api worker frontend
           mkdir -p .artifacts/evidence/staging
           for service in api frontend; do

@@ -1,0 +1,17 @@
+# Mount reviewed checkpoints from the host. Never fetch models during inference.
+x-medcpt: &medcpt
+  environment:
+    POLICYLENS_MODEL_DIR: /opt/models
+    POLICYLENS_EMBED_BACKEND: medcpt
+    POLICYLENS_RERANKER: medcpt
+    HF_HUB_OFFLINE: "1"
+    OMP_NUM_THREADS: "4"
+    TOKENIZERS_PARALLELISM: "false"
+  volumes:
+    - ${POLICYLENS_MODEL_DIR:-./.artifacts/retrieval-models}/medcpt-query:/opt/models/medcpt-query:ro
+    - ${POLICYLENS_MODEL_DIR:-./.artifacts/retrieval-models}/medcpt-article:/opt/models/medcpt-article:ro
+    - ${POLICYLENS_MODEL_DIR:-./.artifacts/retrieval-models}/medcpt-cross:/opt/models/medcpt-cross:ro
+
+services:
+  api: *medcpt
+  worker: *medcpt

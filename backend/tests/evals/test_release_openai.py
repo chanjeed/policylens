@@ -17,7 +17,8 @@ def test_over_budget_stops_before_post(monkeypatch):
     budget = release.Budget()
     budget.reserve(release.LIMIT)
     with pytest.raises(SystemExit, match="spending"):
-        release.ReleaseClient("unused", budget, None).embed(["synthetic"])
+        release.ReleaseClient("unused", budget, None).generate(
+            Selections, instructions="test", payload={}, verified_case=True)
 
 
 def test_refuse_local_and_unverified():
@@ -32,13 +33,10 @@ def test_masked_embedding_and_generation_no_retry(monkeypatch):
     marker = "DemoCanary785"
     calls = []
 
-    def post(self, url, *, json, headers):
+    def post(self, url, *, json, headers=None):
         assert marker not in str(json)
         calls.append(url)
-        if url.endswith("/embeddings"):
-            return httpx.Response(200, request=httpx.Request("POST", url), json={
-                "model": release.EMBED, "data": [{"index": 0, "embedding": [0.1] * 1536}],
-            })
+        assert json["model"] == "gpt-6-luna"
         assert json["store"] is False
         raise httpx.ConnectError("offline")
 
@@ -46,18 +44,14 @@ def test_masked_embedding_and_generation_no_retry(monkeypatch):
     monkeypatch.setenv("POLICYLENS_OPENAI_BASE_URL", release.BASE)
     budget = release.Budget()
     model = release.ReleaseClient("unused", budget, None)
-    assert len(model.embed([marker], identifiers=[marker])[0]) == 1536
+    assert model.embed_model == "medcpt"
     with pytest.raises(SystemExit, match="generation failed"):
         model.generate(Selections, instructions="test", payload={"text": marker},
                        identifiers=[marker], verified_case=True)
-    assert calls == [release.BASE + "/embeddings", release.BASE + "/responses"]
+    assert calls == [release.BASE + "/responses"]
     assert 0 < budget.reserved <= release.LIMIT
 
 
-def test_embedding_error_stops(monkeypatch):
-    def fail(*args, **kwargs):
-        raise httpx.ReadTimeout("offline")
-
-    monkeypatch.setattr(httpx.Client, "post", fail)
-    with pytest.raises(SystemExit, match="embedding failed"):
+def test_ollama_embeddings_prohibited():
+    with pytest.raises(SystemExit, match="Ollama embeddings prohibited"):
         release.ReleaseClient("unused", release.Budget(), None).embed(["synthetic"])

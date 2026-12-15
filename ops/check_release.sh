@@ -85,8 +85,8 @@ case "$gate" in
     if [[ ! -t 0 ]]; then release_key=$(cat); fi
     docker compose up --no-build --pull never -d api
     python3 ops/smoke.py | tee "$evidence/health.txt"
-    docker compose exec -T api python -m pytest -q -p no:cacheprovider \
-      tests/evals/test_release_openai.py \
+    docker compose exec -T api env -u POLICYLENS_EMBED_BACKEND -u POLICYLENS_RERANKER python -m pytest -q -p no:cacheprovider \
+      tests/evals/test_release_openai.py tests/retrieval/test_embedding_switch.py \
       tests/evals/test_quality_report.py tests/evals/test_compare_quality.py \
       tests/test_quality_history.py tests/test_operations.py tests/services/cases/test_core.py \
       tests/api/test_feedback.py tests/evals/test_feedback_quality.py tests/test_feedback_catalog.py \
