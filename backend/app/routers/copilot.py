@@ -1,6 +1,7 @@
 """Case copilot, conversation history, and fallback answers."""
 
 from datetime import UTC, datetime, timedelta
+from functools import partial
 import re
 
 from fastapi import APIRouter, Request
@@ -65,7 +66,7 @@ def _due_answer(db: Session) -> str:
             if rows else "No expedited cases are due within 24 hours or overdue.")
 
 
-def _evidence_answer(item: Case, analysis: Analysis | None) -> tuple[str, list[dict]]:
+def _evidence_answer(item: Case, analysis: Analysis | None, *, question: str) -> tuple[str, list[dict]]:
     if analysis is None:
         return "An analysis for the current document version is unavailable. A reviewer must verify the evidence.", []
     result = analysis.result
@@ -73,7 +74,8 @@ def _evidence_answer(item: Case, analysis: Analysis | None) -> tuple[str, list[d
     pending = [criterion for criterion in criteria if criterion["status"] != "met"]
     if not criteria:
         return "A reviewer must confirm the applicable policy and evidence before making a decision.", []
-    selected = pending or criteria
+    summary = re.search(r"summari[sz]e|summary|source pages|要約|概要", question, re.I)
+    selected = criteria if summary else (pending or criteria)
     citations = [criterion["citation"] for criterion in selected if criterion["citation"]]
     policy = policy_summary(result) or {}
     heading = f"Policy {policy['id']} (version {policy['version']}). " if policy.get("id") and policy.get("version") else ""
@@ -84,6 +86,8 @@ def _evidence_answer(item: Case, analysis: Analysis | None) -> tuple[str, list[d
         citation = criterion["citation"]
         source = f" (source page {citation['page']})" if citation else " (no verified citation)"
         lines.append(f"- {criterion['description']}: {criterion['status']}{source}")
+        if summary and citation:
+            lines.append(f"  {citation['text']}")
         if criterion["status"] != "met" and criterion["required_documents"]:
             lines.append("  Documentation to verify: " + ", ".join(criterion["required_documents"]))
     return heading + status + "\n" + "\n".join(lines), citations
@@ -131,7 +135,8 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
     metrics = {}
     try:
         intent, answer, citations = copilot_agent.run(
-            db, item, principal, question, previous_intent, _due_answer, _evidence_answer, metrics,
+            db, item, principal, question, previous_intent, _due_answer,
+            partial(_evidence_answer, question=question), metrics, previous_question=body.previous,
         )
         mode = "agent"
     except AnalysisUnavailable:
@@ -147,7 +152,8 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
         "intent": intent, "document_version": item.document_version, "citation_count": len(citations),
         "mode": mode, **metrics,
     })
-    return {"answer": answer, "citations": citations, "mode": mode}
+    return {"answer": answer, "citations": citations, "mode": mode,
+            **({"provider": metrics["provider"]} if mode == "agent" else {})}
 
 
 def _fallback(db, item, principal, question, previous_intent, tool):
@@ -162,7 +168,7 @@ def _fallback(db, item, principal, question, previous_intent, tool):
         answer = tool_answer(tool, run_read_tool(db, item, tool, principal))
     elif previous_intent == "case_evidence" or _EVIDENCE_INTENT.search(question):
         intent = "case_evidence"
-        answer, citations = _evidence_answer(item, active_analysis(db, item))
+        answer, citations = _evidence_answer(item, active_analysis(db, item), question=question)
     else:
         intent = "unsupported_question"
         answer = "Ask about this case's policy evidence or expedited deadline risk."

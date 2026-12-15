@@ -15,11 +15,15 @@ try {
     generated_at: "2026-12-14T01:00:00Z", worker: "stalled", ollama: "unreachable",
     cases_24h: 3, success_rate: null, avg_analysis_seconds: null,
     jobs: { queued: 3, running: 0, failed: 0, completed: 0 },
-    overdue: 1, due_24h: 2, needs_review: 0, trend: Array(24).fill(0),
+    overdue: 1, due_24h: 2, needs_review: 4, trend: [2, ...Array(22).fill(0), 7],
     errors: [{ at: "2026-12-14T00:45:00Z", action: "model_call", code: "model_call_failed", outcome: "failed" }],
   };
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/copilot") {
+      assert.equal(route.request().postDataJSON().scope, page.url().endsWith("/operations") ? "operations" : "library");
+      return route.fulfill({ json: { mode: "fallback", answer: "", links: [], context: "" } });
+    }
     if (path === "/api/session") return route.fulfill({ json: {
       account, role: account, capabilities: account === "systemadmin" ? ["manage_policies"] : [],
     } });
@@ -34,7 +38,20 @@ try {
   const policies = nav.getByRole("link", { name: "Policy library" });
   const operations = nav.getByRole("link", { name: "Operations" });
   assert.equal(await policies.getAttribute("aria-current"), "page");
+  const button = name => page.getByRole("button", { name, exact: true });
+  await button("Copilot").click();
+  await button("Show published policies").click();
+  await button("Ask copilot").click();
+  await page.getByRole("log").getByText(/No matches/).waitFor();
+  await page.getByRole("log").getByText("Rule-based fallback").waitFor();
   await operations.click();
+  await button("What is the current backlog?").click();
+  await button("Ask copilot").click();
+  await page.getByRole("log").getByText(/Overdue: 1 · Due within 24 hours: 2 · Needs review: 4.*3 queued/s).waitFor();
+  await button("How is analysis volume trending?").click();
+  await button("Ask copilot").click();
+  await page.getByRole("log").getByText(/9 analyses completed.*latest 12 hours accounted for 7, compared with 2/).waitFor();
+  await button("Close Copilot").click();
   await page.getByText("Stalled", { exact: true }).waitFor();
   await page.getByText("Unreachable", { exact: true }).waitFor();
   await page.getByText("model_call_failed").waitFor();

@@ -14,6 +14,12 @@ from app.main import app
 from app.observability import telemetry
 
 
+@pytest.fixture(autouse=True)
+def isolate_copilot_provider(monkeypatch):
+    # Running tests inside a configured demo API must never trigger paid chat requests.
+    monkeypatch.delenv("POLICYLENS_COPILOT_PROVIDER", raising=False)
+
+
 @pytest.fixture
 def exporter(monkeypatch):
     provider = TracerProvider(shutdown_on_exit=False)

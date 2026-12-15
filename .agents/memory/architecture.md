@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+The root React provider keeps Copilot visibility across routes. CaseDetail renders its authorized chat through a portal and passes the previous question. Other views POST to /api/copilot with the last structured query. The model selects a scoped read and composes an extractive response from authorized DB facts. Only explicit fallback responses enable browser-side summaries. Changing account or route clears the displayed conversation.
+
 System Admin opens /operations from the policy library. The dashboard polls GET /api/operations every 30 seconds for aggregate case and job data, lease evidence and Ollama reachability. The frontend uses POLICYLENS_PHOENIX_PORT for a loopback link. Phoenix is optional and separate from dashboard data.
 
 Reviewer notes are append-only case records shared by nurses and physicians. The API masks text before persistence. Notes stay separate from decisions, AI input and outbound notices.
@@ -12,7 +14,7 @@ FastAPI registers feature routers in backend/app/main.py. Role-specific response
 
 Workers and the API optionally batch OpenTelemetry spans to local Phoenix via POLICYLENS_PHOENIX_ENDPOINT for policy extraction, case analysis, indexing, retrieval and embeddings. The phoenix Compose profile uses temporary storage. Only operational metadata is allowed. Case IDs, queries, vectors, policy text, model I/O and exception details stay out of traces. Audit events remain authoritative.
 
-Copilot uses native local Ollama function calls with a server-bound case and up to three read-only tools per turn. Evidence search ranks masked current analysis pages and version-matched policy passages on demand. Invalid calls and inference outages use the deterministic fallback.
+Copilot uses local Ollama by default. The separate ops/openai-copilot.compose.yaml overlay opts the synthetic demo API into paid Responses calls for routing and selection with a server-side secret. Embeddings remain local. Evidence search ranks masked current analysis pages and version-matched policy passages. Invalid calls and inference outages use deterministic fallback without replay.
 
 Revision 0008_content_match stores receipt aliases, separate-case decisions and per-submission external references. Portal/FHIR match at intake, FAX after OCR. Provider-scoped matching is serialized on PostgreSQL. Use the canonical receipt for active work and keep merged rows for history.
 

@@ -1,7 +1,9 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { createContext, useState, type ReactNode } from "react";
+
+export const DrawerState = createContext<[boolean, (open: boolean) => void]>([false, () => {}]);
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({
@@ -10,5 +12,6 @@ export default function Providers({ children }: { children: ReactNode }) {
     },
   }));
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const drawer = useState(false);
+  return <QueryClientProvider client={client}><DrawerState.Provider value={drawer}>{children}</DrawerState.Provider></QueryClientProvider>;
 }

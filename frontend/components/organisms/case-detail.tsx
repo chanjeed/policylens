@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { reviewAction } from "@/lib/review-action";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { CaseChatTarget } from "./workbench";
+import { DrawerState } from "../providers/providers";
 import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
@@ -380,6 +383,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     setTab("evidence");
   }
 
+  const chatTarget = useContext(CaseChatTarget);
+  const [, setChatOpen] = useContext(DrawerState);
+
   const canReview = session.capabilities.includes("review_documents");
   const canUseNotes = canReview && (session.role === "nurse" || session.role === "physician");
   const closed = entry ? closedStatuses.has(entry.status) || Boolean(entry.final_decision) : false;
@@ -414,7 +420,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
     : undefined;
   const selectedPolicy = policySelection?.path === policyPath ? policySelection : null;
   const showEvidence = canReview && tab === "evidence" && !selectedPolicy && citation !== null;
-  const hasAside = canDecide || canAsk || showRecommendation || showEvidence || !!selectedPolicy;
+  const hasAside = canDecide || showRecommendation || showEvidence || !!selectedPolicy;
   const overview = (
     <>
       <Overview entry={entry} viewDocuments={() => setTab("documents")} onCorrect={canCorrect ? () => query.refetch() : undefined} />
@@ -531,10 +537,12 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               </section>
             )}
             {canDecide && <DecisionForm entry={entry} onComplete={() => void query.refetch()} />}
-            {canAsk && <Copilot key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} openCitation={openCitation} />}
           </Panel>
         )}
       </Group>
+      {canAsk && chatTarget && createPortal(
+        <Copilot key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry}
+          openCitation={value => { setChatOpen(false); openCitation(value); }} />, chatTarget)}
     </>
   );
 }

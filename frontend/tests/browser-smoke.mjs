@@ -103,7 +103,9 @@ try {
   assert.equal(await page.getByRole("form", { name: "Intake corrections" }).count(), 0);
   await page.getByRole("button", { name: "Policy & evidence" }).click();
   await waitForHeading("Policy criteria");
-  await waitForHeading("Case copilot");
+  await page.getByRole("button", { name: "Copilot", exact: true }).click();
+  await waitForHeading("PolicyLens Copilot");
+  await page.getByRole("button", { name: "Close Copilot" }).click();
   const divider = page.getByRole("separator", { name: "Resize case panels" });
   await divider.waitFor();
   const desktop = page.viewportSize();

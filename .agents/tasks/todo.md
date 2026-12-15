@@ -1,5 +1,41 @@
 # PolicyLens の実装
 
+## Copilot deployment
+- [x] Activate the OpenAI demo API and UI on loopback ports 8000 and 3000. Keep the prior API stopped for rollback and leave the worker and DB running.
+
+### Review
+The replacement API passed its provider and credential preflight. Health checks passed on both ports. Browser login and question prompts passed for the queue, case, library and operations with inference blocked. Existing sessions may require sign-in again.
+
+## OpenAI Copilot
+- [x] Route case and workspace questions through the existing Responses client under an explicit Copilot configuration. Keep credentials server-side and embeddings local.
+- [x] Verify masking, tool restrictions, usage tracking, provider isolation and fallback without billable requests.
+
+### Design
+Keep the worker's verified-input routing independent. Use structured outputs and the existing read-only tools. Keep normal Compose offline. Test with in-memory HTTP responses before any approved live use.
+
+### Review
+Approved two-call live synthetic test passed with gpt-6-luna (447 input and 91 output tokens total). The isolated queue test verified the deadline filter, count and link. Offline container suite passed 331 tests with two optional skips. Compose validation, frontend build, typecheck and three mocked browser suites passed. No running service was redeployed.
+
+## Workspace LLM
+- [x] Route each question through local Ollama, only permit page-specific reads and preserve authenticated visibility. Keep filters for follow-ups.
+- [x] Show agent and fallback modes, test browser contracts, authorization, model outages and synthetic live inference.
+
+### Design and verification
+Use POST /api/copilot for non-case pages. Validate a structured query, fetch authorized facts, then compose extractive responses with source indexes. Keep existing case API and citations. No new dependencies, persistent chat store or external inference. Verify via isolated API fixtures and local Playwright. Reverting these changes requires no data migration.
+
+### Review
+Local qwen2.5:7b and all-minilm with synthetic FastAPI fixtures passed all 15 suggested questions, a queue follow-up and the live evidence test across runs. The host used Docker exec to transport model requests to internal Ollama. Corrected status terms, extraneous criteria filters, missing citations and lost follow-up filters. Browser tests used mocked API responses. Typecheck, build and three Playwright suites passed. The host lacked OCR tools. The offline Docker run passed 320 tests, skipping live inference (run separately) and optional Medicare PDFs. No running application images were replaced.
+
+## PolicyLens Copilot
+- [x] Keep the drawer open across navigation, isolate content by route and account, retain case permissions and citations.
+- [x] Answer queue, policy and operations questions from authorized view data. Verify typecheck, build and local browser flows.
+
+### Design
+Share visibility in the root provider. Keep case actions owned by the case page via a portal. Other pages use read-only local summaries. No API or storage changes.
+
+### Review
+Typecheck, production build, git diff --check and Playwright scripts review-assistance, operations and policy-review passed with synthetic API responses. Live worker and integrated smoke tests were not run.
+
 ## Operations Dashboard ExecPlan
 
 ### Purpose and context

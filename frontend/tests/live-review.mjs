@@ -56,6 +56,7 @@ try {
     await tab("Ask copilot");
     await page.getByRole("log").locator(".exchange-answer").filter({ hasText: expected }).waitFor();
   };
+  await tab("Copilot");
   await tab("What is this case about?");
   await tab("Ask copilot");
   const summary = page.getByRole("log").locator(".exchange-answer").filter({ hasText: intake.id });
@@ -64,6 +65,7 @@ try {
   assert.doesNotMatch(await summary.innerText(), /SYN-REVIEW-01|provider-demo/);
   await ask("What is missing for this lumbar MRI?", /Documentation to verify: conservative care summary/i);
   await ask("Which expedited cases are at risk?", /expedited cases (are )?due within 24 hours/i);
+  await tab("Close Copilot");
   const history = await page.request.get("/api" + path + "/copilot");
   assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence", "case_info"]);
   console.log("PASS: lumbar MRI missing document, expedited risk and recorded intents");

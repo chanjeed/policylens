@@ -5,6 +5,7 @@ import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
 import type { Citation, CopilotAnswer, ReviewCase } from "@/types/workbench";
+import { AnswerMode, CopilotQuestion } from "@/components/molecules/copilot-fields";
 
 export function DocumentUpload({ caseId, onComplete }: { caseId: string; onComplete: () => void }) {
   const [pending, setPending] = useState(false);
@@ -313,7 +314,9 @@ export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitati
     setPending(true);
     setNotice("");
     try {
-      const answer = await post<CopilotAnswer>(`${casePath(entry.id)}/copilot`, { question: prompt });
+      const answer = await post<CopilotAnswer>(`${casePath(entry.id)}/copilot`, {
+        question: prompt, previous: exchanges.at(-1)?.question,
+      });
       setExchanges((history) => [...history, { question: prompt, answer }]);
       setQuestion("");
     } catch (error) {
@@ -325,12 +328,13 @@ export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitati
 
   return (
     <section className="panel detail-panel copilot" aria-labelledby="copilot-heading">
-      <div className="section-heading"><h2 id="copilot-heading"><Icon name="spark" /> Case copilot</h2></div>
+      <div className="section-heading"><h2 id="copilot-heading">Case · {entry.external_id || entry.id}</h2></div>
       {exchanges.length > 0 && (
         <div className="exchanges" role="log" aria-live="polite">
           {exchanges.map(({ question, answer }, index) => (
             <article key={index} className="exchange">
               <p className="exchange-question">{question}</p>
+              <AnswerMode mode={answer.mode} provider={answer.provider} />
               <p className="exchange-answer">{answer.answer}</p>
               {answer.citations?.map((entry, citationIndex) => (
                 <button key={citationIndex} className="citation-link" type="button" onClick={() => openCitation(entry)}>
@@ -346,8 +350,7 @@ export function Copilot({ entry, openCitation }: { entry: ReviewCase; openCitati
         {prompts.map((prompt) => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
       </div>
       <form className="stack" onSubmit={ask}>
-        <label htmlFor="question">Question</label>
-        <textarea id="question" rows={2} maxLength={1000} disabled={pending} value={question} onChange={(event) => setQuestion(event.target.value)} required />
+        <CopilotQuestion question={question} setQuestion={setQuestion} pending={pending} />
         {notice && <p className="error-panel" role="alert">{notice}</p>}
         <button type="submit" className="button primary" disabled={pending || !question.trim()}>{pending ? "Reviewing case…" : "Ask copilot"} <Icon name="arrow" /></button>
       </form>

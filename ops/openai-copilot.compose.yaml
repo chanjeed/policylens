@@ -1,0 +1,18 @@
+# Opt in separately from worker generation. Synthetic demo hosts only.
+services:
+  api:
+    environment:
+      POLICYLENS_COPILOT_PROVIDER: openai
+      POLICYLENS_OPENAI_MODEL: ${POLICYLENS_OPENAI_MODEL:-gpt-6-luna}
+      POLICYLENS_OPENAI_INPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_INPUT_USD_PER_MILLION:-}
+      POLICYLENS_OPENAI_OUTPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_OUTPUT_USD_PER_MILLION:-}
+      POLICYLENS_OPENAI_CACHED_INPUT_USD_PER_MILLION: ${POLICYLENS_OPENAI_CACHED_INPUT_USD_PER_MILLION:-}
+    secrets: [openai_api_key]
+    networks: [openai_demo]
+
+secrets:
+  openai_api_key:
+    environment: OPENAI_API_KEY
+
+networks:
+  openai_demo:

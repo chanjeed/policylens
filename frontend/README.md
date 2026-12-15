@@ -36,6 +36,10 @@ Run the API first, then install the dependencies with pnpm and run `pnpm dev`. T
 
 Use `pnpm typecheck` and `pnpm build` to verify the frontend. The queue supports new intake and role switching. The case workspace provides the authorized case fields, policy evidence links, supporting uploads, history, physician decisions, and case copilot.
 
+Open **Copilot** in the workbench header. Queue, policy library, policy detail and operations questions go to `POST /api/copilot`. The next question includes the previous response's context within that view. Case review uses `POST /api/cases/{id}/copilot` with the preceding question. Changing accounts or pages clears the visible conversation.
+
+Use synthetic demo data only. Never enter real patient data in Copilot. **AI assisted** identifies answers prepared with a model and shows OpenAI or Ollama when the API reports the provider. **Rule-based fallback** identifies answers prepared without a model. The browser only computes a local answer when the workspace API explicitly requests fallback. A failed request keeps your question available for retry.
+
 With Chromium installed for Playwright and a fresh local synthetic deployment running, use `pnpm browser:smoke`. Set `POLICYLENS_UI_URL` for a non-default loopback port. The test creates one synthetic request and checks the queue, role changes, and provider boundary through the browser. Set `POLICYLENS_BROWSER_EVIDENCE` to save screenshots locally.
 
 ## Provider portal
@@ -56,5 +60,5 @@ Manual checks:
 2. Open the returned case. Under **Extracted submission fields**, select **Edit** beside each field to correct, enter verified values and select **Save changes** or **Documents** to add a PDF. Switch to a nurse or physician, open **Policy & evidence**, and select a citation to preview its source page.
 
    Service code, urgency and diagnosis codes show the current values. Enter multiple diagnosis codes separated by commas. **On file** means a value is stored but masked. Leave the input blank to keep it, or enter a verified replacement. **Discard changes** restores the current values. A single save sends only the changed fields and queues one new analysis.
-3. Try both copilot prompts, then switch to the physician to record a decision. For high-cost cases, switch to the second physician account to complete review.
+3. Open Copilot in the header and try the suggested questions, then switch to the physician to record a decision. For high-cost cases, switch to the second physician account to complete review.
 4. Sign out or switch to the second provider and reopen the prior case. Verify that the workbench presents the API's authorization result without rendering the prior case.

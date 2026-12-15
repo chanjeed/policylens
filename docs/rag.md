@@ -82,7 +82,11 @@ CMSの初期設定は選択した適用条件だけを扱うデモ用の案で�
 
 治療期間の記載はあっても、必要な要約書が揃っていない。期待される推奨は `pend_for_review`（要審査）。資料の不足だけで `not_met`（明確な不適合）とは判定しない。
 
-**Case copilot** で `What is missing for this lumbar MRI?` と質問し、回答に `conservative care summary` が含まれるかを確認する。質問と回答は履歴に残る。Copilot は保存済みの分析結果を参照するため、この質問で検索やモデル推論は再実行されない。
+ヘッダーの **Copilot** で `What is missing for this lumbar MRI?` と質問し、回答に `conservative care summary` が含まれるかを確認する。既定は Ollama で、[合成デモ専用の設定](openai-demo.md) では OpenAI Responses API を使う。ケース詳細ではモデルが質問に応じて読み取り処理を選ぶ。根拠検索では、現在の分析で使ったマスキング済み資料と該当バージョンの方針から引用を選ぶ。ワーカーによる申請の再分析は行わない。
+
+ケース一覧、方針一覧、方針詳細、Operations では、モデルが画面に対応した検索条件を作り、API が閲覧権限を確認して DB から情報を取得する。モデルが回答に使う行を選び、API が元の数値と文言を表示用に組み立てる。リンク先は DB のレコードから決まる。たとえば一覧で `Which cases are overdue?` と質問してから `Of those, only the expedited ones please` と絞り込める。
+
+画面内での追加質問には直前の検索条件を使う。ケース詳細では直前の質問を使う。画面やアカウントを切り替えると表示中の会話はリセットされる。監査記録には質問と回答の本文を保存しない。モデル停止時や出力検証に失敗したときは **Rule-based fallback** と表示される。権限エラーでは回答を生成しない。
 
 ## 検索と判定の仕組み
 

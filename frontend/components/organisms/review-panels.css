@@ -52,25 +52,6 @@
   background: var(--accent);
 }
 
-.review-panels .copilot {
-  background: linear-gradient(#f5f3ff, var(--surface) 110px);
-  border-color: #ddd6fe;
-}
-
-.review-panels .copilot h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #5b21b6;
-}
-
-.review-panels .copilot .prompt-options button {
-  white-space: normal;
-  text-align: left;
-  color: #5b21b6;
-  border-color: #ddd6fe;
-}
-
 /* Stack the same mounted panels so a viewport change keeps unsaved form values. */
 @media (max-width: 780px) {
   .review-panels {

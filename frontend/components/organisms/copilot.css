@@ -1,0 +1,47 @@
+.button.copilot-toggle {
+  color: #5b21b6;
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+.button.copilot-toggle[aria-expanded="true"] { background: #ede9fe; }
+.copilot-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(420px, 100%);
+  z-index: 40;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 36px #10182818;
+}
+.drawer-heading, .drawer-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #5b21b6;
+}
+.drawer-heading {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  background: #f5f3ff;
+  border-bottom: 1px solid #ddd6fe;
+  padding: 12px 18px;
+}
+.copilot-drawer > p { padding: 18px; }
+.copilot-drawer .copilot { border: none; box-shadow: none; }
+.copilot-drawer .prompt-options button {
+  white-space: normal;
+  text-align: left;
+  color: #5b21b6;
+  border-color: #ddd6fe;
+}
+.copilot-drawer .exchanges:empty { border: none; }
+.copilot-drawer .exchange-answer { margin-top: 6px; }
+.masthead-content:has(.copilot-toggle) { flex-wrap: wrap; }
+@media (max-width: 620px) {
+  .copilot-toggle span { display: none; }
+  .session-controls:has(.copilot-toggle) select { max-width: 42vw; }
+}

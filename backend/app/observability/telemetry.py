@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
+from decimal import Decimal
 from functools import cache
 import logging
 import math
@@ -17,6 +18,7 @@ PROGRESS_INTERVAL = 15
 _parent = ContextVar("policylens_parent", default=None)
 _ROOTS = {"policy.extract", "case.analysis", "rag.index", "rag.search", "embedding.batch", "ollama.resources"}
 _KINDS = {
+    "openai.responses": "LLM",
     "ollama.chat": "LLM", "embedding.batch": "EMBEDDING", "ollama.embed": "EMBEDDING",
     "rag.retrieve": "RETRIEVER", "rag.lookup": "RETRIEVER", "rag.rank": "RETRIEVER",
     "rag.search": "RETRIEVER", "rag.rerank": "RERANKER",
@@ -28,6 +30,7 @@ _STAGES = {
     "policy.schema", "policy.verify", "policy.save", "policy.progress",
 }
 _COUNTERS = {
+    "cached_input_tokens", "estimated_cost_nano_usd", "input_tokens", "output_tokens", "total_tokens",
     "batch_count", "skipped_batches", "unclassified_count",
     "memory_bytes", "memory_limit_bytes", "elapsed_seconds",
     "document_count", "input_count", "query_count", "passage_count", "hit_count",
@@ -37,6 +40,25 @@ _COUNTERS = {
 }
 _ERRORS = {"suggestions_timeout", "suggestions_unavailable", "unreadable_pdf", "ocr_unavailable",
            "analysis_failed", "analysis_retry_limit", "index_unavailable"}
+
+
+def estimated_cost_nano_usd(
+    input_tokens: int, output_tokens: int, cached_input_tokens: int = 0,
+) -> int | None:
+    """Estimate text inference charges from operator rates. Missing prices mean unknown cost."""
+    counts = (input_tokens, output_tokens, cached_input_tokens)
+    if any(type(n) is not int or not 0 <= n < 2**31 for n in counts) or cached_input_tokens > input_tokens:
+        return None
+    input_rate = os.getenv("POLICYLENS_OPENAI_INPUT_USD_PER_MILLION", "")
+    output_rate = os.getenv("POLICYLENS_OPENAI_OUTPUT_USD_PER_MILLION", "")
+    cached_rate = os.getenv("POLICYLENS_OPENAI_CACHED_INPUT_USD_PER_MILLION") or input_rate
+    rates = (input_rate, output_rate, cached_rate)
+    if any(not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,9})?", rate) for rate in rates):
+        return None
+    # One dollar per million tokens is 1,000 nanodollars per token.
+    amount = (input_tokens - cached_input_tokens) * Decimal(input_rate)
+    amount += output_tokens * Decimal(output_rate) + cached_input_tokens * Decimal(cached_rate)
+    return round(amount * 1000)
 
 
 @cache

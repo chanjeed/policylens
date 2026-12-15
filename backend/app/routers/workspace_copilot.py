@@ -1,0 +1,64 @@
+"""Authenticated workbench questions outside individual cases."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.agents.copilot import workspace
+from app.core.errors import WorkflowError
+from app.database.models import PolicyVersion
+from app.dependencies.access import Authenticated, Database, deny, record
+from app.libs.ai.model_client import AnalysisUnavailable
+from app.services.auth import COOKIE_NAME, authenticate
+
+
+router = APIRouter(tags=["Copilot"])
+ACTION = "workspace_copilot"
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    scope: Literal["queue", "library", "policy", "operations"]
+    question: str = Field(min_length=1, max_length=1000)
+    policy_id: str | None = Field(default=None, min_length=1, max_length=36)
+    previous: str | None = Field(default=None, max_length=2048)
+
+
+@router.post("/api/copilot")
+def ask(body: Question, request: Request, db: Database, principal: Authenticated) -> dict:
+    allowed = {
+        "queue": principal.role != "systemadmin",
+        "operations": principal.role == "systemadmin",
+        "policy": principal.permits("manage_policies"),
+        "library": principal.permits("manage_policies"),
+    }
+    if not allowed[body.scope]:
+        deny(db, principal, ACTION, "permission_required")
+    if (body.scope == "policy") != bool(body.policy_id):
+        deny(db, principal, ACTION, "invalid_scope", status=422)
+    if body.policy_id:
+        policy = db.get(PolicyVersion, body.policy_id)
+        if not policy:
+            deny(db, principal, ACTION, "policy_not_found", status=404)
+        revision = policy.revision
+    db.commit()
+    metrics = {"scope": body.scope}
+    try:
+        answer, links, context = workspace.run(db, principal, body, metrics)
+        mode = "agent"
+    except WorkflowError as error:
+        deny(db, principal, ACTION, error.code, status=error.status_code)
+    except AnalysisUnavailable:
+        # The UI can still answer from its authorized view when inference is unavailable.
+        answer, links, context, mode = "", [], "", "fallback"
+    db.rollback()
+    if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
+        deny(db, principal, ACTION, "session_required", status=401)
+    if body.policy_id:
+        current = db.get(PolicyVersion, body.policy_id, populate_existing=True)
+        if not current or current.revision != revision:
+            deny(db, principal, ACTION, "policy_changed", status=409)
+    record(db, principal, ACTION, "allowed", details={"mode": mode, **metrics})
+    return {"mode": mode, "answer": answer, "links": links, "context": context,
+            **({"provider": metrics["provider"]} if mode == "agent" else {})}

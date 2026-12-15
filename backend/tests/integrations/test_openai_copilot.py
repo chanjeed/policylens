@@ -1,0 +1,129 @@
+"""Synthetic Copilot contracts. Never use a real key or connect to the network."""
+
+import json
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.agents.copilot.model import copilot_model
+from app.database.models import Analysis, Audit, Document, PolicyVersion
+from app.libs.ai.model_client import OllamaClient
+
+
+@pytest.fixture
+def responses(monkeypatch):
+    client = httpx.Client
+    requests = []
+    outputs = []
+
+    def handle(request):
+        assert str(request.url) == "https://api.openai.com/v1/responses"
+        body = json.loads(request.content)
+        assert body["store"] is False and body["tools"] == []
+        assert body["text"]["format"]["strict"]
+        assert "example.org" not in body["input"]
+        assert "SYN-MEMBER-007" not in body["input"]
+        requests.append(body)
+        result = outputs.pop(0)
+        if isinstance(result, int):
+            return httpx.Response(result)
+        return httpx.Response(200, json={
+            "status": "completed", "usage": {"input_tokens": 21, "output_tokens": 7},
+            "output": [{"type": "message", "role": "assistant",
+                        "content": [{"type": "output_text", "text": json.dumps(result)}]}],
+        })
+
+    def transport(**kwargs):
+        return client(transport=httpx.MockTransport(handle), **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", transport)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
+    return requests, outputs
+
+
+@pytest.mark.parametrize("scope,tool", [
+    ("queue", "priority"), ("operations", "trend"), ("library", "search"), ("policy", "coverage"),
+])
+def test_workspace_openai(user, sessions, responses, monkeypatch, scope, tool):
+    monkeypatch.setattr("app.services.operations.ollama_online", lambda: True)
+    requests, outputs = responses
+    outputs.extend([{"tool": tool, "terms": [], "status": "", "expedited": False}, {"lines": [1]}])
+    body = {"scope": scope, "question": "Summarize for reviewer@example.org"}
+    if scope == "policy":
+        with sessions.begin() as db:
+            db.add(PolicyVersion(id="internal-key", filename="training.pdf", data=b"", definition={
+                "scope": "Demo coverage", "service_codes": ["MRI-42"],
+            }))
+        body["policy_id"] = "internal-key"
+    client = user("nurse" if scope == "queue" else "systemadmin")
+    result = client.post("/api/copilot", json=body).json()
+    assert result["provider"] == "openai" and result["mode"] == "agent"
+    assert len(requests) == 2
+    assert "internal-key" not in str(requests)
+    with sessions() as db:
+        details = db.scalar(select(Audit).where(Audit.action == "workspace_copilot")).details
+        assert details["openai_requests"] == 2 and details["prompt_eval_count"] == 42
+        assert "reviewer" not in str(details)
+
+
+def test_case_openai(user, responses):
+    requests, outputs = responses
+    outputs.append({"tools": ["case_info"]})
+    case = user("intake").post("/api/intakes/json", json={
+        "member_id": "SYN-MEMBER-007", "service_code": "SYN-SVC-001",
+    }).json()
+    result = user("nurse").post(f"/api/cases/{case['id']}/copilot", json={
+        "question": "What is this case about?", "previous": "Status for SYN-MEMBER-007?",
+    }).json()
+    assert result["provider"] == "openai" and "SYN-SVC-001" in result["answer"]
+    assert len(requests) == 1
+
+
+def test_case_evidence_stays_scoped(user, sessions, responses, monkeypatch):
+    requests, outputs = responses
+    outputs.extend([{"tools": ["search_evidence"]}, {"relevant_sources": [1], "exact_answer": ""}])
+    case = user("intake").post("/api/intakes/json", json={
+        "member_id": "SYN-MEMBER-007", "service_code": "SYN-SVC-001",
+    }).json()
+    with sessions.begin() as db:
+        doc = Document(case_id=case["id"], version=1, filename="a.pdf", data=b"demo", sha256="a"*64)
+        db.add(doc)
+        db.flush()
+        doc_id = doc.id
+        db.add(Analysis(case_id=case["id"], document_version=1, result={"pages": [
+            {"document_id": doc_id, "page": 2, "text": "Physical therapy continued for six weeks."},
+            {"document_id": "foreign", "page": 1, "text": "Other case."},
+        ]}))
+
+    def embed(self, route, body, **kwargs):
+        assert route == "/api/embed"
+        return {"embeddings": [[1.0, 0.0] for _ in body["input"]]}
+
+    monkeypatch.setattr(OllamaClient, "_post", embed)
+    result = user("nurse").post(f"/api/cases/{case['id']}/copilot", json={
+        "question": "How long did physical therapy last?",
+    }).json()
+    assert result["provider"] == "openai" and "six weeks" in result["answer"]
+    assert result["citations"][0]["document_id"] == doc_id
+    assert len(requests) == 2
+    assert all(value not in str(requests) for value in (doc_id, case["id"], "Other case."))
+
+
+@pytest.mark.parametrize("failure", [429, 500, 401, {"tool": "invalid"}])
+def test_no_replay(user, responses, failure):
+    requests, outputs = responses
+    outputs.append(failure)
+    result = user("provider").post("/api/copilot", json={"scope": "queue", "question": "Open cases?"})
+    assert result.json()["mode"] == "fallback"
+    assert len(requests) == 1
+
+
+def test_worker_cannot_enable_chat(monkeypatch):
+    monkeypatch.setenv("POLICYLENS_GENERATION_PROVIDER", "openai")
+    monkeypatch.delenv("POLICYLENS_COPILOT_PROVIDER", raising=False)
+    assert type(copilot_model({})) is OllamaClient
+    monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
+    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "0")
+    assert type(copilot_model({})) is OllamaClient

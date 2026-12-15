@@ -9,6 +9,11 @@ import { Activity, ShieldCheck, UserRound } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
+import "./copilot.css";
+import { DrawerState } from "../providers/providers";
+import ContextChat from "./context-chat";
+import { X } from "lucide-react";
+import { useRef } from "react";
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
@@ -18,6 +23,7 @@ import { accounts, type Account, type Session } from "@/types/workbench";
 const Helix = dynamic(() => import("@/components/atoms/helix"), { ssr: false });
 const SessionContext = createContext<Session | null>(null);
 const sessionKey = ["session"] as const;
+export const CaseChatTarget = createContext<HTMLDivElement | null>(null);
 
 export function useWorkbenchSession() {
   const session = useContext(SessionContext);
@@ -28,6 +34,11 @@ export function useWorkbenchSession() {
 export default function Workbench({ children, library = false }: { children: ReactNode; library?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
+  const [open, setOpen] = useContext(DrawerState);
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  const isCase = pathname.startsWith("/cases/");
   const queryClient = useQueryClient();
   const [account, setAccount] = useState<Account>("intake");
   const [busy, setBusy] = useState(false);
@@ -48,12 +59,23 @@ export default function Workbench({ children, library = false }: { children: Rea
   const home = managesPolicies ? "/policies" : "/";
   const destination = managesPolicies ? "Policy library" : "Review queue";
   const switching = !!session && managesPolicies !== library;
+  const available = !!session && !switching && !busy;
+
+  function dismiss() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  useEffect(() => {
+    if (open && available) drawer.current?.focus({ preventScroll: true });
+  }, [open, available, pathname]);
 
   useEffect(() => {
     if (switching && !busy) router.replace(home);
   }, [switching, busy, router, home]);
 
   async function change(nextAccount: Account | null) {
+    setOpen(false);
     setBusy(true);
     setNotice("");
     await queryClient.cancelQueries();
@@ -101,6 +123,10 @@ export default function Workbench({ children, library = false }: { children: Rea
                 )}
               </nav>
               <div className="session-controls">
+                {available && <button type="button" className="button copilot-toggle" ref={trigger}
+                  aria-label="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
+                  <Icon name="spark" /><span>Copilot</span>
+                </button>}
                 <select aria-label="Demo account" value={session.account} onChange={(event) => void change(event.target.value as Account)}>
                   {accounts.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                 </select>
@@ -121,7 +147,9 @@ export default function Workbench({ children, library = false }: { children: Rea
           )}
         </div>
       </header>
-      <main id="main-content" className="workspace">
+      <main id="main-content" className="workspace" onKeyDown={event => {
+        if (open && event.key === "Escape" && drawer.current?.contains(event.target as Node)) dismiss();
+      }}>
         {notice && <p className="error-panel" role="alert">{notice}</p>}
         {busy || switching || sessionQuery.isPending ? <p className="panel blank" role="status">Loading workbench…</p> : sessionQuery.isError ? (
           <section className="panel sign-in">
@@ -131,7 +159,20 @@ export default function Workbench({ children, library = false }: { children: Rea
           </section>
         ) : session ? (
           <SessionContext.Provider value={session}>
-            <div className="workbench-content">{children}</div>
+            <CaseChatTarget.Provider value={target}>
+              <div className="workbench-content">{children}</div>
+            </CaseChatTarget.Provider>
+            <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open}
+              tabIndex={-1} aria-labelledby="drawer-title">
+              <div className="drawer-heading">
+                <h2 id="drawer-title"><Icon name="spark" /> PolicyLens Copilot</h2>
+                <Button variant="icon" aria-label="Close Copilot" onClick={dismiss}><X size={18} /></Button>
+              </div>
+              {isCase ? session.capabilities.includes("copilot")
+                ? <div ref={setTarget} className="case-chat-target" />
+                : <p>Case questions are available to clinical reviewers only.</p>
+                : <ContextChat key={session.account + pathname} pathname={pathname} open={open} />}
+            </aside>
           </SessionContext.Provider>
         ) : (
           <section className="welcome">

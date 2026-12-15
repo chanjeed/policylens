@@ -284,7 +284,7 @@ Continue in the open form or select *Request drafts* in the queue. Open the case
 
 ## Case copilot | Nurse and physician reviewers | Ask about missing evidence and deadlines
 # Ask a focused question
-Open a case that you are allowed to review. Find Case copilot in the review panel and ask one question at a time.
+Open a case that you are allowed to review. Select *Copilot* in the header, check the case identifier and ask one question at a time.
 @ ask | A question about the active lumbar MRI case
 - Choose a suggested question to populate the input, or write your own. Decide whether you are asking about this case or the wider queue.
 - Review the text under *Question*. For this exercise, ask “What is missing for this lumbar MRI?”

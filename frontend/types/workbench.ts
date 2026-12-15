@@ -124,6 +124,13 @@ export interface ReviewCase {
 }
 
 export interface CopilotAnswer {
+  mode: "agent" | "fallback";
+  provider?: "openai" | "ollama" | null;
   answer: string;
   citations?: Citation[];
+}
+
+export interface WorkspaceAnswer extends Pick<CopilotAnswer, "mode" | "provider" | "answer"> {
+  context: string;
+  links: { id: string; label: string }[];
 }

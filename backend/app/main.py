@@ -9,12 +9,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.routers.policies import router as policy_router
 from app.routers.operations import router as operations_router
+from app.routers.workspace_copilot import router as workspace_copilot_router
 from .routers import case_intake, cases, copilot, documents, information_requests, intakes, review, sessions
 
 
 app = FastAPI(title="PolicyLens review API")
 app.include_router(policy_router)
 app.include_router(operations_router)
+app.include_router(workspace_copilot_router)
 app.include_router(sessions.router)
 app.include_router(intakes.router)
 app.include_router(cases.router)

@@ -6,6 +6,7 @@ import os
 from collections.abc import Callable, Iterable
 from hashlib import sha256
 from itertools import batched
+from pathlib import Path
 from time import perf_counter
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
@@ -30,6 +31,25 @@ class InferenceTimeout(AnalysisUnavailable):
 
 class EmbeddingTooLong(AnalysisUnavailable):
     """Ollama rejected at least one passage in an embedding batch."""
+
+
+def openai_model() -> str:
+    return os.getenv("POLICYLENS_OPENAI_MODEL", "gpt-6-luna")
+
+
+def openai_demo_enabled() -> bool:
+    return os.environ.get("POLICYLENS_GENERATION_PROVIDER", "ollama") == "openai"
+
+
+def _api_key() -> str:
+    try:
+        key = os.environ.get("OPENAI_API_KEY") or Path("/run/secrets/openai_api_key").read_text()
+    except (OSError, UnicodeError):
+        raise AnalysisUnavailable("OpenAI demo credential is unavailable.") from None
+    key = key.strip()
+    if not key or not key.isascii() or not key.isprintable() or " " in key:
+        raise AnalysisUnavailable("OpenAI demo credential is invalid.")
+    return key
 
 
 class OllamaClient:

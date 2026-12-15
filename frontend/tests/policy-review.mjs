@@ -29,6 +29,13 @@ try {
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (path === "/api/copilot") {
+      const body = request.postDataJSON();
+      const detail = page.url().endsWith("/training");
+      assert.equal(body.scope, detail ? "policy" : "library");
+      assert.equal(body.policy_id, detail ? "training" : undefined);
+      return route.fulfill({ json: { mode: "fallback", answer: "", links: [], context: "" } });
+    }
     if (path === "/api/session") return route.fulfill({ json: { account: "systemadmin", capabilities: ["manage_policies"] } });
     if (path.endsWith("/pdf")) return route.fulfill({ status: 204 });
     if (request.method() !== "GET") {
@@ -41,7 +48,38 @@ try {
     return route.fulfill({ json: policy });
   });
 
-  await page.goto(new URL("/policies/training", base).href);
+  const published = { ...policy, id: "published", status: "published",
+    definition: { ...policy.definition, title: "Draft protocol updates", service_codes: ["MRI-42"] } };
+  await page.route("**/api/policies", route => route.fulfill({ json: { policies: [policy, published] } }));
+  await page.goto(new URL("/policies", base).href);
+  await button("Copilot").click();
+  const latest = page.locator(".exchange-answer").last();
+  async function submit() {
+    const prompt = await page.getByLabel("Question", { exact: true }).inputValue();
+    await button("Ask copilot").click();
+    await page.getByRole("log").getByText(prompt, { exact: true }).waitFor();
+  }
+  await button("Show published policies").click();
+  await submit();
+  assert.deepEqual(await latest.getByRole("link").allTextContents(), ["Draft protocol updates"]);
+  await page.getByLabel("Question", { exact: true }).fill("Find policies for service code MRI-42");
+  await submit();
+  assert.deepEqual(await latest.getByRole("link").allTextContents(), ["Draft protocol updates"]);
+  await button("List draft policies").click();
+  await submit();
+  assert.deepEqual(await latest.getByRole("link").allTextContents(), ["Training"]);
+  await page.getByRole("log").getByRole("link", { name: "Training" }).click();
+  await button("What are the criteria?").click();
+  await submit();
+  await page.getByRole("log").getByText(/p. 1 · Requirement 1/).waitFor();
+  assert.match(await latest.innerText(), /p. 5 · Requirement 5.*remaining criteria/s);
+  await button("What does this policy cover?").click();
+  await submit();
+  assert.match(await latest.innerText(), /Plan: DEMO · Effective: 2026-01-01.*Service codes: A/s);
+  await button("What limitations apply?").click();
+  await submit();
+  assert.match(await latest.innerText(), /No limitations recorded/);
+  await button("Close Copilot").click();
   await page.getByText(/200 pages scanned/).waitFor();
   const serviceType = page.getByRole("combobox", { name: "Service type (optional)" });
   assert.equal(await serviceType.inputValue(), "Training");
