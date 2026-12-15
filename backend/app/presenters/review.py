@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database.models import Analysis, Audit, Case, Decision
 from app.services.policies.library import applied_edition
+from app.services.analysis.clinical_summary import clinical_summary
 from .common import redact, utc
 
 
@@ -81,7 +82,9 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
     policy = result.get("policy") or {}
     edition = applied_edition(db, result)
     recommendation = result.get("ai_recommendation", result.get("recommendation"))
+    excerpts = clinical_summary(result, result.get("clinical_summary"))
     return dict(
+        clinical_summary=[{**item, "text": redact(case, item["text"], review_text=True)} for item in excerpts],
         ai_recommendation="pend_for_review" if recommendation == "manual_review" else recommendation,
         policy_id=policy.get("id") or (redact(case, case.policy_id) if case.policy_id else None),
         policy_version=policy.get("version"),

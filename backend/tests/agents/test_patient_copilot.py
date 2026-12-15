@@ -84,6 +84,17 @@ def test_remote_follow_up_combines_filters_without_sending_records(user, endpoin
     assert len(requests) == 2
 
 
+def test_case_copilot_stream(user, endpoint, monkeypatch):
+    monkeypatch.setenv("POLICYLENS_COPILOT_ENGINE", "agents_sdk")
+    async def simulate(client, remote, context, content, descriptions):
+        context.accept("patient_history", "patient_history")
+    monkeypatch.setattr("app.agents.copilot.sdk.run", simulate)
+    result = user("nurse").post(endpoint + "/stream", json={"question": "Prior requests?"})
+    assert "event: result" in result.text
+    assert result.text.index("history") < result.text.index("validating") < result.text.index("event: result")
+    assert result.text.endswith("event: done\ndata: {}\n\n")
+
+
 def test_history_shows_newest_five_with_total(user, endpoint, sessions, monkeypatch):
     monkeypatch.setattr(OllamaClient, "choose_tools", lambda *a, **kw: ["patient_history"])
     with sessions.begin() as db:
@@ -111,7 +122,8 @@ def test_no_match_is_distinct_from_no_prior_records(user, endpoint, sessions, mo
     assert "unavailable" in nurse.post(endpoint, json=question).json()["answer"]
 
 
-def test_patient_change_during_inference_discards_answer(user, endpoint, sessions, monkeypatch):
+@pytest.mark.parametrize("streaming", [False, True])
+def test_patient_change_during_inference_discards_answer(user, endpoint, sessions, monkeypatch, streaming):
     def choose(*args, **kwargs):
         with sessions.begin() as db:
             db.get(Case, endpoint.split("/")[3]).member_id = None
@@ -119,6 +131,11 @@ def test_patient_change_during_inference_discards_answer(user, endpoint, session
 
     monkeypatch.setattr(OllamaClient, "choose_tools", choose)
     question = {"question": "What is this patient's age?"}
+    if streaming:
+        response = user("nurse").post(endpoint + "/stream", json=question)
+        assert "event: error" in response.text and "409" in response.text
+        assert "event: result" not in response.text
+        return
     assert user("provider").post(endpoint, json=question).status_code == 403
     response = user("nurse").post(endpoint, json=question)
     assert response.status_code == 409 and response.json()["detail"] == "case_changed"

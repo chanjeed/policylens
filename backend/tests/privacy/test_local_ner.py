@@ -25,6 +25,17 @@ def test_live_copilot_names_and_services():
     )
 
 
+@pytest.mark.skipif(os.getenv("LIVE_COPILOT_NER") != "1", reason="Requires local qwen2.5:7b")
+@pytest.mark.parametrize("question,expected", [
+    ("Does this patient have previous MRI requests, and what evidence is missing?", None),
+    ("Were there any earlier MRI requests for this patient?", None),
+    ("Show MRI requests for Alex Morgan", "Show MRI requests for [redacted]"),
+    ("Previous MRI requests from Pine MRI Center", "Previous MRI requests from [redacted]"),
+])
+def test_live_mri_filters_and_names(question, expected):
+    assert mask_copilot_text(question, ()) == (expected or question)
+
+
 def test_local_ner_masks_overlaps_repetitions_and_multiple_scripts(monkeypatch):
     text = "Only Wound Care Jane Doe at Doe Clinic, JANE DOE, J. Smith, 田中花子の案件"
     monkeypatch.setenv("POLICYLENS_GENERATION_PROVIDER", "openai")

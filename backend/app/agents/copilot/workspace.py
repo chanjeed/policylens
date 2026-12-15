@@ -5,7 +5,8 @@ from typing import Annotated, Literal, get_args
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agents.copilot.workspace_tools import read
-from app.agents.copilot.model import copilot_model
+from app.agents.copilot.model import copilot_model, select_plan
+from .progress import report
 from app.libs.ai.model_client import AnalysisUnavailable
 
 
@@ -69,8 +70,9 @@ def run(db, principal, body, metrics):
     model = copilot_model(metrics, db)
     tools = TOOLS[body.scope]
     previous = previous_plan(body.scope, body.previous)
-    plan = model.generate(
-        Plan, instructions=(
+    report("selecting")
+    plan = select_plan(
+        model, body.scope, Plan, instructions=(
             "Choose one listed read tool for the current question. Use unsupported for unrelated requests. "
             "Only inherit filters from previous when the question is a follow-up. Understand any language. "
             "Use empty status unless a publication "
@@ -86,6 +88,7 @@ def run(db, principal, body, metrics):
         raise AnalysisUnavailable("Tool outside current page.")
     normalize(plan, body.question, previous)
     metrics["tool"] = plan.tool
+    report("records")
     facts = read(db, principal, body.scope, body.policy_id, plan)
     db.commit()
     # Keep every criterion with its page and document requirements.

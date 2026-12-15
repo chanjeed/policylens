@@ -1,5 +1,31 @@
 # Copilot の動作確認
 
+## Single Agent と SSE の切り替え
+
+### 2026-12-15 のローカルデモ
+
+この環境では `policylens-ner-1215-api-1` がループバックの 8000 と 3000 を公開する。`policylens-ner-1215-frontend-1` は API とネットワーク名前空間を共有する。通常の Compose 構成と異なるため、既存の DB やネットワークを停止しない。画面は http://127.0.0.1:3000 、確認先は /api/health。初回はデモアカウントで再ログインする。
+
+旧版に戻す際は利用者に中断を知らせ、新画面、新 API の順に停止してから旧 API、旧画面を起動する。ポートを共用するため両版を同時起動しない。
+
+    docker stop policylens-ner-1215-frontend-1 policylens-ner-1215-api-1
+    docker start policylens-sdk-1215-api-1
+    docker start policylens-sdk-1215-frontend-1
+
+復帰時も旧画面と旧 API を停止してから新 API、新画面の順で起動する。両ポートの /api/health を確認し、画面で OpenAI 表示を確認する。セッションは再認証する。コンテナを削除した場合はシークレットを再供給する必要がある。
+
+### 通常の Compose 構成
+
+既定は従来の推論処理と SSE 表示。SDK を試す場合は backend の依存関係を pyproject.toml から更新し、API の環境変数 `POLICYLENS_COPILOT_ENGINE=agents_sdk` を設定して再起動する。Compose では通常のデモ環境を準備した上で `POLICYLENS_COPILOT_ENGINE=agents_sdk docker compose up -d --build api frontend` を使う。既存のプロバイダー選択と合成データ制限を維持する。Ollama では /v1/chat/completions のストリーミングとツール呼び出しへの対応が必要。
+
+SDK は質問ごとに許可された読み取り操作を選ぶ。患者情報の取得と回答の確定は既存サービスが行う。SDK の選択は最大1ターン。根拠選択や文章の並べ替えには従来の追加推論があり得る。Queue のページ送りは推論しない。外部モデルでの動作確認には別途費用が発生し得る。
+
+両画面は既存 POST パスに /stream を追加する。started、status、result、done を順次受信し、error または途中切断では回答を履歴に追加しない。本文と引用は再認証後にまとめて返す。Stop で受信を止め、再試行は質問を保持した入力欄から手動で行う。同期処理は実行中の読み取りが戻るまで停止できない場合がある。
+
+切り戻しは API を `POLICYLENS_COPILOT_ENGINE=legacy` で再起動する。JSON 表示に戻す場合は Compose の `POLICYLENS_COPILOT_STREAMING=false` で frontend を再ビルドする。直接ビルド時の変数は `NEXT_PUBLIC_COPILOT_STREAMING=false`。DB移行は不要。
+
+backend で `.venv/bin/python -m pytest -q -k copilot`、frontend で Node 24 を使い `node --test tests/copilot-stream.mjs` と `node tests/copilot-proxy.mjs` を実行する。後者は同じ作業ツリーの Next.js 開発サーバーを止めた状態で実行する。模擬APIが完了する前に最初のイベントが届くことを確認する。
+
 合成デモ専用。実在者の情報を入力しない。OpenAI 設定の画面で質問を送信すると課金される。画面上の回答からは外部送信時のマスキングを確認できないため、個人情報の検査には下記の自動テストを使う。
 
 ## 一覧から詳細へ

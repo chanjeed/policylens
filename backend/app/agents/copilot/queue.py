@@ -5,7 +5,8 @@ import hmac
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.agents.copilot import queue_query
-from app.agents.copilot.model import copilot_model
+from app.agents.copilot.model import copilot_model, select_plan
+from .progress import report
 from app.agents.copilot.queue_plan import Change, QueuePlan, Strict
 from app.database.models import now
 from app.privacy.sanitization import mask_calendar_dates
@@ -77,8 +78,9 @@ def _plan(db, body, previous, metrics):
                 "deadline": plan.deadline.model_dump(exclude={"date"}, exclude_defaults=True),
                 "received": plan.received, "service_filtered": bool(plan.service),
             }
-        change = model.generate(
-            Change, instructions=INSTRUCTIONS + ("" if previous else " No prior results. Set follow_up=false."),
+        report("selecting")
+        change = select_plan(
+            model, "queue", Change, instructions=INSTRUCTIONS + ("" if previous else " No prior results. Set follow_up=false."),
             num_predict=450, payload=payload,
         )
         action = change.action
@@ -128,6 +130,9 @@ def _plan(db, body, previous, metrics):
 
 
 def run(db, principal, body, cookie, metrics):
+    # Browser Intl can use a legacy name absent from Debian's slim zone database.
+    if body.timezone == "Asia/Calcutta":
+        body = body.model_copy(update={"timezone": "Asia/Kolkata"})
     try:
         previous = Context.decode(body.previous, cookie)
         ZoneInfo(body.timezone)
@@ -136,6 +141,7 @@ def run(db, principal, body, cookie, metrics):
         return "The previous search or time zone is unavailable. Start a new search.", [], "", False
     try:
         plan, as_of = _plan(db, body, previous, metrics)
+        report("records")
         answer, links, more = queue_query.execute(db, principal, plan, as_of)
     except queue_query.Clarify as error:
         message = str(error)

@@ -26,6 +26,20 @@ def sample(sessions, monkeypatch):
             }))
 
 
+def test_copilot_stream(sample, user, monkeypatch):
+    def post(self, route, body, **kwargs):
+        return {"message": {"content": '{"action":"count","follow_up":false}'}}
+    monkeypatch.setattr(OllamaClient, "_post", post)
+    client = user("provider")
+    response = client.post("/api/copilot/stream", json={"scope": "queue", "question": "How many?"})
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "no-transform" in response.headers["cache-control"]
+    assert [line for line in response.text.splitlines() if line.startswith("event:")] == [
+        "event: started", "event: status", "event: status", "event: status", "event: result", "event: done"]
+    assert "SYN-HIDDEN" not in response.text
+    assert client.post("/api/copilot/stream", json={"scope":"operations","question":"What?"}).status_code == 403
+
+
 def ask(client, scope, question, previous=None):
     return client.post("/api/copilot", json={
         "scope": scope, "question": question, "previous": previous,

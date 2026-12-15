@@ -6,6 +6,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.copilot import queue, workspace
+from app.agents.copilot.progress import report
+from app.agents.copilot.streaming import stream
 from app.core.errors import WorkflowError
 from app.database.models import PolicyVersion
 from app.dependencies.access import Authenticated, Database, deny, record
@@ -27,8 +29,9 @@ class Question(BaseModel):
     next_page: bool = Field(default=False, strict=True)
 
 
-@router.post("/api/copilot")
-def ask(body: Question, request: Request, db: Database, principal: Authenticated) -> dict:
+@router.post("/api/copilot/stream", response_model=None)
+@router.post("/api/copilot", response_model=None)
+def ask(body: Question, request: Request, db: Database, principal: Authenticated):
     allowed = {
         "queue": principal.role != "systemadmin",
         "operations": principal.role == "systemadmin",
@@ -39,12 +42,26 @@ def ask(body: Question, request: Request, db: Database, principal: Authenticated
         deny(db, principal, ACTION, "permission_required")
     if (body.scope == "policy") != bool(body.policy_id) or (body.next_page and body.scope != "queue"):
         deny(db, principal, ACTION, "invalid_scope", status=422)
+    revision = None
     if body.policy_id:
         policy = db.get(PolicyVersion, body.policy_id)
         if not policy:
             deny(db, principal, ACTION, "policy_not_found", status=404)
         revision = policy.revision
     db.commit()
+    def work():
+        return _answer(body, request, db, principal, revision)
+    if request.url.path.endswith("/stream"):
+        return stream(work, lambda: _cancel(db, principal))
+    return work()
+
+
+def _cancel(db, principal):
+    db.rollback()
+    record(db, principal, ACTION, "cancelled")
+
+
+def _answer(body, request, db, principal, revision):
     metrics = {"scope": body.scope}
     extra = {}
     try:
@@ -60,6 +77,7 @@ def ask(body: Question, request: Request, db: Database, principal: Authenticated
     except AnalysisUnavailable:
         # A model failure cannot authorize a less restrictive query.
         answer, links, context, mode = "Copilot is unavailable. Please try again.", [], body.previous or "", "fallback"
+    report("validating")
     db.rollback()
     if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
         deny(db, principal, ACTION, "session_required", status=401)

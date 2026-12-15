@@ -90,6 +90,13 @@ class OpenAICopilot(LocalCopilot):
         return list(dict.fromkeys(result.tools))
 
 
+def select_plan(model, scope, schema, *, instructions, payload, num_predict):
+    if os.getenv("POLICYLENS_COPILOT_ENGINE") == "agents_sdk":
+        from .sdk import plan
+        return plan(model, scope, instructions, payload)
+    return model.generate(schema, instructions=instructions, payload=payload, num_predict=num_predict)
+
+
 def copilot_model(metrics, db):
     remote = os.getenv("POLICYLENS_COPILOT_PROVIDER") == "openai" and demo_accounts_enabled()
     metrics["provider"] = "openai" if remote else "ollama"

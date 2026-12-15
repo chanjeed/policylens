@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.copilot import agent as copilot_agent
+from app.agents.copilot.progress import report
+from app.agents.copilot.streaming import stream
 from app.dependencies.access import Authenticated, Database, deny, record
 from app.services.auth import COOKIE_NAME, Principal, authenticate
 from ..presenters import FINAL_STATUSES, case_summary, utc
@@ -65,8 +67,9 @@ def copilot_history(case_id: str, db: Database, principal: Authenticated) -> dic
     return {"turns": turns}
 
 
-@router.post("")
-def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, principal: Authenticated) -> dict:
+@router.post("/stream", response_model=None)
+@router.post("", response_model=None)
+def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, principal: Authenticated):
     item = require_case(db, principal, case_id, "copilot")
     require_capability(db, principal, "copilot", "copilot", item.id)
     question = body.question
@@ -82,6 +85,19 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
     member_id = item.member_id
     # End the read snapshot before local inference. Queue polling writes its own audit.
     db.commit()
+    def work():
+        return _answer(db, item, principal, question, previous_intent, body, request, version, member_id)
+    if request.url.path.endswith("/stream"):
+        return stream(work, lambda: _cancel(db, principal, case_id))
+    return work()
+
+
+def _cancel(db, principal, case_id):
+    db.rollback()
+    record(db, principal, "copilot", "cancelled", case_id=case_id)
+
+
+def _answer(db, item, principal, question, previous_intent, body, request, version, member_id):
     metrics = {}
     try:
         intent, answer, citations = copilot_agent.run(
@@ -94,6 +110,7 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
         answer = "Copilot couldn’t answer this question. Please try again."
         citations = []
         mode = "fallback"
+    report("validating")
     db.commit()
     if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
         deny(db, principal, "copilot", "session_required", status=401, case_id=item.id)

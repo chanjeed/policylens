@@ -20,6 +20,8 @@ from app.observability import telemetry
 def isolate_copilot_provider(monkeypatch):
     # Running tests inside a configured demo API must never trigger paid chat requests.
     monkeypatch.delenv("POLICYLENS_COPILOT_PROVIDER", raising=False)
+    # Tests using SDK transport doubles opt in explicitly, independent of deployment settings.
+    monkeypatch.delenv("POLICYLENS_COPILOT_ENGINE", raising=False)
 
 
 @pytest.fixture

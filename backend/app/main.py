@@ -41,6 +41,8 @@ async def browser_boundary(request: Request, call_next):
     else:
         response = await call_next(request)
     response.headers["Cache-Control"] = "private, no-store"
+    if response.headers.get("Content-Type", "").startswith("text/event-stream"):
+        response.headers["Cache-Control"] += ", no-transform"
     response.headers["Vary"] = "Cookie"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"

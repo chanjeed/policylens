@@ -21,6 +21,9 @@ _INSTRUCTIONS = (
     '''If none, return {"entities":[]}.
 "Only Physical Therapy cases" -> {"entities":[]}
 "Only Physical Therapy alex example" -> {"entities":["alex example"]}
+"Does this patient have previous MRI requests, and what evidence is missing?" -> {"entities":[]}
+"Show prior MRI requests for Jordan Example at Cedar Valley Clinic" -> {"entities":["Jordan Example","Cedar Valley Clinic"]}
+"MRI requests from North MRI Center" -> {"entities":["North MRI Center"]}
 "佐藤花子の案件" -> {"entities":["佐藤花子"]}'''
 )
 

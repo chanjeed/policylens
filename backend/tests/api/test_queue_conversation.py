@@ -62,6 +62,15 @@ def tool(action="search", follow_up=False, **filters):
 SIX_DAYS = tool(deadline={"op": "display", "value": 6})
 
 
+def test_browser_india_timezone(conversation):
+    ask, _, _ = conversation
+    first = ask("Which cases are overdue?", zone="Asia/Calcutta", answer=tool(deadline={"op": "overdue"}))
+    assert first["mode"] == "agent" and not ids(first)
+    second = ask(QUESTION, first["context"], zone="Asia/Calcutta", answer=SIX_DAYS)
+    assert ids(second) == ["A", "B", "C"]
+    assert "Asia/Kolkata" in second["answer"]
+
+
 def test_conversation(conversation):
     ask, clock, calls = conversation
     first = ask(QUESTION, answer=SIX_DAYS)
