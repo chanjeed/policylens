@@ -56,6 +56,10 @@ class Decision(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     document_version: Mapped[int] = mapped_column(Integer)
     confirmed: Mapped[bool] = mapped_column(Boolean)
+    feedback_code: Mapped[str | None] = mapped_column(String(32))
+    analysis_id: Mapped[str | None] = mapped_column(ForeignKey("analyses.id"))
+    # A null snapshot denotes a signature predating feedback capture.
+    signed_recommendation: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

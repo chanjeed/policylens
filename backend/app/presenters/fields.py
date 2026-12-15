@@ -3,6 +3,7 @@
 from typing import Any
 
 from app.services.auth import Principal
+from app.services.analysis.review import field_threshold
 from app.database.models import Case
 from ..privacy import known_identifiers, sanitized_value
 
@@ -18,6 +19,20 @@ REVIEW_FIELDS = INTAKE_FIELDS | {
 DIRECT_FIELDS = {"member", "member_id", "provider", "provider_id", "provider_npi"}
 DOCUMENT_FIELDS = {"attachment", "attachments", "documents"}
 VISIBLE_GAPS = REVIEW_FIELDS | DOCUMENT_FIELDS | {"applicable_policy"}
+
+
+def urgency_review(case: Case, reading: object, has_fax: bool) -> str | None:
+    """Keep the scheduling default separate from a verified urgency."""
+    if case.urgency == "expedited" or case.extracted.get("urgency"):
+        return None
+    if isinstance(reading, dict) and reading.get("value"):
+        value = reading["value"]
+        if (reading.get("confidence") or 0) < field_threshold("urgency", value):
+            return "possible_expedited" if value in ("urgent", "expedited") else "needs_review"
+        return None
+    if has_fax:
+        return "pending" if case.status in ("received", "analyzing") else "not_detected"
+    return None
 
 
 def field_projection(case: Case, result: dict[str, Any], principal: Principal) -> dict[str, Any]:
@@ -43,4 +58,6 @@ def field_projection(case: Case, result: dict[str, Any], principal: Principal) -
         output[name] = {
             "value": projected, "confidence": confidence if isinstance(confidence, (int, float)) else None,
         }
+        if value is not None and isinstance(confidence, (int, float)) and confidence < field_threshold(name, value):
+            output[name]["needs_review"] = True
     return output

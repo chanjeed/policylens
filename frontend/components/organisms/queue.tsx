@@ -73,8 +73,8 @@ function CaseTable({ cases, now, sorting, remember }: {
       cell: ({ row }) => <span title={row.original.service_code ?? undefined}>{caseService(row.original)}</span>,
     },
     {
-      accessorKey: "urgency", header: "Urgency",
-      cell: ({ row }) => <Badge value={row.original.urgency} fallback="Pending" />,
+      id: "urgency", header: "Urgency", accessorFn: item => item.urgency_review ?? item.urgency,
+      cell: ({ row }) => <Badge value={row.original.urgency_review ?? row.original.urgency} fallback="Pending" />,
     },
     {
       id: "deadline", header: "Decision deadline", accessorFn: (entry) => deadline(entry.due_at),
@@ -229,7 +229,8 @@ export default function Queue() {
     (!actionable || reviewAction(entry, session)) &&
     [entry.external_id, entry.id, caseReference(entry), entry.service_code, caseService(entry)]
       .some((value) => value?.toLowerCase().includes(lookup)) &&
-    (urgency === "all" || (urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
+    (urgency === "all" || (entry.urgency_review ? urgency === "unverified"
+      : urgency === "expedited" ? isExpedited(entry) : entry.urgency === urgency)) &&
     (status === "all" || entry.status === status)
   )).sort((a, b) => inbox ? 0 : Number(isOpen(b)) - Number(isOpen(a)) || deadline(a.due_at) - deadline(b.due_at));
 
@@ -307,6 +308,7 @@ export default function Queue() {
                 <span className="sr-only">Urgency</span>
                 <select value={urgency} onChange={(event) => setUrgency(event.target.value)}>
                   <option value="all">All urgency levels</option><option value="expedited">Expedited</option><option value="standard">Standard</option>
+                  <option value="unverified">Unverified urgency</option>
                 </select>
               </label>
               <label>

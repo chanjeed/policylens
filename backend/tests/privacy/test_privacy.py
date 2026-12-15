@@ -98,7 +98,12 @@ def test_unrelated_embedding_error_is_not_split(monkeypatch):
     assert model.total_calls == 1
 
 
-def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
+def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch, sessions, exporter, caplog):
+    from sqlalchemy import select
+    from app.database.models import Audit
+    from app.workers.model_audit import audit_model_call
+
+    caplog.set_level("INFO")
     captured = []
     audits = []
     timeouts = []
@@ -150,6 +155,17 @@ def test_model_transports_and_audits_never_see_direct_identifiers(monkeypatch):
         assert identifier not in json.dumps(captured)
         assert identifier not in json.dumps(audits)
     assert {event["stage"] for event in audits} == {"generation", "embedding"}
+    for event in audits:
+        audit_model_call(sessions, event, case_id="synthetic", job_id="ocr-test")
+    with sessions() as db:
+        records = db.scalars(select(Audit).where(Audit.action == "model_call")).all()
+        assert len(records) == 2
+        assert all(row.actor_role == "system" and row.outcome == "recorded" for row in records)
+        saved = json.dumps([row.details for row in records])
+    traces = [span.to_json() for span in exporter.get_finished_spans()]
+    assert traces
+    for sink in (saved, caplog.text, *traces):
+        assert not any(marker in sink for marker in (MEMBER, NAME, EMAIL, PHONE, "1975-01-15"))
 
 
 @pytest.mark.parametrize("instruction", [False, True])

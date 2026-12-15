@@ -8,6 +8,14 @@ from .clinical_rules import check_evidence as _check_evidence  # Re-exported by 
 from .evidence import PathOutcome, validate_path
 
 MIN_FIELD_CONFIDENCE = 0.82
+MIN_EXPEDITED_CONFIDENCE = 0.85
+
+
+def field_threshold(field: str, value: object) -> float:
+    """Require review whenever an expedited reading cannot set a confirmed deadline."""
+    if field == "urgency" and value in ("urgent", "expedited"):
+        return MIN_EXPEDITED_CONFIDENCE
+    return MIN_FIELD_CONFIDENCE
 
 
 def _select_outcome(outcomes: list[PathOutcome]) -> PathOutcome:
@@ -67,7 +75,8 @@ def initial_review(
     missing.discard("applicable_policy")
     for field, data in extracted.items():
         if isinstance(data, dict):
-            if data.get("value") is not None and float(data.get("confidence") or 0) >= MIN_FIELD_CONFIDENCE:
+            threshold = field_threshold(field, data.get("value"))
+            if data.get("value") is not None and float(data.get("confidence") or 0) >= threshold:
                 missing.discard(field)
             elif data.get("value") is not None:
                 flags.add("low_confidence_" + field)

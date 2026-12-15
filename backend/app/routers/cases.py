@@ -3,7 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter
-from sqlalchemy import case as sql_case, select
+from sqlalchemy import case as sql_case, literal, select
 
 from app.core.errors import WorkflowError
 from app.services.cases import analysis_jobs, assignments
@@ -11,7 +11,8 @@ from app.schemas.review import CaseAssignment
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
 from app.schemas import AnalysisRetry
-from app.database.models import Case, InformationRequest
+from app.database.models import Analysis, Case, Document, InformationRequest
+from app.presenters.fields import urgency_review
 from .shared import require_capability, require_case
 
 
@@ -70,8 +71,14 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False,
         query = query.order_by(
             sql_case((Case.status.in_(FINAL_STATUSES), 1), else_=0), Case.deadline_at, Case.received_at, Case.id,
         ).limit(100)
+    reading, has_fax = literal(None), literal(False)
+    if principal.role != "provider":
+        reading = select(Analysis.result["extracted"]["urgency"]).where(
+            Analysis.case_id == Case.id, Analysis.document_version == Case.document_version,
+        ).scalar_subquery()
+        has_fax = select(Document.id).where(Document.case_id == Case.id, Document.kind == "fax").exists()
     results = []
-    for item, due_at, sent_at in db.execute(query):
+    for item, due_at, sent_at, field, fax in db.execute(query.add_columns(reading, has_fax)):
         summary = case_summary(item)
         if principal.role != "provider":
             summary["assigned_to"] = item.assigned_to
@@ -82,6 +89,12 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False,
         elif (due_at and not principal.provider_id
               and item.status not in FINAL_STATUSES | {"awaiting_second_review"}):
             summary["reason"] = "Review the information request draft."
+        verification = urgency_review(item, field, fax)
+        if verification:
+            summary["urgency_review"] = verification
+            if principal.role == "intake" and item.status == "needs_review":
+                notice = "Verify possible expedited urgency." if verification == "possible_expedited" else "Verify urgency."
+                summary["reason"] = f"{notice} {summary['reason']}"
         results.append(summary)
     record(db, principal, "queue_view", "allowed", details={"case_count": len(results)})
     return {"cases": results}

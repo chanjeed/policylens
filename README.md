@@ -17,6 +17,8 @@ For local tracing of policy extraction, case analysis, retrieval, embeddings and
 
 For queue health, recent analysis outcomes and deadline risk, open **System Admin → Policy library → Operations**. See the [dashboard guide (日本語)](docs/operations.md) for metric definitions and recovery checks.
 
+For evaluation history and physician feedback, apply migrations through `0013_decision_feedback` and open **Operations → AI Quality**. [Import baseline and candidate reports](backend/evals/README.md#compare-runs-in-operations) to see the safety gate and comparison warnings. Physicians can classify a final signature and review a matching fictional example. [Evaluate accepted examples locally](backend/evals/README.md#evaluate-reviewed-feedback-separately) separately from the fixed 200 cases.
+
 Use Python 3, Bash, OpenSSL and Docker Compose v2. The local check used Docker Desktop with 12 GB allocated and one active 7B model. If Ollama reports insufficient free memory, unload idle models in other test projects before retrying. The check reused cached model weights with a fresh database.
 
 Use Docker with Compose, and work from the repository root. Building the images and provisioning the model weights require access to the configured package and image registries. Once those dependencies are available locally, run:
@@ -78,6 +80,8 @@ Only for a disposable evaluation database, run `docker compose run --rm --no-dep
 4. In **Reviewer Notes**, add a handoff such as “Please check the treatment dates on page 3.” Switch to **Physician**, reopen the same case and verify the author, role and time. Add a follow-up to clarify or correct an earlier note. Notes are append-only and stay out of AI input and outbound notices.
 5. As **Physician**, reveal identifiers or record a final decision where entitled. Enter the decision reason separately. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
 
+A **Nurse** may explicitly approve an eligible request after reviewing all citations. Check the reason shown if approval is unavailable. Overrides, denials, partial approvals and high-cost sign-offs require a physician. [ADR 9](docs/adr/0009-nurse-approval.md) describes the checks and the future option of automated approval.
+
 Provider scope is enforced by the API. The demo has a second provider and a second physician account for controlled access and second-review checks. The clinical deficiency text is a draft. Eligibility and outbound notice delivery are simulated, and the FAX interface is a PDF upload.
 
 ## Backend layout
@@ -86,7 +90,7 @@ For a client walkthrough, open the [Japanese backend guide](docs/backend/README.
 
 The API and worker still start with `app.main:app` and `python -m app.worker`. From `backend/`, use `python -m app.cli.policy_seed --help` and `python -m app.observability.resource_monitor --help` for the relocated management commands.
 
-API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Start in [app/workflows](backend/app/workflows) for intake, analysis, physician sign-off, policy extraction and case Copilot. Each workflow sequences the steps and handles branches. Domain rules live in `app.services`, and Copilot tools live in `app.agents.copilot`. Existing service imports remain available. Database models and sessions live under `app.database`. Tests follow the same feature groups.
+API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Start in [app/workflows](backend/app/workflows) for intake, analysis, reviewer sign-off, policy extraction and case Copilot. Each workflow sequences the steps and handles branches. Domain rules live in `app.services`, and Copilot tools live in `app.agents.copilot`. Existing service imports remain available. Database models and sessions live under `app.database`. Tests follow the same feature groups.
 
 ## Implementation and verification
 

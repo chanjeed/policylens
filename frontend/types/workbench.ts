@@ -9,7 +9,17 @@ export const accounts = [
 ] as const;
 
 export type Account = typeof accounts[number]["id"];
-export type Capability = "intake" | "upload" | "review_documents" | "decide" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
+
+export const feedbackCategories = {
+  missing_evidence: "Missing clinical evidence",
+  policy_interpretation: "Policy interpretation",
+  criterion_assessment: "Criterion assessment",
+  additional_documentation: "Additional documentation",
+  clinical_judgment: "Clinical judgment",
+  other: "Other",
+} as const;
+
+export type Capability = "intake" | "upload" | "review_documents" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
 
 export interface Session {
   account: Account;
@@ -84,6 +94,7 @@ export interface ReviewCase {
   duplicate_candidates?: string[];
   status: string;
   urgency?: string | null;
+  urgency_review?: "possible_expedited" | "needs_review" | "pending" | "not_detected";
   due_at?: string | null;
   received_at: string;
   patient_context?: {
@@ -114,6 +125,7 @@ export interface ReviewCase {
   ai_recommendation?: string | null;
   clinical_summary?: Citation[];
   final_decision?: string | null;
+  nurse_approval_blocker?: string | null;
   second_review_pending?: boolean;
   missing_fields?: string[];
   intake_review_fields?: string[];

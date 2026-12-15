@@ -1,5 +1,11 @@
 # PolicyLens architecture
 
+ADR 9 allows nurses to sign only eligible full approvals on the current document version. The server rechecks eligibility when signing. Physicians retain overrides, denials, partial approvals and high-cost reviews. System approval is a future option only.
+
+Migration 0013_decision_feedback snapshots recommendations at signing. Only confirmed coded decisions create candidates. Physicians review packaged synthetic examples and bind acceptance to a digest. The local --feedback cohort checks accepted IDs and content again at evaluation and import. Administrative feedback counts cover final signatures on current document versions independently of the selected quality run.
+
+Synthetic quality runs are registered explicitly through app.cli.import_quality after evals.run_quality. The quality_runs table (0012_quality_runs) stores aggregate metrics and an optional baseline comparison. The systemadmin-only GET /api/operations/quality reads this history for Operations → AI Quality without running inference. Keep raw traces and clinical documents out of the history.
+
 Copilot supports one request-scoped SDK planner with dynamic read tools (POLICYLENS_COPILOT_ENGINE=agents_sdk, default legacy). The SDK returns validated selections only. Existing local services execute queries and recheck session and data versions. POST streaming routes expose progress and a verified result. Preserve private, no-store, no-transform for SSE in the API middleware.
 
 The optional Compose fax profile polls a local synthetic inbox and submits PDFs via the demo session and existing FAX endpoint. The watcher has no database credentials. API acceptance is separate from asynchronous worker completion.

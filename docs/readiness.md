@@ -2,6 +2,29 @@
 
 This release candidate is evaluated using public and synthetic fixtures. The [milestone record](milestones.md) describes the checks with evidence. The [release evidence instructions](release-evidence.md) describe the checks to run on a provisioned environment.
 
+## Issue #3 dependency review (2026-12-15)
+
+**Release remains blocked.** The [candidate inventory](evidence/issue-3-fac60ac.json) pins the default Compose input, dependency manifests, Dockerfiles and both Linux arm64 image IDs to `fac60ac934d24dfad773526a711d86db5c625265`. Both builds used a Git archive of that revision, the tag `issue3-fac60ac` and a verified revision label. The Compose hash covers the tracked file as required by the M20 check. It excludes runtime overrides.
+
+With networking disabled, `dpkg-query` confirmed the same package and version for all 81 archived API rows (30 packages) and 9 frontend rows (9 packages). No version change establishes a fix for any row. The API passed `pip check`, which tests dependency consistency. Current advisory counts for the images and lockfile remain unknown. The M20 profiles do not match this configuration.
+
+The [M26 register](evidence/issue-3-m26.csv) covers the 90 package matches from the [archived image IDs](evidence/m27-scope.json). All were Debian packages. The reports listed no fixed version for these rows at scan time. This does not establish current patch availability or runtime impact. The old lockfile result applies only to that check. The backend dependency manifest has since added the Agents SDK, OpenTelemetry and requests. Both Docker builds depend on mutable base tags. No prior VEX decision has been extended.
+
+### Candidate impact review
+
+The [row-by-row review](evidence/issue-3-m26.csv) joins the historical package rows to the pinned candidate by service, package and installed version. The first seven fields describe M26. The remaining fields record the candidate review. Each CVE belongs to one evidence group. No row has been dismissed or confirmed fixed.
+
+| Candidate evidence | CVEs | Package rows | Interpretation |
+| --- | ---: | ---: | --- |
+| file_absent | 5 | 10 | Named component files were absent from the inspected paths. Confirm vendor packaging and scope before excluding them. |
+| configuration | 18 | 57 | Default settings support part of the previous rationale. Deployment overrides and remaining assumptions need review. |
+| pending | 14 | 23 | Current evidence is insufficient to carry forward the earlier rationale. Prioritize these reviews. |
+| Total | 37 | 90 | All remain open. Current advisory totals are unknown. |
+
+Both pinned images ran read-only with networking disabled as their default users (API UID 999, frontend UID 1000). The filename check included symlinks under /usr, /opt and the service directory (/workspace or /app). The final inventory covered 18,609 API entries and 5,381 frontend entries without errors. A wider pass had a read error per image and was excluded. Filename checks cannot rule out bundled or renamed code. The configuration review used [Compose](../compose.yaml), [OCR settings](../backend/app/libs/ocr.py), and ownership and mode checks on the API image. [M20 statements](../ops/m20.openvex.json) supplied historical review questions only.
+
+Platform owns image provenance and rebuild evidence. Security reviews package status, backports and residual impact with Platform. These are the existing risk register roles. Individual assignments remain unconfirmed. Keep each historical row unresolved until the candidate image IDs, resolved configuration, package inventory and corresponding advisory reports establish whether it still applies. Record evidence for each disposition and obtain human approval for any accepted risk.
+
 ## Capability scope
 
 **Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16) and hosted CI and staging remain deferred (M19–22). The [M26 rebuild](evidence/m27-scope.json) has 90 unresolved dependency detections. Its image IDs and Compose hash are outside the two configurations covered by M20. For reproduction, use the [setup and demo](../README.md), [checks by milestone](milestones.md) and [release procedure](release-evidence.md).

@@ -22,6 +22,7 @@ import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
 import ReviewerNotes from "./reviewer-notes";
 import CaseAssignment from "./case-assignment";
+import EvaluationCandidate from "./evaluation-candidate";
 import "./review-panels.css";
 
 const tabs = [
@@ -35,6 +36,7 @@ const tabs = [
 type Tab = typeof tabs[number]["id"];
 
 interface Field {
+  needsReview?: boolean;
   name: string;
   value: string;
   confidence: number | null;
@@ -51,7 +53,7 @@ function displayFields(fields: ReviewCase["fields"]): Field[] {
   return Object.entries(fields ?? {}).map(([name, raw]) => {
     if (raw && typeof raw === "object" && !Array.isArray(raw) && "value" in raw) {
       const confidence = "confidence" in raw && typeof raw.confidence === "number" ? raw.confidence : null;
-      return { name, value: displayValue(raw.value), confidence };
+      return { name, value: displayValue(raw.value), confidence, needsReview: "needs_review" in raw && raw.needs_review === true };
     }
     return { name, value: displayValue(raw), confidence: null };
   });
@@ -168,7 +170,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
               <div key={field.name}>
                 <dt>{label(field.name)}</dt>
                 <dd>{field.value}{fieldPreview(field.name)}</dd>
-                {field.confidence !== null && <small className={field.confidence < .8 ? "deadline-risk" : "muted"}>{Math.round(field.confidence * 100)}% confidence{field.confidence < .8 ? " · review" : ""}</small>}
+                {field.confidence !== null && <small className={field.needsReview ? "deadline-risk" : "muted"}>{Math.round(field.confidence * 100)}% confidence{field.needsReview ? " · review" : ""}</small>}
               </div>
             ))}
           </dl>}
@@ -458,7 +460,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const canUseNotes = isReviewer(session);
   const closed = entry ? closedStatuses.has(entry.status) || Boolean(entry.final_decision) : false;
   const editable = !closed && entry?.status !== "pended_info";
-  const canDecide = session.role === "physician" && session.capabilities.includes("decide") && editable;
+  const physician = session.role === "physician" && session.capabilities.includes("decide");
+  const nurse = session.role === "nurse" && canReview && session.capabilities.includes("approve_clear");
+  const canDecide = (physician && editable) || (nurse && !closed);
   const canUpload = session.capabilities.includes("upload") && editable;
   const canCorrect = session.role === "intake" && editable;
 
@@ -506,7 +510,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <p>{caseService(entry)}</p>
         </div>
         <div className="case-timing">
-          <div><Badge value={entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>
+          <div><Badge value={entry.urgency_review ?? entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>
           <span><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
         </div>
       </section>
@@ -525,6 +529,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         </section>
       )}
       {canCorrect && !!entry.duplicate_candidates?.length && <DuplicateReview key={entry.id} entry={entry} />}
+      {physician && canReview && entry.final_decision && !entry.second_review_pending &&
+        <EvaluationCandidate key={`${session.account}-${entry.id}-${entry.document_version}`}
+          account={session.account} entry={entry} />}
       <div className="tab-row" role="group" aria-label="Case panels">
         {tabs.filter(({ id }) => (id !== "evidence" || canReview) && (id !== "notes" || canUseNotes)).map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => {
@@ -608,7 +615,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 />
               </section>
             )}
-            {canDecide && <DecisionForm entry={entry} onComplete={() => void query.refetch()} />}
+            {canDecide && <DecisionForm key={`${session.account}-${entry.id}-${entry.document_version}-${entry.second_review_pending}`}
+              entry={entry} nurse={nurse} onComplete={() => void query.refetch()} />}
           </Panel>
         )}
       </Group>

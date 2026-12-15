@@ -1,6 +1,25 @@
 from evals.run_fax_quality import score
 
 
+def test_holdout_excludes_all_pilot_links(tmp_path):
+    import json
+    from evals.run_extraction import cohort_samples
+
+    keys = ("packet_id", "synthea_patient_id", "encounter_id", "source_note_id")
+    pilot = dict.fromkeys(keys, "pilot")
+    independent = dict.fromkeys(keys, "independent") | {"specialty": "radiology"}
+    rows = [independent | {key: "pilot"} for key in keys] + [independent]
+    for folder, items in (("pilot", [pilot]), ("packets", rows)):
+        root = tmp_path / "fax_packets" / folder
+        root.mkdir(parents=True)
+        (root / "manifest.jsonl").write_text("\n".join(map(json.dumps, items)))
+    encounters = tmp_path / "member_history" / "csv"
+    encounters.mkdir(parents=True)
+    (encounters / "encounters.csv").write_text("Id,START\nindependent,2026-01-01\n")
+    samples = cohort_samples(tmp_path, holdout=True)
+    assert [packet for packet, _, _ in samples] == ["independent"]
+
+
 def test_urgency_reading_is_distinct_from_deadline_and_review():
     samples = [(key, {"urgency": "expedited"}) for key in (b"low", b"gap", b"high", b"wrong", b"absent")]
 
@@ -18,7 +37,7 @@ def test_urgency_reading_is_distinct_from_deadline_and_review():
         "expedited": 5, "read_standard": 1, "unread": 1, "remained_standard": 4,
     }
     fields = report["fields"]["urgency"]
-    assert fields["low"] == fields["flagged"] == 1
+    assert fields["low"] == fields["flagged"] == 2
     assert fields["correct"] == 3 and fields["gap_pp"] == -30
 
 

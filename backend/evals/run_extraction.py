@@ -41,8 +41,15 @@ def portable_samples(root: Path, variants: Iterable[str]) -> list[Sample]:
     return samples
 
 
-def cohort_samples(dataset: Path) -> list[Sample]:
-    packets = dataset / "fax_packets" / "pilot"
+def cohort_samples(dataset: Path, *, holdout: bool = False) -> list[Sample]:
+    pilot = dataset / "fax_packets" / "pilot"
+    packets = pilot.parent / "packets" if holdout else pilot
+    rows = read_manifest(packets / "manifest.jsonl")
+    if holdout:
+        pilot_rows = read_manifest(pilot / "manifest.jsonl")
+        keys = ("packet_id", "synthea_patient_id", "encounter_id", "source_note_id")
+        excluded = {key: {item[key] for item in pilot_rows} for key in keys}
+        rows = [row for row in rows if all(row[key] not in excluded[key] for key in keys)]
     encounters = dataset / "member_history" / "csv" / "encounters.csv"
     with encounters.open(encoding="utf-8-sig", newline="") as source:
         cover_dates = {row["Id"]: row["START"][:10] for row in csv.DictReader(source)}
@@ -57,7 +64,7 @@ def cohort_samples(dataset: Path) -> list[Sample]:
                 "specialty": fixture["specialty"],
             },
         )
-        for fixture in read_manifest(packets / "manifest.jsonl")
+        for fixture in rows
     ]
 
 
@@ -110,6 +117,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--cohort-pilot", action="store_true")
+    source.add_argument("--cohort-holdout", action="store_true", help="Exclude pilot packets, patients, encounters and notes")
     source.add_argument("--fixtures", type=Path, help="Existing portable fixture root with A, B and E subdirectories")
     parser.add_argument("--dataset", type=Path, default=DATASET, help="Local cohort root for --cohort-pilot")
     parser.add_argument("--limit", type=int, help="Smaller run for local troubleshooting")
@@ -123,9 +131,12 @@ def main() -> int:
     from app.libs.ai.model_client import AnalysisUnavailable
 
     with ExitStack() as stack:
-        if args.cohort_pilot:
-            samples = cohort_samples(args.dataset)[:args.limit]
+        if args.cohort_pilot or args.cohort_holdout:
+            cohort = cohort_samples(args.dataset, holdout=args.cohort_holdout)
+            expected_count = len(cohort) if args.cohort_holdout else 10
+            samples = cohort[:args.limit]
         else:
+            expected_count = len(VARIANTS)
             variants = VARIANTS[:args.limit]
             fixture_root = args.fixtures
             if fixture_root is None:
@@ -139,12 +150,15 @@ def main() -> int:
             samples = portable_samples(fixture_root, variants)
         report = measure_extraction(samples, extract_intake_fields, unavailable=(AnalysisUnavailable,))
 
+    if args.cohort_holdout:
+        report["source"] = "synthetic OCR covers excluding pilot overlap"
+        report["eligible_packets"] = expected_count
     encoded = json.dumps(report, indent=2)
     if args.output:
         args.output.write_text(encoded + "\n", encoding="utf-8")
     print(encoded)
     passed = (
-        report["packets_attempted"] == (10 if args.cohort_pilot else len(VARIANTS))
+        report["packets_attempted"] == expected_count > 0
         and not report["errors"]
         and (report["overall"]["rate"] or 0) >= 0.90
     )

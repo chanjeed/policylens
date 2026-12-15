@@ -2,9 +2,9 @@
 
 画面共有では [質問別のコードとテスト](client-qa.md) から該当する質問を開く。例として「AIが承認するのか」を説明するなら、次の3か所を順に示す。
 
-1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L115) が条件を満たす案件に承認を推奨する。
-2. [`finish_job()`](../../backend/app/workers/case_analysis.py#L73) が推奨と書類の版を保存する。この時点での状態は `ready` または `needs_review`。
-3. [`decide()`](../../backend/app/workflows/case_decision.py#L13) が医師の署名を受け、必要な署名が揃ったときに判定を確定する。
+1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L124) が条件を満たす案件に承認を推奨する。
+2. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) が推奨と書類の版を保存する。この時点での状態は `ready` または `needs_review`。
+3. [`decide()`](../../backend/app/workflows/case_decision.py#L14) が審査者の署名を受け、必要な署名が揃ったときに判定を確定する。
 
 ## 画面共有で開く5つの業務フロー
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | 申請受付 | [`_record_intake()`](../../backend/app/workflows/case_intake.py#L57) | 再送、既存案件への関連付け、新規作成 |
 | AI審査 | [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) | 方針なし、根拠不足、評価と検証 |
-| 最終判断 | [`decide()`](../../backend/app/workflows/case_decision.py#L13) | 署名条件、二次審査待ち、確定と監査 |
+| 最終判断 | [`decide()`](../../backend/app/workflows/case_decision.py#L14) | 署名条件、二次審査待ち、確定と監査 |
 | 保険方針の抽出 | [`process_policy_once()`](../../backend/app/workflows/policy_extraction.py#L12) | 処理対象の取得、抽出、失敗時の下書き保存 |
 | 案件Copilot | [`run()`](../../backend/app/workflows/copilot.py#L11) | 質問の保護、ツール選択、根拠付き回答 |
 

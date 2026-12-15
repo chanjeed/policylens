@@ -11,6 +11,7 @@ from app.workers.processor import claim_job, finish_job, process_once, requeue_f
 from app.core.errors import WorkflowError
 from app.core.time import utc
 from app.services.cases.decisions import decide
+from app.services.cases.decision_rules import _requires_second_review
 from app.services.cases.documents import add_document
 from app.services.cases.intake import correct_intake, intake_fax, intake_json
 
@@ -136,7 +137,8 @@ def test_model_audit_keeps_only_allowed_metadata_when_analysis_fails(sessions):
 
 
 @pytest.mark.parametrize("confidence, accepted, expedited", [
-    (0.81, False, False), (0.82, True, False), (0.84, True, False), (0.85, True, True),
+    (0.819, False, False), (0.82, True, False), (0.821, True, False),
+    (0.849, True, False), (0.85, True, True), (0.851, True, True),
 ])
 def test_extracted_fields_and_urgency_have_distinct_thresholds(sessions, confidence, accepted, expedited):
     with sessions.begin() as db:
@@ -152,12 +154,25 @@ def test_extracted_fields_and_urgency_have_distinct_thresholds(sessions, confide
     }, documents=[])
     assert ("member_id" not in result["missing_fields"]) == accepted
     assert ("low_confidence_member_id" not in result["review_flags"]) == accepted
+    assert ("low_confidence_urgency" in result["review_flags"]) == (not expedited)
     with sessions.begin() as db:
         finish_job(db, job_id, token, result)
         updated = db.get(Case, case.id)
         assert updated.member_id == ("SYN-01" if accepted else None)
         assert updated.urgency == ("expedited" if expedited else "standard")
         assert utc(updated.deadline_at) - utc(updated.received_at) == timedelta(hours=72 if expedited else 168)
+
+
+def test_demo_costs_are_opt_in_and_replaceable(monkeypatch):
+    case = Case(service_code="SYN-SVC-003", estimated_cost=100)
+    monkeypatch.delenv("POLICYLENS_SERVICE_COSTS", raising=False)
+    monkeypatch.setenv("POLICYLENS_HIGH_COST_THRESHOLD", "10000")
+    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "0")
+    assert not _requires_second_review(case)
+    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "1")
+    assert _requires_second_review(case)
+    monkeypatch.setenv("POLICYLENS_SERVICE_COSTS", '{"SYN-SVC-003": 500}')
+    assert not _requires_second_review(case)
 
 
 def test_high_cost_case_needs_distinct_physicians_on_current_version(sessions, monkeypatch):

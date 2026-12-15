@@ -1,6 +1,6 @@
 # PolicyLens API エンドポイントガイド
 
-PolicyLens の FastAPI 実装を対象に、申請の受付から医師の最終判断までを説明する。例はすべてローカルの合成データ用。実際の患者情報は使用しない。
+PolicyLens の FastAPI 実装を対象に、申請の受付から審査者の最終判断までを説明する。例はすべてローカルの合成データ用。実際の患者情報は使用しない。
 
 - [最初に試す操作](#最初に試す操作)
 - [エンドポイントと権限の一覧](#エンドポイントと権限の一覧)
@@ -87,16 +87,19 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | POST | `/api/session` | 200 | デモアカウントでログイン。Cookieを設定 |
 | GET | `/api/session` | 200 | 現在のアカウント、ロール、権限を確認。認証必須 |
 | DELETE | `/api/session` | 200 | ログアウト。有効なセッションの場合は同じデモアカウントの全セッションが失効 |
+| GET | `/api/operations/quality` | 200 | System Admin 専用。合成評価の履歴・選択結果・比較を取得。任意の `run_id` で実行を指定 |
 
 `GET /api/health` の例は `{"status":"ok","demo_accounts":true}`。ワーカーの稼働、OCRの成否、モデルの疎通はこの応答では分からない。
 
 `POST /api/session` の入力は `{"account":"nurse"}`。デモ認証は `POLICYLENS_DEMO_ACCOUNTS=1` のときに有効。セッションは有効期間8時間の署名付きHttpOnly Cookieで、サーバー側でも失効を検査する。Cookieの値をログや共有資料に残さない。
 
+`GET /api/operations/quality` は `history`（最新20件）、`selected`（選択した評価）、`comparison`（取込時に指定した比較元との差分）を返す。未登録なら空配列と2つの null を返す。評価はこのAPIから起動できない。登録は[評価手順](../backend/evals/README.md)を参照。
+
 ```json
 {
   "account": "nurse",
   "role": "nurse",
-  "capabilities": ["upload", "review_documents", "copilot"]
+  "capabilities": ["upload", "review_documents", "copilot", "retry_analysis", "approve_clear"]
 }
 ```
 
@@ -104,7 +107,7 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 |---|---|---|
 | 提供者 | `provider`、`other-provider` | それぞれ `provider-demo`、`provider-other` に限定 |
 | 受付 | `intake` | 受付情報を訂正できる |
-| 看護師 | `nurse` | マスク済み資料と基準を確認できる |
+| 看護師 | `nurse` | マスク済み資料と基準を確認し、条件を満たす場合のみ承認できる |
 | 医師 | `physician`、`second-physician` | どちらも医師ロール。別アカウントで第二審査を行える |
 | システム管理者 | `systemadmin` | 共通方針の管理専用。案件・受付APIは利用不可 |
 
@@ -160,7 +163,9 @@ with httpx.Client(base_url=base, timeout=30, trust_env=False) as api:
 | GET | `/api/cases/{case_id}/tools/{tool}` | 200 | × | × | ○ | ○ | 参照ツールを呼び出す |
 | POST | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 案件や迅速期限について質問する |
 | GET | `/api/cases/{case_id}/copilot` | 200 | × | × | ○ | ○ | 自分の質問意図の履歴を確認する |
-| POST | `/api/cases/{case_id}/decisions` | 200 | × | × | × | ○ | 医師の判断を記録する |
+| POST | `/api/cases/{case_id}/decisions` | 200 | × | × | 条件付き | ○ | 看護師は対象案件の承認のみ |
+| GET | `/api/cases/{case_id}/feedback` | 200 | × | × | × | ○ | 確定署名に対応する候補と選択可能な合成例を取得する |
+| POST | `/api/cases/{case_id}/feedback/{decision_id}` | 200 | × | × | × | ○ | 評価候補の選択、見送り、専門家確認後の採用を記録する |
 | GET | `/api/cases/{case_id}/audit` | 200 | × | × | ○ | ○ | 案件の監査イベントを取得する |
 
 ## 受付と重複処理
@@ -401,7 +406,13 @@ Ollama の Function Calling で案件概要、提出履歴、資格確認（模�
 
 ## 最終判断と監査
 
-**判断の送信は案件の状態を変更する。** 動作確認では合成の練習用案件を使う。AIの推奨と医師の確定結果は別の項目で管理される。
+署名に任意の `feedback_code` を指定できる。値は `missing_evidence`、`policy_interpretation`、`criterion_assessment`、`additional_documentation`、`clinical_judgment`、`other`。既存の理由入力と署名条件は維持する。
+
+閲覧・判断権限がある医師が `GET /api/cases/{case_id}/feedback` で候補を取得する。候補がなければ `candidate` は null。候補の `decision_id` 宛てに最新の `document_version` と `status` をPOSTする。`pending` から `selected` または `dismissed` へ、`selected` から `accepted` または `dismissed` へ進む。採用時だけ、確認した合成例の `case_id` と `digest` を `synthetic_id` と `fixture_digest` に指定する。版・状態の競合は409。再取得して内容を再確認する。採用と見送りは終端で、元の医師判断は変更しない。
+
+管理者用 `GET /api/operations/quality` の `feedback` は確定件数 total、推奨と判断の組合せ matrix、理由別件数 reasons、候補状態別件数 candidates を返す。選択した評価履歴とは独立している。
+
+**判断の送信は案件の状態を変更する。** 動作確認では合成の練習用案件を使う。AIの推奨と審査者の確定結果は別の項目で管理される。
 
 `POST /api/cases/{case_id}/decisions` の入力例。版番号は必ず対象案件の最新値に置き換える。
 
@@ -413,7 +424,8 @@ Ollama の Function Calling で案件概要、提出履歴、資格確認（模�
 }
 ```
 
-- `outcome` は `approved`、`denied`、`partial`。AIが承認推奨で医師も承認するときに限り理由を省略できる。理由を指定する場合は8〜3,000文字。
+- `outcome` は `approved`、`denied`、`partial`。AIが承認推奨で審査者も承認するときに限り理由を省略できる。理由を指定する場合は8〜3,000文字。
+- 看護師は `approved` のみ送信できる。案件詳細の `nurse_approval_blocker` は承認可能なら `null`、それ以外は承認できない理由を示す。API は送信時にも [署名条件](adr/0009-nurse-approval.md) を検証する。
 - 見積額と設定上のサービス費用の高い方が閾値以上なら、別の医師による同じ版・同じ判断での署名が必要。閾値は `POLICYLENS_HIGH_COST_THRESHOLD`、既定値は10,000。
 - 応答は案件詳細。最初の署名が200でも、`second_review_pending: true` なら未確定。確定後は `final_decision` を確認する。
 - `GET /api/cases/{case_id}/audit` は直近100件までの `events` を新しい順に返す。各項目の `event`、`at`、`account`、`role`、`outcome` を照合する。操作の拒否と医師による否認の判別には案件の `final_decision` も確認する。
@@ -426,6 +438,7 @@ Ollama の Function Calling で案件概要、提出履歴、資格確認（模�
 |---|---|---|
 | 401 | `session_required`、`account_unavailable` | ログイン状態、アカウントの失効、デモ認証の有効化を確認 |
 | 403 | `permission_required`、`intake_role_required`、`provider_scope_required` | ロールと提供者IDを確認 |
+| 403 | `nurse_approval_blocked` | 案件を再取得し、看護師向けの `nurse_approval_blocker` と最新版の資料を確認 |
 | 403 | `cross_origin_request` | 書き込み元のOriginと `POLICYLENS_ALLOWED_ORIGINS` を確認。Swagger UIで書き込みが拒否される場合は上のPython例を使う |
 | 404 | `case_not_found`、`document_not_found` | IDの種類と所属案件を確認。他の提供者の案件も404になる |
 | 409 | `submission_key_reused`、`case_already_decided` | 同一送信キーでの内容変更や、確定済み案件への更新を確認 |

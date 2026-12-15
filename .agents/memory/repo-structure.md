@@ -1,5 +1,7 @@
 # Repository structure
 
+dataset/synthetic_policies/evaluation/feedback/ holds fictional regression PDFs separately from the fixed Core and Edge attachments. The matching catalog is evaluation/feedback_cases.json. backend/app/services/feedback_fixtures.py validates it.
+
 backend/app/workflows/ contains case_intake.py, case_analysis.py, case_decision.py, policy_extraction.py and copilot.py. Start there for control flow. Case data changes and signature rules live in services/cases/intake_records.py and services/cases/decision_rules.py under backend/app/.
 
 docs/backend/ contains Japanese walkthroughs and a client QA index linking functions and tests. Under backend/app/services/, analysis/review.py aggregates outcomes from evidence.py, clinical_rules.py and numeric_rules.py. policies/extraction.py implements drafting strategies, verification.py checks source excerpts and extraction_job.py manages upload persistence. cases/intake_validation.py normalizes submissions. backend/app/agents/copilot/queue_filters.py scopes queue queries before aggregation.

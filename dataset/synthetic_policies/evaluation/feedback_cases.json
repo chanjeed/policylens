@@ -1,0 +1,40 @@
+[
+  {
+    "case_id": "CASE-FB-001",
+    "plan_id": "DEMO-HEALTH",
+    "service_code": "SYN-SVC-001",
+    "policy_id": "SYN-001",
+    "policy_version": "1",
+    "attachment": "evaluation/feedback/CASE-FB-001.pdf",
+    "expected_recommendation": "approve",
+    "expected_criteria": [
+      {
+        "criterion_id": "SYN-001-C1",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/feedback/CASE-FB-001.pdf",
+          "page": 1,
+          "excerpt": "Requested service: Lumbar MRI."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C2",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/feedback/CASE-FB-001.pdf",
+          "page": 1,
+          "excerpt": "Seven full weeks of conservative care were completed for the current episode."
+        }
+      },
+      {
+        "criterion_id": "SYN-001-C3",
+        "result": "met",
+        "citation": {
+          "path": "evaluation/feedback/CASE-FB-001.pdf",
+          "page": 1,
+          "excerpt": "Included supporting document: conservative care summary."
+        }
+      }
+    ]
+  }
+]

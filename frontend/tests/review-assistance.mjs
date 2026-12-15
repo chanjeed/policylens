@@ -16,8 +16,8 @@ try {
     id: "synthetic", status: "needs_review", urgency: "standard", document_version: 1,
     received_at: new Date().toISOString(), due_at: new Date(Date.now() + 7 * 86400000).toISOString(),
     fields: {
-      service_code: { value: "SYN-001", confidence: 0.79 },
-      urgency: { value: "standard", confidence: 0.8 },
+      service_code: { value: "SYN-001", confidence: 0.79, needs_review: true },
+      urgency: { value: "standard", confidence: 0.9 },
     },
     criteria: [{ criterion_id: "C1", status: "unclear", description: "Clinical exam" }],
     information_request_suggestions: [
@@ -57,6 +57,24 @@ try {
   await page.getByText("Case questions are available to clinical reviewers only.").waitFor();
   await button("Close Copilot").click();
 
+  entry.urgency_review = "not_detected";
+  entry.fields.urgency = { value: null, confidence: null, needs_review: true };
+  await page.reload();
+  await page.getByText("Not detected", { exact: true }).first().waitFor();
+  assert.equal(await page.getByText("Standard", { exact: true }).count(), 0);
+  entry.urgency_review = "possible_expedited";
+  entry.fields.urgency = { value: null, confidence: 0.83, needs_review: true };
+  await page.reload();
+  await button("Low confidence (2)").click();
+  await page.getByText(/Possible expedited request/).waitFor();
+  await button("Edit Urgency").click();
+  const urgency = page.getByLabel("Urgency", { exact: true });
+  assert.equal(await urgency.inputValue(), "");
+  assert(await button("Save changes").isDisabled());
+  await urgency.selectOption("standard");
+  assert(await button("Save changes").isEnabled());
+  await urgency.selectOption("expedited");
+  assert(await button("Save changes").isEnabled());
   role = "nurse";
   await page.reload();
   await page.getByText("0 of 1 selected", { exact: true }).waitFor();
@@ -92,7 +110,7 @@ try {
   await button("Ask copilot").click();
   await page.getByRole("log").getByText("Why?", { exact: true }).waitFor();
   await page.getByRole("log").getByText("AI assisted · OpenAI", { exact: true }).waitFor();
-  const timed = (id, hours) => ({ ...entry, id, urgency: "expedited",
+  const timed = (id, hours) => ({ ...entry, id, urgency: "expedited", urgency_review: undefined,
     due_at: new Date(Date.now() + hours * 3600000).toISOString() });
   const cases = [entry, timed("later", 25), timed("soon", 4), timed("late", -2),
     { ...timed("closed", -5), status: "approved" }];
@@ -142,6 +160,12 @@ try {
   });
   await button("Close Copilot").click();
   await page.getByRole("link", { name: "Review queue", exact: true }).first().click();
+  const urgencyFilter = page.getByRole("combobox", { name: "Urgency", exact: true });
+  await urgencyFilter.selectOption("unverified");
+  await page.getByText("Possible expedited", { exact: true }).first().waitFor();
+  await urgencyFilter.selectOption("standard");
+  assert.equal(await page.getByText("Possible expedited", { exact: true }).count(), 0);
+  await urgencyFilter.selectOption("all");
   await button("Request drafts").click();
   await page.getByText("No requests in this queue yet.").waitFor();
   const readsBeforeChat = queueReads.length;

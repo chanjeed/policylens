@@ -38,6 +38,13 @@ def test_assessment_requires_verified_documents_definition_and_ranked_passages()
         assert not provenance.trusted_case([{"id": "edge", "data": path.read_bytes()}], fixture, rules)
     published = replace(fixture, record_id="db-id", path="library/db-id")
     assert provenance.trusted_case([doc], published, rules)
+    reissue = replace(published, version="1-eval1215")
+    assert provenance.trusted_case([doc], reissue, rules)
+    assert not provenance.trusted_case([doc], replace(reissue, version="2"), rules)
+    assert not provenance.trusted_case([doc], replace(reissue, criteria=()), rules)
+    assert not provenance.trusted_case([doc], replace(reissue, record_id=None), rules)
+    assert not provenance.trusted_case([doc], reissue, [[replace(passage, text="edited")]])
+    assert not provenance.trusted_case([dict(doc, data=data + b"changed")], reissue, rules)
 
     changed = {**doc, "source": "synthetic", "data": data + b"unverified"}
     assert not provenance.trusted_case([doc, changed], published, rules)

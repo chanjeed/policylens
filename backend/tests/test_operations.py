@@ -1,13 +1,90 @@
 """System admin dashboard isolation, timing and failure semantics."""
 
 from datetime import timedelta
+import json
+from uuid import uuid4
 
 import httpx
 from fastapi.testclient import TestClient
+import pytest
 
-from app.database.models import Analysis, Audit, Case, Job, now
+from app.database.models import Analysis, Audit, Case, Job, QualityRun, now
 from app.main import app
 from app.services import operations
+
+
+def test_quality_history_is_admin_only_and_orders_by_evaluation(user, sessions):
+    url = "/api/operations/quality"
+    with TestClient(app) as anonymous:
+        assert anonymous.get(url).status_code == 401
+    assert user("nurse").get(url).status_code == 403
+    admin = user("systemadmin")
+    assert admin.get(url).json() == {
+        "history": [], "selected": None, "comparison": None,
+        "feedback": {"total": 0, "matrix": [], "reasons": {}, "candidates": {}},
+    }
+    assert admin.get(url, params={"run_id": "invalid"}).status_code == 422
+    assert admin.get(url, params={"run_id": str(uuid4())}).status_code == 404
+    ids = [str(uuid4()) for _ in range(21)]
+    with sessions.begin() as db:
+        assert db.query(Audit).filter_by(action="operations_access", outcome="denied").count() == 1
+        for days, run_id in enumerate(ids):
+            db.add(QualityRun(run_id=run_id, evaluated_at=now() - timedelta(days=days),
+                              summary={"run_id": run_id}))
+    response = admin.get(url)
+    assert "no-store" in response.headers["cache-control"]
+    assert [row["run_id"] for row in response.json()["history"]] == ids[:20]
+    assert response.json()["selected"]["run_id"] == ids[0]
+    assert admin.get(url, params={"run_id": ids[-1]}).json()["selected"]["run_id"] == ids[-1]
+
+
+def test_quality_import_preserves_only_aggregates(user, sessions):
+    from app.cli.import_quality import ImportConflict, import_report
+    from evals.run_quality import DATASET, measure_run
+
+    def analyze(*, audit, **kwargs):
+        audit({"stage": "generation", "provider": "ollama", "model": "qwen2.5:7b", "status": "complete"})
+        return {"recommendation": "manual_review"}
+
+    labels = json.loads((DATASET / "evaluation" / "labelled_cases.json").read_text())
+    run = measure_run(labels, DATASET, "fts", analyze)
+    run["private_text"] = "do not persist"
+    candidate = {**run, "run_id": str(uuid4())}
+    with sessions.begin() as db:
+        assert import_report(db, {"runs": [run]}) == 1
+        assert import_report(db, {"runs": [run]}) == 0
+        assert import_report(db, {"runs": [candidate]}, run["run_id"]) == 1
+        assert import_report(db, {"runs": [candidate]}, run["run_id"]) == 0
+        with pytest.raises(ImportConflict):
+            import_report(db, {"runs": [candidate]})
+        with pytest.raises(ImportConflict):
+            import_report(db, {"runs": [{**run, "case_p95_seconds": 1000}]})
+        with pytest.raises(ImportConflict):
+            import_report(db, {"runs": [candidate]}, str(uuid4()))
+        for row in db.query(QualityRun):
+            stored = json.dumps([row.summary, row.comparison])
+            for forbidden in ("decision_traces", "CASE-SYN-", "do not persist"):
+                assert forbidden not in stored
+    result = user("systemadmin").get("/api/operations/quality", params={"run_id": candidate["run_id"]}).json()
+    assert result["selected"]["gate"] == "fail"
+    assert result["comparison"]["baseline_id"] == run["run_id"]
+    assert result["comparison"]["status"] == "ok"
+
+
+def test_quality_import_incomplete_run_cannot_be_a_baseline(sessions):
+    from app.cli.import_quality import ImportConflict, import_report
+    from evals.run_quality import DATASET, measure_run
+
+    def fail(**kwargs):
+        raise RuntimeError("do not persist")
+
+    labels = json.loads((DATASET / "evaluation" / "labelled_cases.json").read_text())
+    failed = measure_run(labels[:1], DATASET, "fts", fail)
+    with sessions.begin() as db:
+        assert import_report(db, {"runs": [failed]}) == 1
+        with pytest.raises(ImportConflict):
+            import_report(db, {"runs": [{**failed, "run_id": str(uuid4())}]}, failed["run_id"])
+        assert db.query(QualityRun).one().summary["error_count"] == 1
 
 
 def test_generation_usage(user, sessions, monkeypatch):

@@ -14,7 +14,7 @@
 
 1. **検索範囲**　[`load_rules()`](../../backend/app/services/analysis/passages.py#L68) は同梱の合成方針ではPDF全体を文章に分割する。ライブラリの登録済み方針では、該当版の全審査基準が参照する引用ページと補足ページに絞る。
 2. **検索結果**　[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) が基準ごとに候補を順位付けする。登録済み方針では保存済みインデックスを優先し、利用できない場合にその場で検索する。インデックスの検索結果が空でも再検索はしない。
-3. **審査モデルへの入力**　[`_model_input()`](../../backend/app/services/analysis/assessment.py#L100) は各基準の引用・補足ページにある候補から上位2件までを方針の抜粋として渡す。代替条件がある場合は各条件の文を使う。[`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L137) は代替条件を同じバッチにまとめ、モデルが選んだ患者書類の参照番号を原文に戻す。
+3. **審査モデルへの入力**　[`_model_input()`](../../backend/app/services/analysis/assessment.py#L114) は各基準の引用・補足ページにある候補から上位2件までを方針の抜粋として渡す。代替条件がある場合は各条件の文を使う。[`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L151) は代替条件を同じバッチにまとめ、モデルが選んだ患者書類の参照番号を原文に戻す。 同一申請の継続ページにある臨床所見と添付の有無を別々に判定する。書類名から検査種別や部位を補わない。
 
 ## 3. なぜAIの「充足」がそのまま採用されないのか
 
@@ -22,7 +22,7 @@
 
 1. [`validate_path()`](../../backend/app/services/analysis/evidence.py#L21) は候補に存在する引用かを照合する。回答の重複・欠落、無効な引用は `unclear` になり、理由は区別して記録できる。
 2. [`evaluate_support()`](../../backend/app/services/analysis/clinical_rules.py#L16) は否定や矛盾を確認する。[`count_supported()`](../../backend/app/services/analysis/numeric_rules.py#L14) が数量の裏付けを確認できないと、判定は `unclear`、理由は `unsupported_count` になる。
-3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L22) は代替条件ごとの結果を集約する。一つでも充足すれば `met`、全て不充足なら `not_met`、残りは `unclear`。指定された場合に判定履歴へモデル回答、検証後の値、理由を追加する。
-4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L115) は基準が存在し、全て充足し、不足項目・確認フラグがなく、追加の臨床的裏付けも不要な場合に限り承認を推奨する。合成以外の方針には人による確認フラグが付く。
+3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L30) は代替条件ごとの結果を集約する。一つでも充足すれば `met`、全て不充足なら `not_met`、残りは `unclear`。指定された場合に判定履歴へモデル回答、検証後の値、理由を追加する。
+4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L124) は基準が存在し、全て充足し、不足項目・確認フラグがなく、追加の臨床的裏付けも不要な場合に限り承認を推奨する。合成以外の方針には人による確認フラグが付く。
 
-[医師の署名](case-lifecycle.md) ・ [質問別のコードとテスト](client-qa.md)
+[審査者の署名](case-lifecycle.md) ・ [質問別のコードとテスト](client-qa.md)

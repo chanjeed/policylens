@@ -7,13 +7,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.services.cases import content_match
+from app.services.cases.decision_rules import nurse_approval_blocker
 from app.services.patient_context import patient_context
 from app.services.auth import Principal, demo_fax_preview_enabled
 from app.database.models import Case, Document, Job
 from ..privacy import known_identifiers
 from app.services.information_requests.suggestions import request_suggestions
 from .common import FINAL_STATUSES, redact, utc
-from .fields import DOCUMENT_FIELDS, VISIBLE_GAPS, field_projection
+from .fields import DOCUMENT_FIELDS, VISIBLE_GAPS, field_projection, urgency_review
 from .information_requests import exchanges
 from .policy_diagnostic import policy_diagnostic
 from .review import active_analysis, review_projection
@@ -122,6 +123,14 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     documents = db.execute(select(Document.id, Document.version, Document.kind).where(Document.case_id == case.id).order_by(
         Document.created_at, Document.id,
     )).all()
+    verification = urgency_review(case, result.get("extracted", {}).get("urgency"),
+                                  any(doc.kind == "fax" for doc in documents))
+    if verification:
+        summary["urgency_review"] = verification
+        summary["fields"]["urgency"] = {
+            "value": None, "confidence": summary["fields"]["urgency"]["confidence"],
+            "needs_review": verification != "pending",
+        }
     summary["documents"] = [
         {"id": doc.id, "name": f"Clinical document {index}", "version": doc.version,
          **({"fax_preview": True} if preview and doc.kind == "fax" else {})}
@@ -130,6 +139,8 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     if not principal.permits("review_documents"):
         return summary
     summary.update(review_projection(db, case, result))
+    if principal.role == "nurse" and principal.permits("approve_clear"):
+        summary["nurse_approval_blocker"] = nurse_approval_blocker(db, case, principal.account, result)
     context = patient_context(db, case, principal)
     if context is not None:
         summary["patient_context"] = context

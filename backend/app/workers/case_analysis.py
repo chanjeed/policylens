@@ -6,7 +6,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.services.analysis.review import MIN_FIELD_CONFIDENCE
+from app.services.analysis.review import MIN_EXPEDITED_CONFIDENCE, MIN_FIELD_CONFIDENCE
 from app.services.cases import content_match
 from app.database.models import Analysis, Case, Document, Job
 from app.core.constants import URGENCY_HOURS
@@ -14,8 +14,6 @@ from app.core.time import utc
 from app.services.audit import audit
 from app.services.cases.duplicates import reconcile_fax
 from .leases import claimed_rows, is_stale, release
-
-MIN_EXPEDITED_CONFIDENCE = 0.85
 
 
 def snapshot_job(db: Session, job_id: str, token: str) -> tuple[dict, list[dict]] | None:

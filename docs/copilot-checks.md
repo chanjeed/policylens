@@ -4,15 +4,30 @@
 
 ### 2026-12-15 のローカルデモ
 
-この環境では `policylens-ner-1215-api-1` がループバックの 8000 と 3000 を公開する。`policylens-ner-1215-frontend-1` は API とネットワーク名前空間を共有する。通常の Compose 構成と異なるため、既存の DB やネットワークを停止しない。画面は http://127.0.0.1:3000 、確認先は /api/health。初回はデモアカウントで再ログインする。
+この環境では `policylens-quality-1215-api-1` がループバックの 8000 と 3000 を公開する。`policylens-quality-1215-frontend-1` は API とネットワーク名前空間を共有する。通常の Compose 構成と異なるため、既存の DB やネットワークを停止しない。画面は http://127.0.0.1:3000 、確認先は /api/health。初回はデモアカウントで再ログインする。
+
+Phase 1〜4 の反映で DB を 0011 から 0013_decision_feedback に移行した。移行前のバックアップは DB コンテナのデータ領域内の `$PGDATA/quality-pre-0013.UVErTY/db.dump`。旧版へのアプリ切替時は追加テーブル・列を保持し、DBを巻き戻さない。既存デモでは[評価ガイド](../backend/evals/README.md)の `docker compose exec -T api` を `docker exec policylens-quality-1215-api-1` に読み替える。
 
 旧版に戻す際は利用者に中断を知らせ、新画面、新 API の順に停止してから旧 API、旧画面を起動する。ポートを共用するため両版を同時起動しない。
 
+    docker stop policylens-quality-1215-frontend-1 policylens-quality-1215-api-1
+    docker start policylens-ner-1215-api-1
+    docker start policylens-ner-1215-frontend-1
+
+Phase 1〜4 に戻す場合も、先に旧版の両コンテナを停止する。
+
     docker stop policylens-ner-1215-frontend-1 policylens-ner-1215-api-1
-    docker start policylens-sdk-1215-api-1
-    docker start policylens-sdk-1215-frontend-1
+    docker start policylens-quality-1215-api-1
+    docker start policylens-quality-1215-frontend-1
 
 復帰時も旧画面と旧 API を停止してから新 API、新画面の順で起動する。両ポートの /api/health を確認し、画面で OpenAI 表示を確認する。セッションは再認証する。コンテナを削除した場合はシークレットを再供給する必要がある。
+
+案件分析は `policylens-openai-eval-1215-worker-1` で実行する。[合成専用の送信条件](openai-demo.md)を満たす場合は OpenAI gpt-6-luna、埋め込みはローカルの all-minilm を使う。実行先は案件の model_call 監査記録で stage が generation の provider、model、outcome を確認する。DEMO-GPT-1215-A/B/K が確認済みの OpenAI 実行。DEMO-OAI-1215 は版番号照合修正前のローカル実行。
+
+合成20種を公開。SYN-001 と SYN-009 は旧版 1 を保持し、同梱版 1 の内容を 1-eval1215 で再公開した。この2種の再公開版のみ版番号の対応を定義し、定義の他の全項目・添付・検索抜粋の検証を維持する。ワーカーだけをローカル版に戻す場合は受付を一時中断し、待機中・実行中のジョブがなくなってから次の順に切り替える。公開基準は変わらない。
+
+    docker stop policylens-openai-eval-1215-worker-1
+    docker start policylens-c2-1215-worker-1
 
 ### 通常の Compose 構成
 

@@ -106,6 +106,13 @@ try {
   await page.getByRole("button", { name: "Copilot", exact: true }).click();
   await waitForHeading("PolicyLens Copilot");
   await page.getByRole("button", { name: "Close Copilot" }).click();
+  assert.equal(await page.getByRole("heading", { name: "Reviewer decision", exact: true }).count(), 0);
+  await capture("case-review");
+
+  await waitForHeading("Nurse approval");
+  assert.equal(await page.getByLabel("Outcome", { exact: true }).count(), 0);
+  await account().selectOption("physician");
+  await waitForHeading("Reviewer decision");
   const divider = page.getByRole("separator", { name: "Resize case panels" });
   await divider.waitFor();
   const desktop = page.viewportSize();
@@ -114,11 +121,6 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize(desktop);
   await divider.waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Reviewer decision", exact: true }).count(), 0);
-  await capture("case-review");
-
-  await account().selectOption("physician");
-  await waitForHeading("Reviewer decision");
   await page.getByRole("button", { name: "Reveal", exact: true }).click();
   await page.getByText("SYN-MEMBER-UI-01", { exact: true }).waitFor();
 

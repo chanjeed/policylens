@@ -27,7 +27,7 @@ def check_trace(exporter, name, expected_status):
 
 
 @pytest.mark.parametrize("fails", [False, True])
-def test_case_analysis_trace(sessions, exporter, fails):
+def test_case_analysis_trace(sessions, exporter, fails, caplog):
     with sessions.begin() as db:
         intake_json(db, provider_id="private-provider", actor_id="private-actor", payload={
             "case_id": "private-request", "member_id": "private-member",
@@ -39,6 +39,9 @@ def test_case_analysis_trace(sessions, exporter, fails):
         return {"recommendation": "manual_review", "notes": "private-result"}
 
     assert process_once(sessions, analyzer=analyze)
+    assert "private-" not in caplog.text
+    if fails:
+        assert "Analysis failed" in caplog.text
     with sessions() as db:
         assert db.scalars(select(Job.status)).one() == ("queued" if fails else "completed")
     status = "ERROR" if fails else "OK"

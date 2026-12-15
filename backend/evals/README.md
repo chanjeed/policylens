@@ -1,5 +1,7 @@
 # Synthetic evaluation
 
+The configuration digest includes the criterion assessment instructions and alternative-path instructions. Earlier reports recorded model and retrieval settings only. Compare the evaluation set and scoring version separately, and use the run ID to identify the baseline.
+
 Use `--trace-output decisions.jsonl` to create a new file and flush a record after each case.
 Choose a fresh filename for each run. The JSON report also includes `runs[].decision_traces`.
 Each synthetic case records the expected and final recommendation, review flags, and
@@ -23,3 +25,35 @@ The policy evaluation runs the analysis pipeline on the 200 packaged cases. Labe
 The comparison uses the same case fixtures, policy versions, and configured embedding model. With a PostgreSQL connection, the FTS arm uses PostgreSQL ranking and pgvector. An offline run with SQLite uses a portable term overlap baseline for the FTS arm, so that result cannot establish PostgreSQL performance. The evaluation uses the same LLM in both arms and measures end-to-end case latency.
 
 Use `--output PATH` to save JSON. Run `--enforce` for each release gate with the full case set. The case and packet limits are diagnostic options. Failed runtime calls appear in `errors`; attempted and evaluated counts make the test coverage visible. These reports do not contain source text, model prompts, or values from the synthetic intake covers.
+
+## Compare runs in Operations
+
+With a migrated local API and provisioned local models, choose a fresh path inside the API container for each report. Save the first report, import it, and copy its run ID from **Operations → AI Quality → Run details**. Preserve reports outside the container if you plan to recreate it.
+
+~~~sh
+docker compose exec -T api python -m evals.run_quality --search-mode fts --output /tmp/baseline.json --enforce
+docker compose exec -T api python -m app.cli.import_quality --input /tmp/baseline.json
+docker compose exec -T api python -m evals.run_quality --search-mode fts --output /tmp/candidate.json --enforce
+docker compose exec -T api python -m app.cli.import_quality --input /tmp/candidate.json --baseline-id "$BASELINE_ID"
+~~~
+
+Set `BASELINE_ID` to the first run ID before the last command. A failed gate still writes a report and exits nonzero. A complete run with no runtime errors can serve as a baseline even if its safety gate failed. Legacy reports without run metadata need a new evaluation. Only import reports from a trusted local runner. Import validates structure and counts but cannot establish report authenticity.
+
+The core gate requires exactly the 200 packaged case IDs. It blocks runtime errors, unsupported approvals, invalid recommendations, criterion agreement below 80%, valid met citations below 100%, or gold citation agreement below 95%. Edge evaluations have no release gate. Comparison requires a complete cohort, model information, no runtime errors, matching label and PDF hashes, the same scoring version, trial count, search mode and search backend. Keep the scoring version in sync with changes to scoring rules. The configuration digest covers generation and embedding model choices and the reranker. The reported models come from generation events.
+
+An increase in false holds or decrease in approval recall produces a warning independent of the gate. False holds count approval-labelled cases sent to manual or pending review. Approval recall divides correctly recommended approvals by all approval-labelled cases. A zero denominator yields no rate. For investigation, compare each criterion's `retrieved_at_four` flag with its model and validated results and the final review flags. A retrieval hit alone does not establish a cause.
+
+P95 latency increases above 20% and estimated cost increases above 15% also produce warnings when their baselines are positive. Costs require complete generation estimates and matching price settings. Missing values yield no delta. These are single-trial observations, so repeat evaluations before attributing changes to a model or prompt.
+
+## Evaluate reviewed feedback separately
+
+Use the same migrated local database that records the physician's review. Only approved synthetic examples from `dataset/synthetic_policies/evaluation/feedback_cases.json` participate. The runner stops before inference if there are none. Keep generation on local Ollama and provide a fresh output path for each run.
+
+~~~sh
+docker compose exec -T -e POLICYLENS_GENERATION_PROVIDER=ollama api python -m evals.run_quality --feedback --search-mode fts --output /tmp/feedback-v1.json
+docker compose exec -T api python -m app.cli.import_quality --input /tmp/feedback-v1.json
+~~~
+
+Run the candidate against the same approved set and import its new report with `--baseline-id "$BASELINE_ID"` using the earlier feedback run's ID. Import rechecks approvals, case IDs, labels, PDFs and the policy version digest. If the approved inputs changed, run a new baseline and candidate. Do not edit a saved report to make it match.
+
+Feedback has no release gate. Check the evaluated count, errors and unsupported approvals in AI Quality. The fixed 200-case denominator stays unchanged. The CLI rejects `--feedback` with `--edge`, `--enforce`, a case limit or a custom dataset directory.

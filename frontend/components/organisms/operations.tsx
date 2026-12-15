@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import Badge from "@/components/atoms/badge";
 import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
+import AiQuality from "./ai-quality";
 import AiUsage from "./ai-usage";
 
 type Snapshot = {
@@ -115,9 +117,11 @@ function Overview({ data }: { data: Snapshot }) {
 }
 
 export default function Operations({ phoenixPort }: { phoenixPort: number }) {
+  const [view, setView] = useState("Overview");
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["operations"],
+    enabled: view === "Overview",
     queryFn: ({ signal }) => api<Snapshot>("/api/operations", {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
     }),
@@ -127,9 +131,11 @@ export default function Operations({ phoenixPort }: { phoenixPort: number }) {
     <div className="page-heading">
       <div>
         <h1>Operations dashboard</h1>
-        <p>Refreshes every 30 seconds{query.data && ` · Last updated ${timestamp(query.data.generated_at)}`}</p>
+        {view === "Overview" ?
+          <p>Refreshes every 30 seconds{query.data && ` · Last updated ${timestamp(query.data.generated_at)}`}</p> :
+          <p>Saved synthetic evaluations. A passing gate alone does not authorize release.</p>}
       </div>
-      <div className="button-row">
+      {view === "Overview" && <div className="button-row">
         <Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["operations"] })} disabled={query.isFetching}>
           <RefreshCw size={16} /> Refresh
         </Button>
@@ -138,9 +144,13 @@ export default function Operations({ phoenixPort }: { phoenixPort: number }) {
             Open Phoenix <ExternalLink size={16} />
           </a>
         </Button>
-      </div>
+      </div>}
     </div>
-    {query.isError || query.isPaused ? <p className="error-panel" role="alert">
+    <div className="tab-row" role="group" aria-label="Operations view">
+      {["Overview", "AI Quality"].map(name => <button key={name} type="button"
+        aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}
+    </div>
+    {view === "AI Quality" ? <AiQuality /> : query.isError || query.isPaused ? <p className="error-panel" role="alert">
       Live status unavailable. {query.isPaused ? "Check your connection." : errorText(query.error)}
     </p> : query.data ? <Overview data={query.data} /> : <p role="status" className="panel blank">Loading operations…</p>}
   </>;

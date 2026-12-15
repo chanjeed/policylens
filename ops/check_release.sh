@@ -81,7 +81,10 @@ case "$gate" in
     docker compose exec -T ollama ollama show "${POLICYLENS_CHAT_MODEL:-qwen2.5:7b}" > /dev/null
     docker compose exec -T ollama ollama show "${POLICYLENS_EMBED_MODEL:-all-minilm}" > /dev/null
     docker compose exec -T api python -m pytest -q -p no:cacheprovider \
-      tests/evals/test_quality_report.py tests/services/cases/test_core.py | tee "$evidence/decision-safety.txt"
+      tests/evals/test_quality_report.py tests/evals/test_compare_quality.py \
+      tests/test_quality_history.py tests/test_operations.py tests/services/cases/test_core.py \
+      tests/api/test_feedback.py tests/evals/test_feedback_quality.py tests/test_feedback_catalog.py \
+      | tee "$evidence/decision-safety.txt"
     docker compose exec -T api python -m evals.run_extraction \
       --enforce | tee "$evidence/extraction.json"
     # run_quality writes the same JSON to stdout, including failed evaluations.

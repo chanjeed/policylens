@@ -86,6 +86,7 @@ export function label(value: string | null | undefined, empty = "Pending") {
 
 export function tone(value: string | null | undefined) {
   if (value === "published") return "ok";
+  if (value === "possible_expedited" || value === "not_detected") return "attention";
   if (value === "draft" || value === "extracting" || value === "pending") return "attention";
   if (value === "failed") return "critical";
   if (["approved", "met", "satisfied", "approve", "approval_recommended", "approve_recommended"].includes(value ?? "")) return "ok";

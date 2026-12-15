@@ -7,7 +7,9 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from functools import wraps
+from hashlib import sha256
 from inspect import signature
 from io import BytesIO
 import json
@@ -16,6 +18,7 @@ from pathlib import Path
 import re
 from time import perf_counter
 from typing import TextIO
+from uuid import uuid4
 
 from pypdf import PdfReader
 
@@ -112,6 +115,53 @@ def nearest_rank_p95(elapsed: list[float]) -> float | None:
     return sorted(elapsed)[(95 * len(elapsed) + 99) // 100 - 1]
 
 
+def complete_cohort(traces: list[dict], dataset_name: str) -> bool:
+    """A count alone would let duplicate or substituted cases pass the gate."""
+    filename = {"core": "labelled_cases.json", "edge": "edge_cases.json"}[dataset_name]
+    labels = json.loads((DATASET / "evaluation" / filename).read_text())
+    ids = {label["case_id"] for label in labels}
+    return len(traces) == len(ids) and {row["case_id"] for row in traces} == ids
+
+
+def _digest(value: object) -> str:
+    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _catalog_root() -> Path:
+    return (Path(os.getenv("POLICYLENS_DATASET_ROOT", DATASET.parent)) / "synthetic_policies").resolve()
+
+
+def _policy_digest() -> str:
+    # Match search.load_policies, whose catalog is independent of the label directory.
+    root = _catalog_root()
+    manifest = json.loads((root / "policy_manifest.json").read_text())
+    paths = ["policies.json", "policy_manifest.json", *(item["path"] for item in manifest)]
+    files = {}
+    for path in paths:
+        source = (root / path).resolve()
+        if not source.is_relative_to(root):
+            raise ValueError("Policy attachment is outside the dataset")
+        files[path] = sha256(source.read_bytes()).hexdigest()
+    return _digest(files)
+
+
+def _attachment(dataset: Path, label: dict) -> Path:
+    path = (dataset / label["attachment"]).resolve()
+    if not path.is_relative_to(dataset.resolve()):
+        raise ValueError("Evaluation attachment is outside the dataset")
+    return path
+
+
+def _case_digest(label: dict, raw: bytes) -> tuple[str, str]:
+    return _digest(label), sha256(raw).hexdigest()
+
+
+def feedback_version(labels: list[dict]) -> str:
+    """Recompute the version from approved inputs without invoking the analyzer."""
+    inputs = [_case_digest(label, _attachment(DATASET, label).read_bytes()) for label in labels]
+    return _digest([inputs, _policy_digest()])
+
+
 def measure(
     labels: Iterable[dict],
     dataset: Path,
@@ -124,6 +174,8 @@ def measure(
     policy = Score()
     criteria = Score()
     recommendation = Score()
+    approval_recall = Score()
+    inputs = []
     valid_met_citations = Score()
     gold_citations = Score()
     recall_at_four = Score()
@@ -142,10 +194,9 @@ def measure(
         count += 1
         case_id = label["case_id"]
         attachment = label["attachment"]
-        path = (dataset / attachment).resolve()
-        if not path.is_relative_to(dataset.resolve()):
-            raise ValueError("Evaluation attachment is outside the dataset")
+        path = _attachment(dataset, label)
         raw = path.read_bytes()
+        inputs.append(_case_digest(label, raw))
         pages = [page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages]
         case = {"id": case_id, "service_code": label["service_code"], "plan_id": label["plan_id"]}
         document = {"id": attachment, "filename": path.name, "data": raw, "version": 1}
@@ -178,6 +229,8 @@ def measure(
             else actual_recommendation == expected_recommendation
         )
         recommendation.add(recommendation_correct)
+        if expected_recommendation == "approve":
+            approval_recall.add(actual_recommendation == "approve")
         actual_criteria = {
             item["criterion_id"]: item
             for item in actual.get("criteria", [])
@@ -210,16 +263,17 @@ def measure(
                     citation_exists(citation, attachment, pages)
                     and matches_gold(citation, gold)
                 )
-                recall_at_four.add(
-                    any(
-                        page.get("document_id") == gold["path"] and page.get("page") == gold["page"]
-                        for page in retrieved.get(expected["criterion_id"], [])[:4]
-                    )
+                trace["retrieved_at_four"] = any(
+                    page.get("document_id") == gold["path"] and page.get("page") == gold["page"]
+                    for page in retrieved.get(expected["criterion_id"], [])[:4]
                 )
+                recall_at_four.add(trace["retrieved_at_four"])
         flags = [_review_flag(flag) for flag in actual.get("review_flags", [])]
         missing_count = len(actual.get("missing_fields", []))
         decision = {
             "case_id": case_id,
+            "policy_key": f'{label["policy_id"]}@{label["policy_version"]}',
+            "service_code": label["service_code"],
             "search_mode": mode,
             "error_type": error_type,
             "policy_correct": policy_correct,
@@ -252,12 +306,14 @@ def measure(
             failed_cases.append(case_id)
 
     return {
+        "dataset_version": _digest([inputs, _policy_digest()]),
         "search_mode": mode,
         "cases": count,
         "cases_evaluated": count - len(errors),
         "policy_version_accuracy": policy.report(),
         "criterion_agreement": criteria.report(),
         "recommendation_agreement": recommendation.report(),
+        "approval_recall": approval_recall.report(),
         "valid_met_citations": valid_met_citations.report(),
         "gold_citation_agreement": gold_citations.report(),
         "retrieval_recall_at_4": recall_at_four.report(),
@@ -275,6 +331,8 @@ def measure(
 def passes_gate(report: dict) -> bool:
     return (
         report["cases"] == 200
+        and report.get("dataset", "core") == "core"
+        and complete_cohort(report.get("decision_traces", []), "core")
         and not report["errors"]
         and report["unsupported_approvals"] == 0
         and report["invalid_recommendations"] == 0
@@ -288,6 +346,7 @@ def measure_run(
     labels: Iterable[dict], dataset: Path, mode: str, analyzer: Callable[..., dict],
     *, unavailable: tuple[type[Exception], ...] = (),
     trace_output: TextIO | None = None,
+    dataset_name: str = "core",
 ) -> dict:
     """Count generation attempts, including failures, separately from local retrieval."""
     models = defaultdict(list)
@@ -326,6 +385,23 @@ def measure_run(
         return sum(row[key] for row in rows) if all(row[key] is not None for row in rows) else None
 
     report = measure(labels, dataset, mode, tracked, unavailable=unavailable, trace_output=trace_output)
+    postgres = (os.getenv("POLICYLENS_DATABASE_URL") or os.getenv("DATABASE_URL", "")).startswith(
+        ("postgresql:", "postgresql+")
+    )
+    from app.services.analysis.assessment import INSTRUCTIONS, PATH_INSTRUCTIONS
+
+    report.update(
+        run_id=str(uuid4()), evaluated_at=datetime.now(timezone.utc).isoformat(),
+        dataset=dataset_name, scoring_version="1", trials=1,
+        search_backend="postgresql" if postgres else "portable",
+        config_version=_digest([os.getenv("POLICYLENS_" + name, default) for name, default in (
+            ("GENERATION_PROVIDER", "ollama"), ("CHAT_MODEL", "qwen2.5:7b"),
+            ("OPENAI_MODEL", "gpt-6-luna"), ("EMBED_MODEL", "all-minilm"),
+            ("EMBED_BACKEND", "ollama"), ("RERANKER", "off"),
+        )] + [INSTRUCTIONS, PATH_INSTRUCTIONS]),
+        pricing_version=_digest([os.getenv(f"POLICYLENS_OPENAI_{kind}_USD_PER_MILLION")
+                                 for kind in ("INPUT", "OUTPUT", "CACHED_INPUT")]),
+    )
     report["generation"] = {
         "requested_provider": os.getenv("POLICYLENS_GENERATION_PROVIDER", "ollama"),
         "fallback_cases": fallback_cases,
@@ -349,7 +425,9 @@ def measure_run(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=DATASET)
-    parser.add_argument("--edge", action="store_true", help="Evaluate the 50 edge cases separately")
+    cohort = parser.add_mutually_exclusive_group()
+    cohort.add_argument("--edge", action="store_true", help="Evaluate the 50 edge cases separately")
+    cohort.add_argument("--feedback", action="store_true", help="Evaluate approved synthetic feedback cases locally")
     parser.add_argument("--search-mode", choices=("fts", "bm25", "both"), default="fts")
     parser.add_argument("--case-limit", type=int, help="Smaller run for local troubleshooting")
     parser.add_argument("--output", type=Path)
@@ -358,7 +436,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.trace_output and args.output and args.output.resolve() == args.trace_output.resolve():
         parser.error("--trace-output and --output must be different files")
-    if args.edge and args.enforce:
+    if (args.edge or args.feedback) and args.enforce:
         parser.error("--enforce requires the original 200 cases")
     if args.case_limit is not None and args.case_limit < 1:
         parser.error("--case-limit must be positive")
@@ -368,8 +446,30 @@ def main() -> int:
     from app.services.analysis.pipeline import analyze_case
     from app.libs.ai.model_client import AnalysisUnavailable
 
-    filename = "edge_cases.json" if args.edge else "labelled_cases.json"
-    labels = json.loads((args.dataset / "evaluation" / filename).read_text())
+    if args.feedback:
+        if (args.dataset.resolve() != DATASET.resolve() or _catalog_root() != DATASET.resolve()
+                or args.case_limit is not None):
+            parser.error("--feedback requires the full approved set from the bundled dataset")
+        if os.getenv("POLICYLENS_GENERATION_PROVIDER", "ollama") != "ollama":
+            parser.error("--feedback requires local generation with Ollama")
+        from app.database.session import SessionLocal
+        from app.services.feedback_fixtures import approved_labels
+        from sqlalchemy.exc import SQLAlchemyError
+
+        try:
+            with SessionLocal() as db:
+                labels = approved_labels(db)
+        except (ValueError, OSError):
+            parser.error("Invalid feedback fixtures. Check approved synthetic labels and PDFs.")
+        except SQLAlchemyError:
+            parser.error("Cannot load feedback approvals. Check the database connection and migrations.")
+        if not labels:
+            parser.error("No approved synthetic feedback cases available")
+        dataset_name = "feedback"
+    else:
+        filename = "edge_cases.json" if args.edge else "labelled_cases.json"
+        labels = json.loads((args.dataset / "evaluation" / filename).read_text())
+        dataset_name = "edge" if args.edge else "core"
     modes = ("fts", "bm25") if args.search_mode == "both" else (args.search_mode,)
     with (args.trace_output.open("x", encoding="utf-8") if args.trace_output else nullcontext()) as trace_output:
         runs = [
@@ -380,12 +480,15 @@ def main() -> int:
                 analyze_case,
                 unavailable=(AnalysisUnavailable,),
                 trace_output=trace_output,
+                dataset_name=dataset_name,
             )
             for mode in modes
         ]
     report = {"label_source": "bundled synthetic labels without clinical sign-off", "runs": runs}
     if args.edge:
         report["label_source"] = "synthetic edge cases without clinical sign-off"
+    if args.feedback:
+        report["label_source"] = "reviewed synthetic feedback cases for local regression testing"
     encoded = json.dumps(report, indent=2)
     if args.output:
         args.output.write_text(encoded + "\n", encoding="utf-8")

@@ -38,7 +38,7 @@ _PHYSICIAN = (*_REVIEW, "unmask", "decide")
 ACCOUNTS = {
     "systemadmin": Principal("systemadmin", "systemadmin", ("manage_policies",)),
     "intake": Principal("intake", "intake", ("intake", "upload", "retry_analysis")),
-    "nurse": Principal("nurse", "nurse", _REVIEW),
+    "nurse": Principal("nurse", "nurse", (*_REVIEW, "approve_clear")),
     "physician": Principal("physician", "physician", _PHYSICIAN),
     "second-physician": Principal("second-physician", "physician", _PHYSICIAN),
     "provider": Principal("provider", "provider", ("intake", "upload"), "provider-demo"),

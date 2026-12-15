@@ -13,6 +13,6 @@
 
 ## 最終判断の追跡
 
-[`audit_decision()`](../../backend/app/services/cases/decision_rules.py#L107) が署名者、書類の版、理由の有無、推奨との一致、分析と方針・引用の参照情報をまとめる。[`audit()`](../../backend/app/services/audit.py#L8) は呼び出し元と同じDBトランザクションに追加する。呼び出し元が処理を取り消せば、その監査記録も取り消される。処理時間などを計測する[技術ログ](../../backend/app/observability/telemetry.py)とは目的が異なる。
+[`audit_decision()`](../../backend/app/services/cases/decision_rules.py#L192) が署名者、書類の版、理由の有無、推奨との一致、分析と方針・引用の参照情報をまとめる。[`audit()`](../../backend/app/services/audit.py#L8) は呼び出し元と同じDBトランザクションに追加する。呼び出し元が処理を取り消せば、その監査記録も取り消される。処理時間などを計測する[技術ログ](../../backend/app/observability/telemetry.py)とは目的が異なる。
 
 [質問別のコードとテスト](client-qa.md)

@@ -12,7 +12,7 @@ from PIL import Image
 
 from app.database.models import Case
 from app.services.analysis.intake import extract_intake_fields
-from app.services.analysis.review import MIN_FIELD_CONFIDENCE, initial_review
+from app.services.analysis.review import MIN_FIELD_CONFIDENCE, field_threshold, initial_review
 from app.workers.case_analysis import MIN_EXPEDITED_CONFIDENCE, _shorten_deadline
 from .run_extraction import DATASET, cohort_samples, comparable
 
@@ -79,7 +79,7 @@ def score(samples, extract=extract_intake_fields):
                 stats["expected_absent"] += 1
             elif value is None:
                 stats["undetected"] += 1
-            if value is not None and field.get("confidence", 0) < MIN_FIELD_CONFIDENCE:
+            if value is not None and field.get("confidence", 0) < field_threshold(key, value):
                 stats["low"] += 1
                 stats["flagged"] += "low_confidence_" + key in review["review_flags"]
         if "urgency" in expected:

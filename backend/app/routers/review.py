@@ -9,6 +9,8 @@ from app.services.policies.library import applied_edition
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import active_analysis, case_detail, criteria_projection, redact, utc
 from app.schemas import DecisionRequest, ReviewerNoteRequest
+from app.schemas.review import FeedbackReview
+from app.services.cases.feedback import feedback_view, review_feedback
 from app.agents.copilot.tools import ReadTool, policy_summary, run_read_tool
 from app.database.models import Audit, Case, ReviewerNote
 from .shared import require_capability, require_case
@@ -110,15 +112,53 @@ def add_reviewer_note(case_id: str, body: ReviewerNoteRequest, db: Database, pri
 @router.post("/decisions")
 def decide(case_id: str, body: DecisionRequest, db: Database, principal: Authenticated) -> dict:
     item = require_case(db, principal, case_id, "decision")
-    require_capability(db, principal, "decide", "decision", item.id)
+    capability = "approve_clear" if principal.role == "nurse" and body.outcome == "approved" else "decide"
+    require_capability(db, principal, capability, "decision", item.id)
     reference = item.id
     reason = redact(item, body.reason, review_text=True) if body.reason else None
     try:
         case_decision.decide(
             db, case_id=reference, reviewer_id=principal.account, reviewer_role=principal.role,
             outcome=body.outcome, reason=reason, document_version=body.document_version,
+            feedback_code=body.feedback_code,
         )
     except WorkflowError as error:
         deny(db, principal, "decision", error.code, status=error.status_code, case_id=reference)
     db.commit()
     return case_detail(db, item, principal)
+
+
+def _feedback_case(db: Database, principal: Authenticated, case_id: str, action: str) -> Case:
+    case = require_case(db, principal, case_id, action)
+    require_capability(db, principal, "review_documents", action, case.id)
+    require_capability(db, principal, "decide", action, case.id)
+    return case
+
+
+@router.get("/feedback")
+def feedback(case_id: str, db: Database, principal: Authenticated) -> dict:
+    action = "feedback_view"
+    case = _feedback_case(db, principal, case_id, action)
+    reference = case.id
+    try:
+        result = feedback_view(db, case)
+    except WorkflowError as error:
+        deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
+    record(db, principal, action, "allowed", case_id=reference)
+    return result
+
+
+@router.post("/feedback/{decision_id}")
+def update_feedback(case_id: str, decision_id: str, body: FeedbackReview,
+                    db: Database, principal: Authenticated) -> dict:
+    action = "feedback_review"
+    reference = _feedback_case(db, principal, case_id, action).id
+    try:
+        result, outcome = review_feedback(db, reference, decision_id, body)
+    except WorkflowError as error:
+        deny(db, principal, action, error.code, status=error.status_code, case_id=reference)
+    record(db, principal, action, outcome, case_id=reference, details={
+        "decision_id": decision_id, "document_version": body.document_version,
+        "synthetic_id": body.synthetic_id, "fixture_digest": body.fixture_digest,
+    })
+    return result

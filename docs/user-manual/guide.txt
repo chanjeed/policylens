@@ -4,7 +4,7 @@ PolicyLens helps a review team organize prior authorization requests. Follow the
 : 01   Submit | A provider or intake coordinator sends a request. The queue shows the receipt, urgency and deadline.
 : 02   Complete | The intake coordinator checks extracted fields. A provider can supply missing records on the existing case.
 : 03   Review | A nurse or physician compares the submitted evidence with the applicable policy. The copilot can help locate gaps.
-: 04   Decide | A physician records an outcome. Some cases need a second physician to confirm it before the review is complete.
+: 04   Decide | A nurse can approve eligible cases. Physicians handle all other decisions and any required second signature.
 : 05   Maintain | A system administrator maintains the policy library separately. Published versions guide new analyses.
 + Follow MRI-1042 to see how a missing attachment differs from missing clinical evidence. Use MRI-1043 for a complete two-physician example.
 ! This guide covers a local prototype. All cases are synthetic. The pictured assessment examples use a deterministic test model. The screens show how to operate the application and provide no clinical guidance.
@@ -13,7 +13,7 @@ PolicyLens helps a review team organize prior authorization requests. Follow the
 Five roles share the workbench. The two additional accounts let you practice provider separation and independent review.
 : Provider | Submit requests, follow cases within your provider account and supply documents. Second provider has its own case list. See chapter 4.
 : Intake coordinator | Register FAX, portal and FHIR requests, check extracted fields and correct intake data. See chapter 5.
-: Nurse reviewer | Check the deadline, compare masked evidence with criteria and ask the copilot about missing records. See chapters 6 and 7.
+: Nurse reviewer | Check the deadline, verify citations and approve eligible cases. See chapters 6 and 7.
 : Physician reviewer | Review evidence and record decisions. Second physician can sign a case that requires another reviewer. See chapter 8.
 : System Admin | Manage policy PDFs, rules and publication in a separate library. This account has no access to cases. See chapter 9.
 + The selected account determines the available navigation, case records and controls. Check the account before each exercise.
@@ -108,7 +108,7 @@ An electronic health record (EHR) system can send a FHIR Bundle to the demo API.
 - Choose *fhir-request.json* from backend/tests or paste the complete Bundle. A selected file takes priority. Embed supporting PDFs as base64 data.
 - Select *Submit request*, then *View case*. For the sample, check *FHIR-MRI-1044*, service *SYN-SVC-001* and the expedited deadline.
 + Resend the unchanged sample. Check that the case link and the original 72-hour deadline stay the same. The nurse can find the reference in Review queue.
-! The API returns a queued ClaimResponse as a receipt. A physician records the decision separately. Use *Import JSON (test)* only for portal data.
+! The API returns a queued ClaimResponse as a receipt. A reviewer records the decision separately. Use *Import JSON (test)* only for portal data.
 
 # Answer an information request
 Your inbox lists requests released to your provider account. Each response goes back to the same case.
@@ -218,7 +218,7 @@ Open MRI-1042 as Nurse reviewer. The uploaded note is now available, but the exa
 - Select *Documents* to list the records attached to this case.
 - Select *Open masked PDF* for the relevant record and verify its contents.
 + The document opens with masked identifiers. You can compare the supplied material with the policy criteria.
-! The recommendation is advisory. A physician records the final decision. The example assessment uses a test model.
+! The recommendation is advisory. A reviewer records the final decision. The example assessment uses a test model.
 
 # Interpret the criteria
 Open Policy & evidence. Read each rule separately, including its status, expected records and any supporting text.
@@ -238,6 +238,14 @@ A quotation helps you find the passage. Check the surrounding page to make sure 
 - Use *Open masked PDF* for a larger view. Read the passage in context, including any qualifications.
 + The preview opens at the referenced page. The example note identifies lumbar MRI as the requested service.
 ! When there is no verified citation, check the document list. Do not treat a missing link as proof that a criterion failed.
+
+# Approve an eligible request
+Open *Nurse approval* and check the document version. A recommendation alone never closes a case.
+: Evidence | Confirm that the current analysis recommends approval and that each criterion is met. Read the cited passages. If any evidence is unclear, ask for the missing records or refer the case to a physician.
+: Eligibility | Review flags, missing fields or an outstanding request for records prevent approval. A nurse cannot sign a case they edited at intake. Cases with unknown cost, high cost or a pending second signature require physician review.
+: Record approval | Select *Approve* only if you agree that the full request meets the policy. Check the recorded outcome. If the document version changed, reopen the case and review the new material.
++ Confirm that the recorded outcome is Approved for the version you reviewed.
+! If Approve is disabled, read the reason shown. Only physicians can override the recommendation, deny a request or approve part of it.
 
 # Review the case history
 Check the sequence of submissions and analysis events before handing the request to a physician.
@@ -279,7 +287,7 @@ Continue in the open form or select *Request drafts* in the queue. Open the case
 - Check the wording, PDF requirement and UTC deadline. The deadline must be in the future and within the decision window. Tick *I reviewed the message* after your last edit.
 - Choose *Send information request*. Look for *Awaiting the provider’s response*. Decisions pause until the reply arrives. Track the exchange in *History*.
 - Read *Provider response*. Check the latest *Documents* and revisit *Policy & evidence* after automatic analysis. Review the note yourself. Only documents enter the analysis.
-+ The reply advances the document version on the same case. The original receipt time and decision deadline remain. The physician can now reassess the evidence.
++ The reply advances the document version on the same case. The original receipt time and decision deadline remain. The reviewer can now reassess the evidence.
 ! Editing clears confirmation. Requests go to *Provider inbox* only. An overdue response never triggers an automatic denial.
 
 ## Case copilot | Nurse and physician reviewers | Ask about missing evidence and deadlines
@@ -319,7 +327,7 @@ Open the correct case and compare its criteria with the source material. MRI-104
 - Locate *Reviewer decision* and the current document version. Compare the active case, policy version and evidence before choosing an outcome.
 - On *Overview*, use *Reveal* only when permitted and necessary to confirm identity. Keep identifiers out of screenshots and notes.
 + You have checked the version and the open issues. Keep MRI-1042 open for its missing summary and move to MRI-1043 for the signing exercise.
-! Only a physician with the required access can record the decision. Review the evidence independently of the recommendation.
+! Only physicians can deny, partially approve or override the recommendation. Review the evidence independently of the recommendation.
 
 # Compare the source documents
 Use the masked view for routine checks. The original download is restricted to authorized accounts.
@@ -476,9 +484,9 @@ Use these terms to interpret the screens and distinguish intake, clinical review
 : External request ID | The sender’s reference. PolicyLens uses it with the provider to match related submissions.
 : Case | The record that brings the submissions, documents, deadlines and review events together.
 : FAX / JSON | FAX PDF is a scanned request. The portal automatically creates JSON from the fields you enter.
-: Document version | The case revision the physician reviews. A newer submission can require the reviewer to reload the case.
+: Document version | The case revision the reviewer sees. A newer submission can require the reviewer to reload the case.
 : Policy version | An edition of the rules used to evaluate a service. Its effective date helps determine when it applies.
 : Criterion / citation | A criterion is a requirement. A citation points to the document page that may support a finding.
-: Recommendation | The assessment shown for review. A physician records the outcome, with a second signature when required.
+: Recommendation | The assessment shown for review. An eligible nurse or physician records the outcome.
 : Retired | A policy version removed from consideration for new analyses. Its history is retained.
 + For a missing control, check the selected account first. For a disputed result, check the case version, source page and history.

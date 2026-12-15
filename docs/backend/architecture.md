@@ -18,9 +18,9 @@ sequenceDiagram
     R->>D: 署名・判定状態・監査記録を保存
 ```
 
-- [`process_once()`](../../backend/app/workers/processor.py#L28) は分析依頼を1件処理する入口。[`snapshot_job()`](../../backend/app/workers/case_analysis.py#L21) が案件と対象版までの書類を揃える。
-- [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) が返すのは審査の推奨と根拠。[`finish_job()`](../../backend/app/workers/case_analysis.py#L73) は古い処理結果を保存せず、現在の分析を案件の書類バージョンに結び付ける。
-- [`decide()`](../../backend/app/workflows/case_decision.py#L13) は同じ版の推奨と署名だけを照合する。分析後に書類が変わると、古い版への署名は拒否される。
+- [`process_once()`](../../backend/app/workers/processor.py#L28) は分析依頼を1件処理する入口。[`snapshot_job()`](../../backend/app/workers/case_analysis.py#L19) が案件と対象版までの書類を揃える。
+- [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) が返すのは審査の推奨と根拠。[`finish_job()`](../../backend/app/workers/case_analysis.py#L71) は古い処理結果を保存せず、現在の分析を案件の書類バージョンに結び付ける。
+- [`decide()`](../../backend/app/workflows/case_decision.py#L14) は同じ版の推奨と署名だけを照合する。分析後に書類が変わると、古い版への署名は拒否される。
 - [方針PDFの抽出](policy-extraction.md)は別のジョブで動く。案件書類のバージョンと、保険方針の版、編集中の改訂番号を区別する。
 
 [質問別のコードとテスト](client-qa.md)

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from pypdf import PdfReader, PdfWriter
 from sqlalchemy import select
 
@@ -111,6 +112,57 @@ def test_duplicate_json_intake_keeps_first_receipt_and_expedited_deadline(user):
     receipt = datetime.fromisoformat(initial["received_at"].replace("Z", "+00:00"))
     deadline = datetime.fromisoformat(initial["due_at"].replace("Z", "+00:00"))
     assert (deadline - receipt).total_seconds() == 72 * 60 * 60
+
+
+def test_unread_fax_urgency_is_not_displayed_as_standard(user, sessions):
+    staff = user("intake")
+    fax = staff.post("/api/intakes/fax", data={"urgency": "standard"},
+                     files={"file": ("synthetic-fax.pdf", sample_pdf(), "application/pdf")}).json()
+    path = f"/api/cases/{fax['id']}"
+    assert staff.get(path).json()["urgency_review"] == "pending"
+    with sessions.begin() as db:
+        case = db.get(Case, fax["id"])
+        case.status = "needs_review"
+        db.add(Analysis(case_id=case.id, document_version=case.document_version, result={"extracted": {}}))
+    detail = staff.get(path).json()
+    assert detail["urgency_review"] == "not_detected"
+    assert detail["fields"]["urgency"] == {"value": None, "confidence": None, "needs_review": True}
+    assert staff.get("/api/cases").json()["cases"][0]["urgency_review"] == "not_detected"
+    updated = staff.patch(path + "/intake-fields", json={"urgency": "standard"}).json()
+    assert "urgency_review" not in updated and updated["urgency"] == "standard"
+    assert updated["due_at"] == fax["due_at"]
+
+
+@pytest.mark.parametrize("confirmed,hours", [("standard", 168), ("expedited", 72)])
+def test_intake_verifies_possible_expedited_fax(user, sessions, confirmed, hours):
+    staff = user("intake")
+    other = intake(staff)
+    fax = staff.post("/api/intakes/fax", data={"urgency": "standard"},
+                     files={"file": ("synthetic-fax.pdf", sample_pdf(), "application/pdf")}).json()
+    path = f"/api/cases/{fax['id']}"
+    with sessions.begin() as db:
+        case = db.get(Case, fax["id"])
+        case.status = "needs_review"
+        db.add(Analysis(case_id=case.id, document_version=case.document_version, result={
+            "extracted": {"urgency": {"value": "expedited", "confidence": 0.83}},
+            "review_flags": ["low_confidence_urgency"],
+        }))
+    detail = staff.get(path).json()
+    assert detail["fields"]["urgency"]["needs_review"]
+    assert detail["urgency_review"] == "possible_expedited"
+    assert detail["urgency"] == "standard" and detail["due_at"] == fax["due_at"]
+    assert "Verify possible expedited" in staff.get("/api/cases").json()["cases"][1]["reason"]
+    assert "Verify possible expedited" not in user("provider").get("/api/cases").text
+    updated = staff.patch(path + "/intake-fields", json={"urgency": confirmed}).json()
+    assert updated["urgency"] == confirmed and updated["received_at"] == fax["received_at"]
+    assert not updated["fields"]["urgency"].get("needs_review")
+    assert (datetime.fromisoformat(updated["due_at"]) - datetime.fromisoformat(fax["received_at"])).total_seconds() == hours * 3600
+    queue = staff.get("/api/cases").json()["cases"]
+    assert queue[0]["id"] == (fax["id"] if hours == 72 else other["id"])
+    assert all("Verify possible expedited" not in row["reason"] for row in queue)
+    with sessions() as db:
+        event = db.scalars(select(Audit).where(Audit.case_id == fax["id"], Audit.action == "intake_correction")).one()
+        assert event.actor_role == "intake" and event.details["fields"] == ["urgency"]
 
 
 def test_external_reference_alone_does_not_link_unread_fax(user, sessions):
