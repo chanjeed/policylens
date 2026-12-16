@@ -240,7 +240,7 @@ export default function Intake({ complete, close, intakeCoordinator, ref }: {
             <FileInput id="fhir-file" name="file" accept="application/fhir+json,application/json,.json" />
             <IntakeLabel htmlFor="fhir-json" label="Or paste a FHIR Bundle" />
             <textarea id="fhir-json" name="json" rows={5} spellCheck={false} />
-            <small className="muted">A selected file takes priority. Use synthetic data only.</small>
+            <small className="muted">A selected file takes priority.</small>
           </>
         ) : (
           <>

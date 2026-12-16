@@ -206,7 +206,6 @@ function PatientContext({ context }: { context: NonNullable<ReviewCase["patient_
     <section className="panel detail-panel" aria-labelledby="patient-context">
       <div className="section-heading">
         <h2 id="patient-context">Patient context</h2>
-        <span className="badge badge-neutral">Synthetic data</span>
       </div>
       <dl className="field-grid">
         <div><dt>Age at receipt</dt><dd>{age ?? "Unknown"}</dd></div>

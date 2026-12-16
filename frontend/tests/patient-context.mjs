@@ -43,7 +43,8 @@ try {
   const card = page.getByRole("region", { name: "Patient context" });
   const prompt = "What prior authorization decisions did this patient have?";
   await open("nurse", context);
-  await card.getByText("Synthetic data").waitFor();
+  await card.waitFor();
+  assert.doesNotMatch(await card.innerText(), /synthetic data/i);
   for (const value of ["48", "Female", "Latest 5 of 8 decisions before case receipt"]) {
     await card.getByText(value, { exact: true }).waitFor();
   }
