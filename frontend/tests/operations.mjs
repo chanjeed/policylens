@@ -20,13 +20,14 @@ try {
   let unauthorizedRequests = 0;
   const qualityRequests = [];
   let qualityState = "empty";
+  let jobState = "idle";
   const score = (passed, total) => ({ passed, total, rate: total ? passed / total : null });
   const slice = { cases: 10, recommendation_agreement: score(10, 10), approval_recall: score(0, 0),
     false_pends: 0, unsupported_approvals: 0 };
   const candidate = {
     run_id: "44a43667-ea93-4397-9464-5dcad5b82fb1", evaluated_at: "2026-12-15T01:00:00Z",
     dataset: "core", dataset_version: "a".repeat(64), config_version: "b".repeat(64),
-    scoring_version: "1", trials: 1, models: ["ollama/candidate"], search_mode: "fts", search_backend: "postgresql",
+    scoring_version: "1", trials: 1, models: ["ollama/candidate"], search_mode: "bm25", search_backend: "postgresql",
     cases: 200, cases_evaluated: 200, error_count: 0, fallback_cases: 0, gate: "pass",
     recommendation_agreement: score(186, 200), approval_recall: score(22, 36),
     criterion_agreement: score(542, 600), gold_citation_agreement: score(559, 560),
@@ -54,6 +55,23 @@ try {
   };
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/operations/quality/job/test-job/stop") {
+      assert.equal(route.request().method(), "POST");
+      jobState = "stopping";
+      return route.fulfill({ json: {} });
+    }
+    if (path === "/api/operations/quality/job") {
+      assert.equal(account, "systemadmin");
+      if (route.request().method() === "POST") {
+        assert.deepEqual(route.request().postDataJSON(), { confirmed_paid_model: "fixture",
+          dataset: "edge", case_limit: 5 });
+        assert.equal(jobState, "idle");
+        jobState = "running";
+      }
+      return route.fulfill({ json: { state: jobState, total: 5, completed: 2, job_id: "test-job",
+        settings: { dataset: "edge", search_mode: "bm25" },
+        external_model: "fixture", run_id: jobState === "stopped" ? candidate.run_id : null } });
+    }
     if (path === "/api/operations/quality") {
       if (account !== "systemadmin") unauthorizedRequests++;
       const id = new URL(route.request().url()).searchParams.get("run_id");
@@ -155,8 +173,25 @@ try {
   await button("AI Quality").click();
   await page.getByText("No evaluations imported yet.").waitFor();
   await page.getByText("No final signatures recorded.").waitFor();
+  await page.getByRole("combobox", { name: "Dataset" }).selectOption("edge");
+  await page.getByText(/BM25 · OpenAI fixture/).waitFor();
+  const limit = page.getByRole("spinbutton");
+  assert.equal(await limit.inputValue(), "50");
+  await limit.fill("51");
+  assert(await button("Run evaluation").isDisabled());
+  await limit.fill("5");
+  page.once("dialog", dialog => dialog.dismiss());
+  await button("Run evaluation").click();
+  page.once("dialog", dialog => dialog.accept());
+  await button("Run evaluation").click();
+  await page.getByText(/2 \/ 5 cases/).waitFor();
+  page.once("dialog", dialog => dialog.accept());
+  await button("Stop evaluation").click();
+  await page.getByText(/Finishing current case/).waitFor();
+  assert(await button("Stopping…").isDisabled());
   qualityState = "loaded";
-  await refresh.click();
+  jobState = "stopped";
+  await page.getByText(/Partial results saved/).waitFor();
   await page.getByText("Gate · Pass").waitFor();
   await page.getByText("61.1% (22/36)").waitFor();
   await page.getByText("+1 vs baseline").waitFor();

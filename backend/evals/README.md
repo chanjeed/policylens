@@ -14,26 +14,31 @@ Run from the repository root after starting the Compose services, including the 
 
 ```sh
 docker compose exec -T api python -m evals.run_extraction --enforce
-docker compose exec -T api python -m evals.run_quality --search-mode fts --enforce
-docker compose exec -T api python -m evals.run_quality --search-mode both
+docker compose exec -T api python -m evals.run_quality --enforce
 ```
 
 The extraction check generates three portable image-only fax variants. It evaluates the fields that have ground-truth labels and lists unlabelled fields separately. For a local checkout with the optional full cohort, `--cohort-pilot` evaluates ten fax packets using the available cohort labels.
 
 The policy evaluation runs the analysis pipeline on the 200 packaged cases. Labels are synthetic and have no clinical sign-off. The report includes policy and criterion agreement, agreement with the labelled recommendation, citation source validity, labelled citation agreement, clinical page recall at four, unsupported approvals, and elapsed case-processing P95. Citation source validity checks that each quoted passage occurs on the stated page. Gold citation agreement requires the labelled quote on the labelled page.
 
-The comparison uses the same case fixtures, policy versions, and configured embedding model. With a PostgreSQL connection, the FTS arm uses PostgreSQL ranking and pgvector. An offline run with SQLite uses a portable term overlap baseline for the FTS arm, so that result cannot establish PostgreSQL performance. The evaluation uses the same LLM in both arms and measures end-to-end case latency.
+Each evaluation ranks passages with BM25 and combines the results with cosine similarity using reciprocal rank fusion. PostgreSQL uses pgvector for similarity. SQLite computes similarity in Python. New imports require a single BM25 run. Previously saved evaluations remain visible in history.
 
 Use `--output PATH` to save JSON. Run `--enforce` for each release gate with the full case set. The case and packet limits are diagnostic options. Failed runtime calls appear in `errors`; attempted and evaluated counts make the test coverage visible. These reports do not contain source text, model prompts, or values from the synthetic intake covers.
 
 ## Compare runs in Operations
 
+System administrators can select **Operations → AI Quality → Run evaluation**. Choose Core (1–200 cases) or Edge (1–50) with BM25. A smaller run uses the first cases in dataset order. Only the full Core cohort can pass the release gate. With OpenAI configured, confirm the displayed model and potential usage charges for each run. This uses the standard analysis pipeline and has no fixed spending cap. The separate paid release check has its own controls. Closing the page leaves the evaluation running. Reopen the tab to see progress. The API saves summaries automatically, including failed gates. Use the CLI below for baseline comparisons.
+
+**Stop evaluation** finishes the current case and saves the processed subset with the requested case count. A stop before the first case leaves no history entry. Finishing the last case produces a normal complete result. Already submitted calls may incur charges.
+
+The demo runs one API process. A background thread handles one evaluation at a time. Restarting the API interrupts unfinished work and clears live status. Check history before retrying because completed model calls can incur charges even if the run was interrupted.
+
 With a migrated local API and provisioned local models, choose a fresh path inside the API container for each report. Save the first report, import it, and copy its run ID from **Operations → AI Quality → Run details**. Preserve reports outside the container if you plan to recreate it.
 
 ~~~sh
-docker compose exec -T api python -m evals.run_quality --search-mode fts --output /tmp/baseline.json --enforce
+docker compose exec -T api python -m evals.run_quality --output /tmp/baseline.json --enforce
 docker compose exec -T api python -m app.cli.import_quality --input /tmp/baseline.json
-docker compose exec -T api python -m evals.run_quality --search-mode fts --output /tmp/candidate.json --enforce
+docker compose exec -T api python -m evals.run_quality --output /tmp/candidate.json --enforce
 docker compose exec -T api python -m app.cli.import_quality --input /tmp/candidate.json --baseline-id "$BASELINE_ID"
 ~~~
 
@@ -50,7 +55,7 @@ P95 latency increases above 20% and estimated cost increases above 15% also prod
 Use the same migrated local database that records the physician's review. Only approved synthetic examples from `dataset/synthetic_policies/evaluation/feedback_cases.json` participate. The runner stops before inference if there are none. Keep generation on local Ollama and provide a fresh output path for each run.
 
 ~~~sh
-docker compose exec -T -e POLICYLENS_GENERATION_PROVIDER=ollama api python -m evals.run_quality --feedback --search-mode fts --output /tmp/feedback-v1.json
+docker compose exec -T -e POLICYLENS_GENERATION_PROVIDER=ollama api python -m evals.run_quality --feedback --output /tmp/feedback-v1.json
 docker compose exec -T api python -m app.cli.import_quality --input /tmp/feedback-v1.json
 ~~~
 

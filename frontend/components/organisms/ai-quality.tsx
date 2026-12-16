@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
@@ -15,6 +15,7 @@ type Metrics = {
 };
 type Slice = Metrics & { key: string };
 type Summary = Metrics & {
+  stopped?: boolean; requested_cases?: number; complete?: boolean;
   run_id: string; evaluated_at: string; dataset: string; dataset_version: string;
   search_mode: string; search_backend: string; scoring_version: string; config_version: string; trials: number;
   models: string[]; fallback_cases: number; cases_evaluated: number; error_count: number;
@@ -114,6 +115,8 @@ function Results({ run, comparison }: { run: Summary; comparison: Comparison | n
       <span className={`badge badge-${tone}`}>Gate · {label(run.gate)}</span>
     </div>
     {run.dataset === "feedback" && <p className="text-sm">Reviewed synthetic examples · Separate from the 200-case core gate.</p>}
+    {run.stopped && <p className="text-sm">Stopped after {run.cases} of {run.requested_cases} cases. Metrics cover processed cases only.</p>}
+    {run.complete === false && run.dataset === "core" && <p className="text-sm">Diagnostic results only. The core gate requires all 200 cases.</p>}
     <p className="break-words text-sm">{run.cases_evaluated}/{run.cases} evaluated · {run.error_count} errors · {run.models.join(", ") || "Model unknown"} · {run.fallback_cases} fallback cases</p>
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {metrics.map(([name, value, change]) => <div key={name}>
@@ -163,6 +166,104 @@ function Breakdown({ run }: { run: Summary }) {
   </section>;
 }
 
+type Job = {
+  state: "idle" | "running" | "stopping" | "saving" | "stopped" | "saved" | "failed";
+  job_id: string | null; local_model: string;
+  settings: { dataset: string; search_mode: string };
+  completed: number; total: number; run_id: string | null; external_model: string | null;
+};
+const jobKey = ["operations", "evaluation-job"];
+const jobUrl = "/api/operations/quality/job";
+const active = (job?: Job) => !!job && ["running", "stopping", "saving"].includes(job.state);
+
+function EvaluationControls({ select }: { select: (id: string) => void }) {
+  const client = useQueryClient();
+  const [dataset, setDataset] = useState("core");
+  const [limit, setLimit] = useState("200");
+  const max = dataset === "core" ? 200 : 50;
+  const count = Number(limit);
+  const valid = Number.isInteger(count) && count >= 1 && count <= max;
+  const job = useQuery({
+    queryKey: jobKey,
+    queryFn: ({ signal }) => api<Job>(jobUrl, { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) }),
+    refetchInterval: query => active(query.state.data) ? 2000 : 15000,
+  });
+  const start = useMutation({
+    mutationFn: (model: string | null) => api<Job>(jobUrl, {
+      method: "POST", body: JSON.stringify({ confirmed_paid_model: model, dataset, case_limit: count }),
+      signal: AbortSignal.timeout(15000),
+    }),
+    retry: false,
+    onSuccess: async data => {
+      await client.cancelQueries({ queryKey: jobKey });
+      client.setQueryData(jobKey, data);
+      select("");
+    },
+    onError: () => void job.refetch(),
+  });
+  const stop = useMutation({
+    mutationFn: (id: string) => api<Job>(jobUrl + "/" + encodeURIComponent(id) + "/stop", {
+      method: "POST", signal: AbortSignal.timeout(15000),
+    }),
+    retry: false,
+    onSettled: () => job.refetch(),
+  });
+  const status = job.data;
+  const saved = status?.run_id;
+  useEffect(() => {
+    if (saved) void client.invalidateQueries({ queryKey: ["operations", "quality"] });
+  }, [client, saved]);
+  const running = active(status);
+  const model = status?.external_model;
+  function run() {
+    if (!status || running || start.isPending || !valid) return;
+    if (model && !window.confirm(`Send ${count} synthetic ${dataset} cases to OpenAI (${model}) using BM25? Multiple calls per case may incur charges. The total depends on token usage and is unknown in advance. Accept charges and run?`)) return;
+    stop.reset();
+    start.mutate(model ?? null);
+  }
+  return <section className="panel grid gap-3 p-4" aria-label="Evaluation settings">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><strong>Evaluation settings</strong>
+        <p className="muted text-sm">BM25 · {status && (model ? `OpenAI ${model} · Charges may apply` : `Local Ollama · ${status.local_model}`)}</p>
+      </div>
+      {running && status ? <Button variant="outline" disabled={status.state !== "running" || stop.isPending}
+        onClick={() => {
+          if (status.job_id && window.confirm("Stop after the current case and save processed results? Charges for requests already sent may still apply.")) stop.mutate(status.job_id);
+        }}>{status.state === "saving" ? "Saving…" : status.state === "stopping" || stop.isPending ? "Stopping…" : "Stop evaluation"}</Button>
+        : <Button onClick={run} disabled={!status || job.isError || !valid || start.isPending}>
+          {start.isPending ? "Starting…" : "Run evaluation"}
+        </Button>}
+    </div>
+    {running && status ? <p>{label(status.settings.dataset)} · {status.settings.search_mode.toUpperCase()} · {status.total} synthetic cases</p> :
+      <fieldset disabled={start.isPending} className="flex flex-wrap items-end gap-4 text-sm">
+        <label className="grid gap-1">Dataset
+          <select value={dataset} onChange={e => {
+            setDataset(e.target.value);
+            setLimit(e.target.value === "core" ? "200" : "50");
+          }}><option value="core">Core (200)</option><option value="edge">Edge (50)</option></select>
+        </label>
+        <label className="grid gap-1">Cases (1–{max})
+          <input className="w-28 rounded-md border px-3 py-2" type="number" min={1} max={max}
+            value={limit} aria-invalid={!valid} onChange={e => setLimit(e.target.value)} />
+        </label>
+        <p className="muted text-sm">{!valid ? `Enter a whole number from 1 to ${max}.` :
+          count < max ? `First ${count} cases · Diagnostic only` : dataset === "core" ? "Full core gate" : "Edge cases · No release gate"}</p>
+      </fieldset>}
+    {running && status && <div role="status">
+      {status.completed} / {status.total} cases · {Math.floor(status.completed * 100 / status.total)}%
+      {status.state === "stopping" && " · Finishing current case…"}
+      {status.state === "saving" && " · Saving results…"}
+      <progress className="block w-full" aria-label="Cases processed" value={status.completed} max={status.total} />
+    </div>}
+    {stop.isError && status?.state === "running" && <p role="alert">Stop request failed. Check progress and try again.</p>}
+    {status?.state === "stopped" && <p role="status">Stopped after {status.completed} of {status.total} cases. {saved ? "Partial results saved." : "No cases processed."}</p>}
+    {saved && <p role="status">{status?.state === "saved" && "Evaluation saved. "}<button className="underline" onClick={() => select(saved)}>View results</button></p>}
+    {status?.state === "failed" && <p role="alert">Evaluation failed. No result was saved. Check API logs before retrying.</p>}
+    {job.isError ? <p role="alert">Status unavailable. Retrying automatically.</p> :
+      start.isError && !running && <p role="alert">Could not confirm start. Check status and history before retrying.</p>}
+  </section>;
+}
+
 export default function AiQuality() {
   const [id, setId] = useState("");
   const query = useQuery({
@@ -173,13 +274,14 @@ export default function AiQuality() {
   });
   const { selected, history = [], comparison = null } = query.data ?? {};
   return <div className="grid min-w-0 gap-4">
+    <EvaluationControls select={setId} />
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">Evaluation history
         <select className="max-w-full" value={id} onChange={e => setId(e.target.value)}>
           <option value="">Latest evaluation</option>
           {id && !history.some(run => run.run_id === id) && <option value={id}>{id}</option>}
           {history.map(run => <option key={run.run_id} value={run.run_id}>
-            {timestamp(run.evaluated_at)} · {run.dataset} · {run.search_mode} · {label(run.gate)} · {run.run_id.slice(0, 8)}
+            {timestamp(run.evaluated_at)} · {run.dataset} · {run.search_mode} · {run.stopped ? `Stopped ${run.cases}/${run.requested_cases}` : label(run.gate)} · {run.run_id.slice(0, 8)}
           </option>)}
         </select>
       </label>

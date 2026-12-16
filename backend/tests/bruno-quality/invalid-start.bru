@@ -1,0 +1,19 @@
+meta {
+  name: Reject malformed confirmation without launching inference
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/operations/quality/job
+  body: json
+  auth: none
+}
+
+body:json {
+  {"confirmed_paid_model":[]}
+}
+
+assert {
+  res.status: eq 422
+}

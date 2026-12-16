@@ -1,5 +1,44 @@
 # PolicyLens の実装
 
+## BM25 only (2026-12-16)
+
+### Progress and decisions
+- [x] Identify transient and indexed ranking, CLI, UI and release entry points.
+- [x] Remove FTS scoring and selection. Preserve historical summaries and pgvector fusion.
+- [x] Verify retrieval, evaluation, browser settings, type checking and obsolete options.
+
+### Review
+New imports accept one BM25 run. Stored summaries retain their recorded mode. The CLI rejects both retired options. Playwright operations, make test-frontend and diff checks passed. Local tests exposed missing Tesseract and four moved guide anchors. Updated the links and reran the suite in the offline API image with current sources. 765 passed, 2 skipped and the pre-existing paid release fixture pin failed (Training-MRI.pdf). The pin is unchanged. No live PostgreSQL or model evaluation or deployment.
+
+## Evaluation settings and cancellation (2026-12-16)
+
+### Purpose and progress
+- [x] Inspect CLI cohort limits, history summaries and the live job lock.
+- [x] Add validated options and job-specific cancellation without changing CLI scoring.
+- [x] Verify progress, cancellation boundaries, persistence, permissions and paid confirmation.
+
+### Decisions and validation
+Use the existing single-process API. Scope stop requests to one execution ID and reject stale requests. Verify with pytest in backend, TypeScript and mocked operations Playwright in frontend. No live inference.
+
+### Review
+Approved Core/Edge, FTS/BM25 and case count with the server model. Preserve partial results after the current case. Backend history, operations and comparison tests passed (16). TypeScript and mocked Playwright passed after updating the dataset locator. No live model, container deployment or Bruno execution.
+
+## AI Quality evaluation (2026-12-16)
+
+### Purpose and context
+Administrators need to start a synthetic evaluation in Operations, watch completed cases and see saved results without a CLI import. See ai-quality-execplan.md for existing scoring and history.
+
+### Progress
+- [x] Locate measure_run, import_report and the admin history API.
+- [x] Connect background execution to progress and atomic history import.
+- [x] Add controls and verify authorization, duplicate starts, failures, persistence and UI refresh with synthetic fixtures.
+
+### Decisions and validation
+Keep the existing scoring and history schema. Test with backend/tests/test_quality_history.py, frontend typecheck and tests/operations.mjs. Preserve CLI access for recovery.
+
+### Review
+Approved external model use with confirmation per run. The single API process keeps temporary progress in memory. TypeScript and mocked Playwright passed. Backend operations, history and evaluation tests passed 40 of 41. The release fixture pin matches only without the pre-existing Training-MRI.pdf from 47a156c. Leave the paid release allowlist unchanged pending review. No live inference or Bruno execution.
+
 ## Consolidate the local demo under Compose (2026-12-16)
 
 ### Purpose and context

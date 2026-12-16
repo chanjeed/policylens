@@ -9,6 +9,7 @@ from app.dependencies.access import Authenticated, Database, deny
 from app.services.ai_quality import QualityHistory, quality_history
 from app.services.ai_usage import Usage, usage
 from app.services.operations import Operations, snapshot
+from app.services.quality_evaluation import EvaluationStatus, Settings, evaluation
 
 router = APIRouter(tags=["Operations"])
 
@@ -41,3 +42,38 @@ def ai_quality(db: Database, principal: Authenticated, run_id: UUID | None = Non
     if run_id and result.selected is None:
         raise HTTPException(404, "quality_run_not_found")
     return result
+
+
+class StartEvaluation(Settings):
+    confirmed_paid_model: str | None = None
+
+
+@router.get("/api/operations/quality/job")
+def evaluation_status(db: Database, principal: Authenticated) -> EvaluationStatus:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    return evaluation.snapshot()
+
+
+@router.post("/api/operations/quality/job", status_code=202)
+def start_evaluation(request: StartEvaluation, db: Database, principal: Authenticated) -> EvaluationStatus:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    model = evaluation.snapshot().external_model
+    if model is not None and (not model or request.confirmed_paid_model != model):
+        raise HTTPException(409, "evaluation_cost_confirmation_required")
+    status = evaluation.start(Settings(**request.model_dump(exclude={"confirmed_paid_model"})))
+    if status is None:
+        raise HTTPException(409, "evaluation_in_progress")
+    status.external_model = model
+    return status
+
+
+@router.post("/api/operations/quality/job/{job_id}/stop", status_code=202)
+def stop_evaluation(job_id: UUID, db: Database, principal: Authenticated) -> EvaluationStatus:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    status = evaluation.stop(job_id)
+    if status is None:
+        raise HTTPException(409, "evaluation_not_running")
+    return status

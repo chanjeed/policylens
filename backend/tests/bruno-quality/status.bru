@@ -1,0 +1,16 @@
+meta {
+  name: Read evaluation status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/operations/quality/job
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gt 0
+}
