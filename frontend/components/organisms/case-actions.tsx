@@ -9,6 +9,7 @@ import { caseId, caseService, errorText, label } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
 import { feedbackCategories, type Citation, type CopilotAnswer, type ReviewCase } from "@/types/workbench";
 import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
+import { CaseAnswer } from "@/components/molecules/case-answer";
 
 export function DocumentUpload({ caseId, onComplete }: { caseId: string; onComplete: () => void }) {
   const [pending, setPending] = useState(false);
@@ -431,8 +432,8 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
           {exchanges.map(({ question, answer }, index) => (
             <article key={index} className="exchange">
               <p className="exchange-question">{question}</p>
-              <AnswerMode mode={answer.mode} provider={answer.provider} />
-              <p className="exchange-answer">{answer.answer}</p>
+              <AnswerMode mode={answer.mode} provider={answer.provider} fallback_reason={answer.fallback_reason} />
+              <CaseAnswer text={answer.answer} />
               {answer.citations?.map((entry, citationIndex) => (
                 <button key={citationIndex} className="citation-link" type="button" onClick={() => openCitation(entry)}>
                   <Icon name="document" width={15} height={15} /> Open citation · p. {entry.page}

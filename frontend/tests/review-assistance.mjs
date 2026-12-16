@@ -11,8 +11,10 @@ try {
   await page.route("**/api/**", route => route.fulfill({ status: 404 }));
   const questions = [];
   const outage = "Copilot is unavailable. Please try again.";
+  const localNotice = "OpenAI unavailable. Copilot used local Ollama.";
   let caseOffline = true;
   const entry = {
+    local_fallback: true,
     id: "synthetic", status: "needs_review", urgency: "standard", document_version: 1,
     received_at: new Date().toISOString(), due_at: new Date(Date.now() + 7 * 86400000).toISOString(),
     fields: {
@@ -30,7 +32,14 @@ try {
     json: { role, account: role, capabilities: role === "intake" ? [] : ["review_documents", "copilot"] },
   }));
   await page.route("**/api/cases/synthetic", route => route.fulfill({ json: entry }));
-  await page.route("**/api/cases/synthetic/copilot", route => {
+  const mockCopilot = (path, handler) => page.route(new RegExp(path + "(/stream)?$"), route => handler({
+    request: () => route.request(),
+    fulfill: options => options.json && route.request().url().endsWith("/stream")
+      ? route.fulfill({ contentType: "text/event-stream",
+          body: `event: result\ndata: ${JSON.stringify(options.json)}\n\nevent: done\ndata: {}\n\n` })
+      : route.fulfill(options),
+  }));
+  await mockCopilot("/api/cases/synthetic/copilot", route => {
     const body = route.request().postDataJSON();
     assert.equal(body.previous, questions.at(-1));
     if (body.previous && caseOffline) {
@@ -38,12 +47,16 @@ try {
       return route.fulfill({ json: { mode: "fallback", answer: outage, citations: [] } });
     }
     questions.push(body.question);
+    if (body.question === "Try locally") {
+      return route.fulfill({ json: { mode: "agent", provider: "ollama", fallback_reason: "http_401", answer: "Check the report." } });
+    }
     return route.fulfill({ json: { mode: "agent", provider: body.previous ? "openai" : undefined, answer: "Review the clinical exam." } });
   });
   const button = name => page.getByRole("button", { name, exact: true });
   await page.goto("/cases/synthetic");
   const filter = button("Low confidence (1)");
   await filter.click();
+  assert.equal(await page.getByText("Local analysis requires review.").count(), 0);
   assert.equal(await button("Edit Urgency").count(), 0);
   await button("Edit Service code").click();
   await page.getByLabel("Service code", { exact: true }).fill("SYN-002");
@@ -77,6 +90,7 @@ try {
   assert(await button("Save changes").isEnabled());
   role = "nurse";
   await page.reload();
+  await page.getByText("Local analysis requires review.").waitFor();
   await page.getByText("0 of 1 selected", { exact: true }).waitFor();
   await page.locator('input[name="suggestion"]').check();
   await page.getByText("1 of 1 selected", { exact: true }).waitFor();
@@ -110,6 +124,9 @@ try {
   await button("Ask copilot").click();
   await page.getByRole("log").getByText("Why?", { exact: true }).waitFor();
   await page.getByRole("log").getByText("AI assisted · OpenAI", { exact: true }).waitFor();
+  await question.fill("Try locally");
+  await button("Ask copilot").click();
+  await page.getByRole("log").getByText(localNotice).waitFor();
   const timed = (id, hours) => ({ ...entry, id, urgency: "expedited", urgency_review: undefined,
     due_at: new Date(Date.now() + hours * 3600000).toISOString() });
   const cases = [entry, timed("later", 25), timed("soon", 4), timed("late", -2),
@@ -132,10 +149,14 @@ try {
   const followUp = "Only expedited ones";
   const requests = [];
   let queueOffline = true;
-  await page.route("**/api/copilot", route => {
+  await mockCopilot("/api/copilot", route => {
     const body = route.request().postDataJSON();
     requests.push(body);
     if (body.question === "Access denied") return route.fulfill({ status: 403 });
+    if (body.question === "Try locally") return route.fulfill({ json: {
+      mode: "agent", provider: "ollama", fallback_reason: "http_429",
+      answer: "Check the overdue request.", links: [], context: "opaque-plan",
+    } });
     if (requests.length <= 2) return route.fulfill({ json: {
       mode: "agent", provider: body.previous ? "openai" : "ollama",
       answer: "Check the overdue request.", links: [{ id: "late", label: "Late case" }], context: "opaque-plan",
@@ -160,6 +181,7 @@ try {
   });
   await button("Close Copilot").click();
   await page.getByRole("link", { name: "Review queue", exact: true }).first().click();
+  await button("Filters (0)").click();
   const urgencyFilter = page.getByRole("combobox", { name: "Urgency", exact: true });
   await urgencyFilter.selectOption("unverified");
   await page.getByText("Possible expedited", { exact: true }).first().waitFor();
@@ -184,6 +206,7 @@ try {
   ]);
   assert.deepEqual(await page.getByRole("log").getByText("AI assisted").allTextContents(),
     ["AI assisted · Ollama", "AI assisted · OpenAI"]);
+  assert.equal(await page.getByRole("log").getByText(localNotice).count(), 0);
   assert.equal(await page.getByRole("link", { name: "Late case" }).first().getAttribute("href"), "/cases/late");
   await question.fill("Access denied");
   await button("Ask copilot").click();
@@ -251,10 +274,13 @@ try {
     assert.ok((await answer.innerText()).startsWith(ids.length + " open"));
   }
   assert.equal(await log.getByText("AI assisted", { exact: true }).count(), 4);
+  await question.fill("Try locally");
+  await button("Ask copilot").click();
+  await log.getByText(localNotice).waitFor();
   await page.getByRole("log").getByRole("link", { name: "synthetic" }).click();
   await page.getByRole("heading", { name: "Case Copilot", exact: true }).waitFor();
   assert.equal(await page.getByRole("log").count(), 0);
-  assert.deepEqual(questions, [edited, "Why?"]);
+  assert.deepEqual(questions, [edited, "Why?", "Try locally"]);
   console.log("PASS review assistance, queue answers, timezone, pagination, follow-ups, reset and explicit submission");
 } finally {
   await browser.close();

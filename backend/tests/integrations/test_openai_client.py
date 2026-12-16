@@ -106,7 +106,9 @@ def test_status_classification_and_no_replay(run, status):
 
     with pytest.raises(AnalysisUnavailable) as exc:
         run(handler, events)
-    assert isinstance(exc.value, OpenAIUnavailable) == (status in (408, 429, 500, 503))
+    assert isinstance(exc.value, OpenAIUnavailable) == (status in (401, 408, 429, 500, 503))
+    if isinstance(exc.value, OpenAIUnavailable):
+        assert exc.value.reason == events[0]["fallback_reason"] == f"http_{status}"
     assert len(attempts) == len(events) == 1
     assert "private error" not in str(exc.value) + str(events)
     assert events[0]["status"] == "unavailable"
@@ -120,6 +122,7 @@ def test_timeout(run):
 
     with pytest.raises(OpenAIUnavailable) as exc:
         run(timeout, events)
+    assert exc.value.reason == events[0]["fallback_reason"] == "timeout"
     assert "private error" not in str(exc.value) + str(events)
     assert len(events) == 1
 

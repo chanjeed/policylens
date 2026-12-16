@@ -143,4 +143,5 @@ def _answer(db, item, principal, question, previous_intent, body, request, versi
         "mode": mode, **metrics,
     })
     return {"answer": answer, "citations": citations, "mode": mode,
+            **({"fallback_reason": metrics["fallback_reason"]} if "fallback_reason" in metrics else {}),
             **({"provider": metrics["provider"]} if mode == "agent" else {})}

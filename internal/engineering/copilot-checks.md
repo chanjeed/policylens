@@ -62,16 +62,10 @@ Sign in as Nurse and start a new conversation. Clear the list filters for compar
 
 ## Check without external transmission
 
-Run these commands from the backend directory. The first uses synthetic data and mocks to check name matching, preservation of service names and zero OpenAI calls when database or NER checks fail.
+Run from backend with synthetic data and mocked OpenAI transport.
 
 ~~~sh
-python -m pytest -q tests/privacy/test_db_names.py tests/privacy/test_local_ner.py tests/integrations/test_openai_copilot.py tests/api/test_queue_conversation.py
+python -m pytest -q tests/privacy/test_db_names.py tests/privacy/test_copilot_masking.py tests/integrations/test_openai_copilot.py tests/api/test_queue_conversation.py
 ~~~
 
-Run the next command if local Ollama has `qwen2.5:7b` installed and is reachable from the API environment. It tests actual model output using synthetic English and Japanese names and medical terms.
-
-~~~sh
-LIVE_COPILOT_NER=1 python -m pytest -q tests/privacy/test_local_ner.py
-~~~
-
-Database matching covers only extracted name fields. It never reconstructs names from IDs. Local named entity recognition (NER) is probabilistic and may miss unregistered names. Transmission stops if any inspected string exceeds 6,000 UTF-8 bytes or the inference result cannot be validated.
+Copilot matches registered full names in either order from the patients table. The comparison normalizes Unicode, case and whitespace and accepts Synthea names without numeric suffixes. Lookup errors stop inference. No NER model runs. People absent from the directory, isolated given names, organizations and unrecognized phone formats may pass through. Use synthetic data only. Check that an email, a US phone number and a known member ID are masked in the mock request.

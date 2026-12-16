@@ -13,6 +13,7 @@ from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient, _api_key
 from app.privacy.db_names import load_names
 from app.privacy.sanitization import mask_copilot_text
 from app.services.auth import demo_accounts_enabled
+from .progress import stopped
 
 
 class CaseTools(BaseModel):
@@ -63,7 +64,25 @@ class LocalCopilot(OllamaClient):
 class OpenAICopilot(LocalCopilot):
     """Local embeddings only. Routing and evidence selection use Responses."""
 
+    fallback_reason = None
+
+    def switch_local(self, reason):
+        stop = stopped.get()
+        if self.fallback_reason or (stop and stop.is_set()):
+            raise AnalysisUnavailable("Local retry unavailable.")
+        self.fallback_reason = reason
+        if self.audit:
+            self.audit(dict(provider="ollama", model=self.chat_model, fallback_reason=reason))
+
     def generate(self, schema, *, instructions, payload, num_predict=1100):
+        if not self.fallback_reason:
+            try:
+                return self._remote(schema, instructions, payload, num_predict)
+            except openai_client.OpenAIUnavailable as error:
+                self.switch_local(error.reason)
+        return super().generate(schema, instructions=instructions, payload=payload, num_predict=num_predict)
+
+    def _remote(self, schema, instructions, payload, num_predict):
         content = json.dumps(self._prepare_payload(payload), ensure_ascii=False)
         if len(content) > 72_000:
             raise AnalysisUnavailable("Copilot input exceeds the demo budget.")
@@ -102,6 +121,9 @@ def copilot_model(metrics, db):
     metrics["provider"] = "openai" if remote else "ollama"
 
     def audit(event):
+        if event.get("provider") == "ollama" and event.get("fallback_reason"):
+            metrics.update(provider="ollama", model=event["model"], fallback_reason=event["fallback_reason"],
+                           primary_model=openai_model())
         # Keep embedding counts separate from billable Responses tokens.
         prefix = "embedding_" if event.get("stage") == "embedding" else ""
         for key in ("elapsed_ms", "prompt_eval_count", "eval_count", "cached_input_tokens",

@@ -24,6 +24,11 @@ def _metadata(event: dict) -> dict:
     }
     if type(event.get("success")) is bool:
         details["success"] = event["success"]
+    reason = event.get("fallback_reason")
+    if isinstance(reason, str) and re.fullmatch(
+        r"credential_(unavailable|invalid)|timeout|transport|http_(401|408|429|5[0-9]{2})", reason
+    ):
+        details["fallback_reason"] = reason
     provider = event.get("provider")
     if provider in ("openai", "ollama"):
         details["provider"] = provider

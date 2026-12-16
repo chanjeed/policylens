@@ -37,6 +37,16 @@ def ready_case(user, sessions, monkeypatch):
     return "/api/cases/" + case_id
 
 
+def test_local_fallback_blocks_even_otherwise_clear_cases(ready_case, user, sessions):
+    with sessions.begin() as db:
+        analysis = db.scalars(select(Analysis)).one()
+        analysis.result = {**analysis.result, "review_flags": ["local_model_fallback"]}
+    nurse = user("nurse")
+    assert nurse.get(ready_case).json()["local_fallback"] is True
+    assert "local_fallback" not in user("provider").get(ready_case).json()
+    assert_blocked(nurse, ready_case, sessions)
+
+
 def test_explicit_nurse_approval_and_audit(ready_case, user, sessions):
     nurse = user("nurse")
     detail = nurse.get(ready_case).json()

@@ -140,6 +140,8 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     if not principal.permits("review_documents"):
         return summary
     summary.update(review_projection(db, case, result))
+    if "local_model_fallback" in (result.get("review_flags") or []):
+        summary["local_fallback"] = True
     change = policy_change(db, case, result)
     if change:
         allowed = principal.permits("retry_analysis") and can_reanalyze(db, case, change)

@@ -5,7 +5,10 @@ export function copilotNotice({ mode, answer }: Pick<WorkspaceAnswer, "mode" | "
   return mode === "fallback" ? answer : "";
 }
 
-export function AnswerMode({ mode, provider }: Pick<WorkspaceAnswer, "mode" | "provider">) {
+export function AnswerMode({ mode, provider, fallback_reason }: Pick<WorkspaceAnswer, "mode" | "provider" | "fallback_reason">) {
+  if (fallback_reason && provider === "ollama" && mode !== "fallback") {
+    return <small className="block font-medium text-amber-900">OpenAI unavailable. Copilot used local Ollama.</small>;
+  }
   if (mode === "page") return <small className="muted">Results</small>;
   if (mode === "clarify") return <small className="muted">Clarification</small>;
   if (mode === "fallback") return null;

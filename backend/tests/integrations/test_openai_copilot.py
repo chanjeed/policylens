@@ -1,6 +1,6 @@
 """Synthetic Copilot contracts. Never use a real key or connect to the network."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 
 import httpx
@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.agents.copilot.model import LocalCopilot, copilot_model
 from app.agents.copilot.queue_plan import Change
-from app.database.models import Analysis, Audit, Case, Document, PolicyVersion, now
+from app.database.models import Analysis, Audit, Case, Document, Patient, PolicyVersion, now
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 
 
@@ -52,17 +52,13 @@ def responses(monkeypatch):
     return requests, outputs
 
 
-@pytest.mark.parametrize("failure", ["database", "ner"])
-def test_privacy_failure_stops_before_openai(user, responses, monkeypatch, failure):
+def test_privacy_failure_stops_before_openai(user, responses, monkeypatch):
     requests, _ = responses
 
     def offline(*args):
-        if failure == "database":
-            raise SQLAlchemyError("unavailable")
-        raise AnalysisUnavailable("unavailable")
+        raise SQLAlchemyError("unavailable")
 
-    monkeypatch.setattr("app.agents.copilot.model.load_names" if failure == "database"
-                        else "app.privacy.local_ner.mask_entities", offline)
+    monkeypatch.setattr("app.agents.copilot.model.load_names", offline)
     result = user("provider").post("/api/copilot", json={
         "scope": "queue", "question": "Only Wound Care for Jane Doe",
     }).json()
@@ -73,15 +69,10 @@ def test_privacy_failure_stops_before_openai(user, responses, monkeypatch, failu
 def test_names_masked_before_request_and_again_in_evidence(user, sessions, responses, monkeypatch):
     requests, outputs = responses
     with sessions.begin() as db:
-        db.add(Case(id="synthetic", provider_id="demo", deadline_at=now(),
-                    extracted={"patient_name": "Example Patient"}))
-    seen = []
-
-    def ner(text):
-        seen.append(text)
-        return text.replace("Example Worker", "[redacted]")
-
-    monkeypatch.setattr("app.privacy.local_ner.mask_entities", ner)
+        for first, last in (("Example", "Patient"), ("Example", "Worker")):
+            db.add(Patient(id=last, first_name=first, last_name=last,
+                           birth_date=date(1980, 1, 1), gender="F"))
+    monkeypatch.setattr(OllamaClient, "_post", lambda *a, **kw: pytest.fail("Ollama call"))
     outputs.append(Change(action="search", follow_up=False).model_dump(exclude={"action"}))
     result = user("nurse").post("/api/copilot", json={
         "scope": "queue", "question": "Filter Wound Care cases for example patient and Example Worker",
@@ -96,12 +87,13 @@ def test_names_masked_before_request_and_again_in_evidence(user, sessions, respo
         })
     assert payload["previous"]["terms"] == ["[redacted]"]
     assert payload["sources"][0]["text"] == "[redacted] at [redacted]"
-    assert "example patient" not in str(seen).lower() and "example.org" not in str(seen)
 
 
 def test_wound_care_follow_up_preserves_service_and_deadline(user, sessions, responses):
     requests, outputs = responses
     with sessions.begin() as db:
+        db.add(Patient(id="synthetic", first_name="Jane", last_name="Doe",
+                       birth_date=date(1980, 1, 1), gender="F"))
         for key, code, hours in [("W1", "009", 150), ("W2", "009", 151),
                                  ("W3", "009", 48), ("M1", "001", 150)]:
             db.add(Case(id=key, provider_id="provider-demo", service_code="SYN-SVC-" + code,
@@ -198,13 +190,72 @@ def test_case_evidence_stays_scoped(user, sessions, responses, monkeypatch):
     assert all(value not in str(requests) for value in (doc_id, case["id"], "Other case."))
 
 
-@pytest.mark.parametrize("failure", [429, 500, 401, {"tool": "invalid"}])
-def test_no_replay(user, responses, failure):
+@pytest.mark.parametrize("failure", [400, 403, {"tool": "invalid"}])
+def test_no_replay(user, responses, failure, monkeypatch):
+    monkeypatch.setattr(OllamaClient, "_post", lambda *a, **kw: pytest.fail("Unexpected local call"))
     requests, outputs = responses
     outputs.append(failure)
     result = user("provider").post("/api/copilot", json={"scope": "queue", "question": "Open cases?"})
     assert result.json()["mode"] == "fallback"
     assert len(requests) == 1
+
+
+@pytest.mark.parametrize("failure", [401, 408, 429, 500, 503])
+def test_queue_local_retry(user, sessions, responses, failure, monkeypatch):
+    requests, outputs = responses
+    outputs.append(failure)
+    local = []
+
+    def answer(self, route, body, **kwargs):
+        assert route == "/api/chat"
+        local.append(body["messages"][-1]["content"])
+        return {"message": {"content": Change(action="search", follow_up=False).model_dump_json()}}
+
+    monkeypatch.setattr(OllamaClient, "_post", answer)
+    result = user("provider").post("/api/copilot", json={
+        "scope": "queue", "question": "Open cases for test@example.org?",
+    }).json()
+    assert result["mode"] == "agent" and result["provider"] == "ollama"
+    assert result["fallback_reason"] == f"http_{failure}"
+    assert len(requests) == 1 and local == [requests[0]["input"]]
+    with sessions() as db:
+        event = db.scalar(select(Audit).where(Audit.action == "workspace_copilot"))
+        assert event.details["fallback_reason"] == result["fallback_reason"]
+        assert event.details["provider"] == "ollama"
+
+
+@pytest.mark.parametrize("failure", [401, 403, 429, 503, "timeout", "partial"])
+def test_sdk_case_fallback(user, responses, monkeypatch, failure):
+    from openai import APIStatusError
+    from app.agents.copilot import sdk
+
+    calls = []
+    async def fake(client, remote, ctx, content, descriptions):
+        calls.append((remote, content))
+        if remote:
+            if failure == "partial":
+                ctx.accept("case_info", "case_info")
+            if failure in ("timeout", "partial"):
+                raise TimeoutError()
+            response = httpx.Response(failure, request=httpx.Request("POST", "https://example.invalid"))
+            raise APIStatusError("offline", response=response, body=None)
+        ctx.accept("case_info", "case_info")
+
+    monkeypatch.setenv("POLICYLENS_COPILOT_ENGINE", "agents_sdk")
+    monkeypatch.setattr(sdk, "run", fake)
+    case = user("intake").post("/api/intakes/json", json={
+        "member_id": "SYN-MEMBER-007", "service_code": "SYN-SVC-001",
+    }).json()
+    result = user("nurse").post(f"/api/cases/{case['id']}/copilot", json={
+        "question": "What is this case about?",
+    }).json()
+    if failure in (403, "partial"):
+        assert len(calls) == 1 and result["mode"] == "fallback"
+    else:
+        assert [remote for remote, _ in calls] == [True, False]
+        assert calls[0][1] == calls[1][1]
+        assert result["mode"] == "agent" and result["provider"] == "ollama"
+        assert result["fallback_reason"] == ("timeout" if failure == "timeout" else f"http_{failure}")
 
 
 def test_worker_cannot_enable_chat(monkeypatch, sessions):

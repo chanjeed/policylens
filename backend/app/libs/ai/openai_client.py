@@ -12,7 +12,17 @@ from app.observability import telemetry
 
 
 class OpenAIUnavailable(AnalysisUnavailable):
-    """Transient provider failure eligible for local fallback."""
+    """Availability or credential failure eligible for a local attempt."""
+
+    def __init__(self, message="OpenAI unavailable.", *, reason="transport"):
+        super().__init__(message)
+        self.reason = reason
+
+
+def fallback_reason(status: int) -> str | None:
+    if status in (401, 408, 429) or 500 <= status < 600:
+        return f"http_{status}"
+    return None
 
 
 def _strict_schema(node: dict) -> dict:
@@ -135,8 +145,10 @@ def generate(
                     headers={"Authorization": f"Bearer {api_key}"},
                 )
             request.set(http_status=response.status_code)
-            if response.status_code in (408, 429) or response.is_server_error:
-                raise OpenAIUnavailable("OpenAI inference is temporarily unavailable.")
+            reason = fallback_reason(response.status_code)
+            if reason:
+                event["fallback_reason"] = reason
+                raise OpenAIUnavailable(reason=reason)
             if not response.is_success:
                 raise AnalysisUnavailable("OpenAI rejected the inference request.")
             data = response.json()
@@ -153,8 +165,10 @@ def generate(
             result = _parse_output(schema, message, actions)
             event["status"] = "complete"
             return result
-        except httpx.TransportError:
-            raise OpenAIUnavailable("OpenAI transport is temporarily unavailable.") from None
+        except httpx.TransportError as error:
+            reason = "timeout" if isinstance(error, httpx.TimeoutException) else "transport"
+            event["fallback_reason"] = reason
+            raise OpenAIUnavailable(reason=reason) from None
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             raise AnalysisUnavailable("OpenAI returned an invalid response.") from None
         finally:

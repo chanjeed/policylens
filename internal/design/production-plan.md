@@ -47,7 +47,7 @@ Report daily and monthly P95 by stage with sample size, failures, unfinished job
 
 | Signal | Immediate response and continuity | Conditions for resuming |
 |---|---|---|
-| Model outage or analysis backlog | Limit automatic retries and maintain intake and manual review | Reprocess in deadline order and reconcile counts |
+| Model outage or analysis backlog | Apply the [model circuit breaker](#model-circuit-breaker) for provider failures. For queue saturation, limit new background work and prioritize urgent cases | Verify model health, reprocess delayed work in deadline order and reconcile counts |
 | OCR outage | Confirm preservation of originals and inspect urgent cases manually | Reconcile the list of pending extractions against completed work |
 | Search outage | Hold recommendations and have staff check the applicable policy version directly | Verify versions and citations on known cases |
 | Database outage | Stop acknowledging receipt. Direct users to an approved alternate channel or state explicitly that intake failed if none exists | After restoration, reconcile resubmissions and missing cases with intake sources |
@@ -59,6 +59,26 @@ The incident commander determines impact and scope of suspension. Technical staf
 > Since [time and time zone], [affected workflow] has experienced delays. Please use [verified alternative]. We are [action in progress]. Our next update will be at [time and time zone].
 
 After recovery, record the timeline from detection to restart, affected case counts, improvement owners and due dates.
+
+### Model circuit breaker
+
+**Production design decision.** Protect outbound model calls from Copilot and the analysis worker with a circuit breaker. The prototype has no shared breaker. Selecting Ollama at startup and retrying individual worker requests do not provide this protection.
+
+**Proposed scope.** Track health by provider, deployment and region. Share the state across replicas and both callers when they use the same dependency. Isolate quota limits by quota pool and track the alternate model independently. Coordinate probe ownership with an expiring lease so replicas cannot all probe simultaneously.
+
+| State | Call behavior | Proposed transition |
+|---|---|---|
+| Closed | Admit requests within the caller's latency and retry budget. Count each logical request once. | Open after a sustained rise in transport failures, timeouts, HTTP 408 or 5xx responses. |
+| Open | Skip calls to the affected deployment, including retries. Continue intake, queueing, deadline tracking and manual review. | After a cooldown, allow one replica to enter half-open. For temporary HTTP 429 throttling, honor Retry-After before probing the affected quota pool. |
+| Half-open | Admit only bounded synthetic probes. Check response validity and latency. | Reopen on failure. After consecutive successful probes, restore traffic gradually and close after stable results. |
+
+**Unvalidated test hypothesis.** Start the outage drill with at least 20 logical requests in 60 seconds, a failure rate of 50% or more, a 30-second cooldown and three consecutive successful probes. Include low-volume and burst traffic to test detection delay and false alarms. Tune these values against measured behavior before rollout.
+
+**Exceptions.** Treat 401, 403 and exhausted billing quota as configuration incidents. Suspend the affected credential or quota pool, alert operations and require remediation and a successful check before resuming. A privacy check failure, safety refusal or invalid clinical output must stop that request. Never send it to a second model to bypass the check.
+
+**Continuity.** A proposed alternate model must pass clinical quality, privacy, hosting and latency review for the specific task. Preserve masking, authorization, citation validation and human sign-off. If no approved model is available within the remaining time budget, Copilot should show a clear service notice and retain access to source documents. Never replay a partially streamed answer. Workers should park pending jobs without consuming retry attempts, preserve original deadlines and alert staff when urgent cases are at risk.
+
+**Recovery drill.** Inject a timeout, a sustained 5xx outage, throttling and a failed probe. Verify that the open state suppresses calls across replicas and that a healthy deployment remains available. Record transitions, reason codes, skipped calls, probe results, provider, latency, cost and deadline risk without prompt text or direct patient identifiers. Reconcile affected jobs by case, document version and policy edition. Reprocess outstanding work once in deadline order, protecting signed decisions. Repeat smoke, quality and leakage checks and attach the results to the incident report.
 
 ## P1 · Recovery, data protection and technology choices
 

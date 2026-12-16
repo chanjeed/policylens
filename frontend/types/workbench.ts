@@ -19,7 +19,7 @@ export const feedbackCategories = {
   other: "Other",
 } as const;
 
-type Capability = "intake" | "upload" | "review_documents" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
+type Capability = "intake" | "upload" | "review_documents" | "view_case_ids" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
 
 export interface Session {
   account: Account;
@@ -129,6 +129,7 @@ export interface ReviewCase {
   analysis_status?: "queued" | "running" | "failed" | "completed";
   can_retry_analysis?: boolean;
   ai_recommendation?: string | null;
+  local_fallback?: boolean;
   clinical_summary?: Citation[];
   final_decision?: string | null;
   nurse_approval_blocker?: string | null;
@@ -157,11 +158,12 @@ export interface ReviewCase {
 export interface CopilotAnswer {
   mode: "agent" | "fallback";
   provider?: "openai" | "ollama" | null;
+  fallback_reason?: string | null;
   answer: string;
   citations?: Citation[];
 }
 
-export interface WorkspaceAnswer extends Pick<CopilotAnswer, "provider" | "answer"> {
+export interface WorkspaceAnswer extends Pick<CopilotAnswer, "provider" | "answer" | "fallback_reason"> {
   mode: CopilotAnswer["mode"] | "page" | "clarify";
   context: string;
   links: { id: string; label: string }[];

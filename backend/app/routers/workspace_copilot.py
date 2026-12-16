@@ -87,4 +87,5 @@ def _answer(body, request, db, principal, revision):
             deny(db, principal, ACTION, "policy_changed", status=409)
     record(db, principal, ACTION, "allowed", details={"mode": mode, **metrics})
     return {"mode": mode, "answer": answer, "links": links, "context": context, **extra,
+            **({"fallback_reason": metrics["fallback_reason"]} if "fallback_reason" in metrics else {}),
             **({"provider": metrics["provider"]} if mode == "agent" else {})}

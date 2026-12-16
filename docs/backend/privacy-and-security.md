@@ -4,12 +4,12 @@ This demo assumes synthetic data. Masking tests cannot guarantee anonymity for a
 
 ## Before sending data to a model
 
-- For review documents, [`scrub_pages()`](../../backend/app/services/analysis/intake.py#L136) calls [`sanitize_text()`](../../backend/app/privacy/sanitization.py#L164) to mask known identifiers, contact information, names, and similar data. [`_mask_dates()`](../../backend/app/privacy/sanitization.py#L104) converts dates to offsets from a reference date to preserve intervals between visits and handles dates of birth separately.
-- For Copilot, [`mask_copilot_text()`](../../backend/app/privacy/sanitization.py#L145) applies roster-based masking and shared protections, then runs local named entity recognition on nonempty text to identify names and similar entities. If protection fails, the system cancels the affected model call.
+- For review documents, [`scrub_pages()`](../../backend/app/services/analysis/intake.py#L136) calls [`sanitize_text()`](../../backend/app/privacy/sanitization.py#L172) to mask known identifiers, contact information, names, and similar data. [`_mask_dates()`](../../backend/app/privacy/sanitization.py#L116) converts dates to offsets from a reference date to preserve intervals between visits and handles dates of birth separately.
+- For Copilot, [`mask_copilot_text()`](../../backend/app/privacy/sanitization.py#L157) masks full names from the patients table, known identifiers and structured contact formats. A directory lookup failure blocks the call. Unregistered names and standalone first or last names may be sent to the selected provider. Use synthetic data only.
 
 ## Who can see what?
 
-[`authenticate()`](../../backend/app/services/auth.py#L111) checks the session signature, expiration, and revocation status. After checks for account permissions and case access, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L50) and [`download_original()`](../../backend/app/routers/documents.py#L133) require unmasking privileges. A nurse’s document review permission alone does not grant access to originals.
+[`authenticate()`](../../backend/app/services/auth.py#L111) checks session signature, expiration and revocation. After case access checks, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L50) requires `view_case_ids` for Member ID and Provider ID. Nurses and physicians have this permission. [`download_original()`](../../backend/app/routers/documents.py#L133) separately requires `unmask`, granted only to physicians.
 
 ## Tracing a final decision
 

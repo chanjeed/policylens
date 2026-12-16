@@ -138,7 +138,8 @@ def assess_evidence(
     model: OllamaClient, audit: Audit | None, documents: list[dict], reader: Callable[..., list[SourcePage]],
 ) -> Findings:
     with span("case.assess"):
-        return assess_criteria(
+        previous_fallbacks = getattr(model, "local_fallbacks", 0)
+        findings = assess_criteria(
             policy, review.pages, evidence, ranked_rules, model=model,
             verified_case=(
                 openai_demo_enabled() and reader is read_pdf
@@ -147,6 +148,10 @@ def assess_evidence(
             identifiers=review.identifiers, reference=review.reference,
             titles=review.titles, audit=audit,
         )
+        if getattr(model, "local_fallbacks", 0) != previous_fallbacks:
+            # Keep validated citations, but require clinical review of alternate-model results.
+            review.result["review_flags"].append("local_model_fallback")
+        return findings
 
 
 __all__ = [

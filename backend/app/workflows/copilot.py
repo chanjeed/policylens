@@ -10,7 +10,9 @@ from app.privacy import known_identifiers
 
 def run(db, case, principal, question, previous, due_answer, metrics, *, previous_question=None):
     """Protect the conversation, let the model choose tools and run reads locally."""
-    identifiers = known_identifiers(case.id, case.external_id, case.member_id, case.provider_id, case.extracted)
+    identifiers = known_identifiers(
+        case.id, case.external_id, case.member_id, case.provider_id, case.extracted, include_names=False,
+    )
     model = agent.copilot_model(metrics, db)
     question, previous_question = agent.protect_questions(
         model, identifiers, case.received_at, question, previous_question,

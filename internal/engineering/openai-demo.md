@@ -26,7 +26,7 @@ Apply the changes to the frontend too. Look for **AI assisted · OpenAI** in the
 
 Each question incurs one paid request for tool selection and, if needed, another for evidence selection. Requests always use the Responses API with `store=false`. Use a demo environment where all free text and database content are synthetic. Masking cannot guarantee complete anonymization. The worker’s PDF hash checks do not apply to chat. Never enter real patient information. Case embeddings still use Ollama.
 
-After a network failure or invalid output, Copilot preserves the question and prompts the user to retry manually. In the case list, Responses API function calling selects one tool. The API returns search results and aggregates. Pagination buttons make no model calls. To restore the default configuration, recreate the API with `docker compose -f compose.yaml up -d --no-deps --force-recreate api`.
+Copilot can continue with Ollama after eligible failures. If the alternate model fails or produces invalid output, the reviewer receives a retry notice. In the case list, the model selects a validated read operation. The API returns search results and aggregates. Pagination buttons make no model calls. To restore the default configuration, recreate the API with `docker compose -f compose.yaml up -d --no-deps --force-recreate api`.
 
 File names and UI categories alone cannot authorize transmission. Modified files and unverified versions stay local. When synthetic data changes, review its contents and provenance before updating the [verification values](../../backend/app/libs/ai/provenance.py).
 
@@ -63,7 +63,11 @@ Check `runs[].generation.models` for the actual providers and success counts. On
 
 ## Failures and rollback
 
-The worker falls back to Ollama for connectivity failures and HTTP 408, 429 or 5xx responses. Authentication errors, refusals and invalid formats do not trigger fallback generation. Existing job retries may call the API again. Check the model and outcome for each attempt in the audit events. Humans retain final decision authority.
+Copilot and the worker can fall back to Ollama on missing or invalid credentials, HTTP 401, 408, 429 or 5xx, timeouts and transport failures. Both providers receive masked input. HTTP 403, safety refusals, invalid output and masking failures stop the request. Copilot also stops on cancellation or an interrupted tool selection that already produced a selection.
+
+Copilot switches only the failed step and any remaining model calls for that question. The worker handles each eligible generation call independently. Later questions and jobs can attempt OpenAI again. The circuit breaker remains a production design decision. Use local-only mode during a prolonged outage.
+
+Verify the actual provider and `fallback_reason` in the audit events. A successful local Copilot answer has `provider=ollama`. A retry message has `mode=fallback` and does not demonstrate successful local inference. Clinical criteria assessed through fallback carry the `local_model_fallback` review flag and require manual review. Verify the citations before signing. Keep results for the two models separate in quality reports.
 
 Once active jobs finish, recreate the worker with the standard configuration.
 

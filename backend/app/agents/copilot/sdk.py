@@ -7,11 +7,13 @@ import time
 from agents import (Agent, ModelSettings, OpenAIChatCompletionsModel,
                     OpenAIResponsesModel, RunConfig, Runner, RunContextWrapper, function_tool)
 from agents.exceptions import AgentsException
-from openai import AsyncOpenAI, DefaultAsyncHttpx2Client, OpenAIError
+from openai import (APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI,
+                    DefaultAsyncHttpx2Client, OpenAIError)
 from pydantic import ValidationError
 
 from app.libs.ai.model_client import AnalysisUnavailable, _api_key, openai_base_url, openai_model
 from app.observability import telemetry
+from app.libs.ai.openai_client import OpenAIUnavailable, fallback_reason
 from .queue_plan import Change
 from .progress import stopped
 from .workspace import Plan, TOOLS
@@ -123,8 +125,24 @@ def plan(client, scope, instructions, payload, descriptions=None):
     content = json.dumps(client._prepare_payload(payload), ensure_ascii=False)
     if len(content) > 72000:
         raise AnalysisUnavailable("Input exceeds budget.")
-    try:
-        asyncio.run(run(client, isinstance(client, OpenAICopilot), context, content, descriptions))
-    except (AgentsException, OpenAIError, ValidationError, TimeoutError) as exc:
-        raise AnalysisUnavailable(type(exc).__name__) from None
+    remote = isinstance(client, OpenAICopilot) and not client.fallback_reason
+    while True:
+        try:
+            asyncio.run(run(client, remote, context, content, descriptions))
+            break
+        except (AgentsException, OpenAIError, ValidationError, TimeoutError, OpenAIUnavailable) as exc:
+            reason = None
+            if isinstance(exc, OpenAIUnavailable):
+                reason = exc.reason
+            elif isinstance(exc, APIStatusError):
+                reason = fallback_reason(exc.status_code)
+            elif isinstance(exc, (TimeoutError, APITimeoutError)):
+                reason = "timeout"
+            elif isinstance(exc, APIConnectionError):
+                reason = "transport"
+            if not remote or not reason or context.selections:
+                raise AnalysisUnavailable(type(exc).__name__) from None
+            client.switch_local(reason)
+            remote = False
+            context = CopilotContext(scope, instructions, allowed)
     return list(dict.fromkeys(context.selections)) if scope == "case" else context.selections[0]

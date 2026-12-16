@@ -54,13 +54,15 @@ def openai_demo_enabled() -> bool:
 
 
 def _api_key() -> str:
+    from app.libs.ai.openai_client import OpenAIUnavailable
+
     try:
         key = os.environ.get("OPENAI_API_KEY") or Path("/run/secrets/openai_api_key").read_text()
     except (OSError, UnicodeError):
-        raise AnalysisUnavailable("OpenAI demo credential is unavailable.") from None
+        raise OpenAIUnavailable("OpenAI demo credential is unavailable.", reason="credential_unavailable") from None
     key = key.strip()
     if not key or not key.isascii() or not key.isprintable() or " " in key:
-        raise AnalysisUnavailable("OpenAI demo credential is invalid.")
+        raise OpenAIUnavailable("OpenAI demo credential is invalid.", reason="credential_invalid")
     return key
 
 
@@ -88,6 +90,7 @@ class OllamaClient:
         self.embed_model = os.environ.get("POLICYLENS_EMBED_MODEL", "all-minilm")
         self.audit = audit
         self.total_calls = 0
+        self.local_fallbacks = 0
 
     def _post(self, route: str, body: dict, *, timeout: float, audit: Audit | None) -> dict:
         def send(attempt: int) -> dict:
@@ -221,16 +224,25 @@ class OllamaClient:
         if (verified_case or self.verified_policy_pdf) and openai_demo_enabled():
             from app.libs.ai import openai_client
 
-            key = _api_key()
-            self.total_calls += 1
             try:
+                key = _api_key()
+                self.total_calls += 1
                 return openai_client.generate(
                     schema, model=openai_model(),
                     api_key=key, instructions=instructions, content=content,
                     timeout=min(timeout, 60), num_predict=num_predict, audit=audit or self.audit,
                 )
-            except openai_client.OpenAIUnavailable:
+            except openai_client.OpenAIUnavailable as error:
                 # One remote attempt only. Refusals and validation failures stop the workflow.
+                self.local_fallbacks += 1
+                callback = audit or self.audit
+                if callback is not None:
+                    reason = error.reason
+
+                    def audit_local(event):
+                        callback({**event, "fallback_reason": reason})
+
+                    audit = audit_local
                 if self.on_retry:
                     self.on_retry()
         response = self._post(

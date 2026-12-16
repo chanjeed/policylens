@@ -62,7 +62,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
     <div ref={log} className="exchanges" role="log" aria-live="polite">
       {history.map(({ question, response }, index) => <article className="exchange scroll-mt-16" key={index}>
         <p className="exchange-question">{question}</p>
-        <AnswerMode mode={response.mode} provider={response.provider} />
+        <AnswerMode mode={response.mode} provider={response.provider} fallback_reason={response.fallback_reason} />
         <div className="exchange-answer">
           {response.answer}
           {response.links.length > 0 && (

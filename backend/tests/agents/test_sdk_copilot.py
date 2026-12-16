@@ -42,13 +42,18 @@ def test_one_turn(scope, calls):
     assert len(context.selections) == len(calls)
 
 
-def test_local_sdk_transport(monkeypatch):
+@pytest.mark.parametrize("remote_failure", [None, 401, 429, 503])
+def test_local_sdk_transport(monkeypatch, sessions, remote_failure):
     from types import SimpleNamespace
     import httpx2
     from app.agents.copilot import sdk
 
     requests = []
     def respond(request):
+        if str(request.url) == "https://api.openai.com/v1/responses":
+            assert remote_failure and not requests
+            requests.append("remote")
+            return httpx2.Response(remote_failure, json={"error": {"message": "simulated failure"}})
         assert str(request.url) == "http://localhost:11434/v1/chat/completions"
         data = json.loads(request.content)
         requests.append(data)
@@ -65,6 +70,20 @@ def test_local_sdk_transport(monkeypatch):
     factory = sdk.DefaultAsyncHttpx2Client
     monkeypatch.setattr(sdk, "DefaultAsyncHttpx2Client",
         lambda **kw: factory(transport=httpx2.MockTransport(respond), **kw))
+    if remote_failure:
+        from app.agents.copilot.model import copilot_model
+        monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
+        monkeypatch.delenv("POLICYLENS_OPENAI_BASE_URL", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+        metrics = {}
+        with sessions() as db:
+            client = copilot_model(metrics, db)
+            client.url = "http://localhost:11434"
+            assert sdk.plan(client, "case", "test", {"question": "Status?"}, {"a": "A"}) == ["a"]
+        assert len(requests) == 2 and requests[0] == "remote"
+        assert metrics["provider"] == "ollama"
+        assert metrics["fallback_reason"] == f"http_{remote_failure}"
+        return
     client = SimpleNamespace(chat_model="test", url="http://localhost:11434", audit=None)
     ctx = CopilotContext("case", "test", {"a"})
     asyncio.run(sdk.run(client, False, ctx, "test", {"a": "A"}))

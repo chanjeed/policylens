@@ -655,6 +655,12 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         <CaseAssignment key={`${session.account}-${entry.id}-${entry.assigned_to}`} entry={entry} closed={closed} />
       )}
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
+      {canReview && entry.local_fallback && (
+        <div role="status" className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <strong>Local analysis requires review.</strong> OpenAI was unavailable. The analysis used local Ollama.
+          {" "}Verify the findings against the source documents.
+        </div>
+      )}
       {canReview && entry.policy_change && <PolicyChangeNotice
         key={`${entry.id}-${entry.document_version}-${entry.policy_change.current?.record_id}`}
         entry={entry} refresh={() => query.refetch()} offline={refreshFailed} />}
