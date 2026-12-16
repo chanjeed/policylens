@@ -4,6 +4,21 @@ Use an isolated environment with synthetic data. Base the release decision on CI
 
 ## CI promotion criteria
 
+From the repository root, use Python 3.9+ and Git. Remote commands also require GitHub CLI authenticated for the GitHub host of `origin`.
+
+1. Run `make version`, then choose one of `make version-patch`, `make version-minor`, `make version-major` or `make version-set VERSION=1.2.3`. Each update synchronizes both packages. Run `make version-check` and `make release-check` before review. The latter checks release file presence and Git whitespace errors too.
+2. Merge through review and update the clean local default branch to match origin. Run `make release-verify`. Enter `VERIFY USD 4.60` only when authorized for the paid evaluation. Monitor the current commit with `make release-status`.
+3. Run `make release` after the latest verification succeeds. Check the repository, commit and version before typing `PUBLISH v1.2.3` (substitute the displayed tag). GitHub CLI creates the release with generated notes and the verified manifest attached. The publication workflow compares the existing asset. Investigate any partial draft before retrying.
+4. Retrieve the asset with `make release-download VERSION=1.2.3` under `.artifacts/releases/v1.2.3/`. The Make commands use v-prefixed tags.
+
+Edit the root `manifest.json`, run `python3 scripts/app_version.py --sync` and commit the version files together. CI checks the versions before building. Each build saves `.artifacts/release/release-manifest.json` in the `application-images` artifact for three days.
+
+Run normal verification on the default branch with `failed_gate=none`. After staging succeeds, CI retains `verified-release-manifest` for the repository's default artifact lifetime. Before it expires, publish a GitHub Release for that exact commit using a tag such as `v0.1.0` or `0.1.0` matching the manifest. The [attachment workflow](../../.github/workflows/release-manifest.yml) uses the latest successful verification for that commit. Check that the workflow succeeded after publication. Release assets persist independently of Actions retention.
+
+The release must allow asset uploads after publication. Publishing with the Actions `GITHUB_TOKEN` does not trigger another workflow. If verification was missing, complete it and rerun the attachment job. An identical asset is accepted. A different asset fails the job and requires manual review.
+
+The manifest records the checkout commit, UTC build completion time, Alembic source head and Docker image ID digests (without the `sha256:` prefix). The `files` map contains SHA-256 hashes of tracked checkout files in [SOURCES](../../ops/release_manifest.py), including build inputs and operational scripts. Generated artifacts are excluded. A build manifest alone does not establish that the release gates passed.
+
 Start `PolicyLens release verification` manually. Save the API and frontend image IDs. Evaluate functionality, security, and clinical safety and AI quality independently. Only after all three gates pass, start those same image IDs in isolated staging and check the UI, API, synthetic submissions, resubmissions and deadline display.
 
 | Gate | Evidence |

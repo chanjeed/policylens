@@ -1,0 +1,49 @@
+name: Attach verified release manifest
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Find successful verification of the tagged commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id=$(gh run list --workflow release.yml --event workflow_dispatch \
+            --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --status success \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::No successful default-branch verification for $GITHUB_SHA"
+            exit 1
+          fi
+          gh run download "$run_id" --name verified-release-manifest
+      - name: Check version and commit before attaching the original manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=release-manifest.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$TAG" '
+            .git_commit == $sha and
+            (.version | test("^[0-9]+[.][0-9]+[.][0-9]+$")) and
+            ($tag == .version or $tag == ("v" + .version))
+          ' "$file" >/dev/null
+          assets=$(gh release view "$TAG" --json assets)
+          if printf '%s' "$assets" | jq -e --arg file "$file" 'any(.assets[]; .name == $file)' >/dev/null; then
+            gh release download "$TAG" --pattern "$file" --dir existing
+            cmp "$file" "existing/$file"
+          else
+            gh release upload "$TAG" "$file"
+          fi

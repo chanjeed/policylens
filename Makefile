@@ -4,9 +4,26 @@
 .PHONY: demo-seed-all demo-reset-all
 .PHONY: demo-policy-status demo-policy-seed demo-policy-reset
 .PHONY: start restart restart-copilot status compose-stop
+.PHONY: version version-check version-patch version-minor version-major version-set
+.PHONY: release-check release-verify release-status release release-download
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  make %-15s %s\n", $$1, $$2}' Makefile
+
+version: ## Show manifest version
+version-check: ## Check all package versions
+version-patch: ## Increment patch and sync packages
+version-minor: ## Increment minor and sync packages
+version-major: ## Increment major and sync packages
+version-set: ## Set and sync VERSION=1.2.3
+release-check: ## Validate local versions and release files before commit
+release-verify: ## Confirm and start paid release verification (up to USD 4.60)
+release-status: ## Show latest verification for HEAD
+release: ## Confirm and publish the verified commit with its manifest
+release-download: ## Download release manifest for VERSION=1.2.3
+
+version version-check version-patch version-minor version-major version-set release-check release-verify release-status release release-download:
+	@python3 -B scripts/release.py $@
 
 setup: build ## Download images and models for the local demo (network required)
 	docker compose pull db ollama
