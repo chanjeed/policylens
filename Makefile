@@ -1,5 +1,9 @@
 .PHONY: help setup build up up-local stop ps logs smoke demo-files test test-backend test-frontend quality
 .PHONY: fax-demo fax-up fax-send fax-logs fax-stop
+.PHONY: demo-status demo-seed demo-reset demo-replace
+.PHONY: demo-seed-all demo-reset-all
+.PHONY: demo-policy-status demo-policy-seed demo-policy-reset
+.PHONY: start restart restart-copilot status compose-stop
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  make %-15s %s\n", $$1, $$2}' Makefile
@@ -21,7 +25,16 @@ up: ## Start paid OpenAI worker and Copilot (synthetic data only)
 up-local: ## Start or switch back to Ollama without OpenAI
 	docker compose -f compose.yaml up --no-build --pull never -d ollama api worker frontend
 
-stop: ## Stop the stack and optional fax watcher, keeping data
+start: ## Start the demo. Enter for Ollama or supply an OpenAI key
+stop: ## Stop the installed MedCPT demo, keeping containers and data
+restart: ## Restart the demo with Ollama or OpenAI
+restart-copilot: ## Restart the demo API and its network-sharing frontend
+status: ## Show the installed demo containers and credential availability
+
+start stop restart restart-copilot status:
+	@python3 -B scripts/demo_stack.py $@
+
+compose-stop: ## Stop the standard Compose stack and optional fax watcher
 	docker compose --profile fax stop
 
 ps: ## Show service status
@@ -38,6 +51,21 @@ demo-files: ## Prepare synthetic review files in .artifacts/demo
 	docker compose exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
 	mkdir -p .artifacts/demo
 	docker compose cp api:/tmp/m26-demo/. .artifacts/demo/
+
+demo-seed-all: ## Add missing demo cases and TR-MRI without losing progress
+demo-reset-all: ## Recreate the four demo cases and TR-MRI draft together
+
+demo-status: ## Show the local review queue and four demo scenarios
+demo-seed: ## Add missing review scenarios without undoing decisions
+demo-reset: ## Recreate only the four scripted review cases
+demo-replace: ## Back up and replace ALL local cases (CONFIRM=<current count>)
+
+demo-policy-status: ## Show the training draft and MRI review policy versions
+demo-policy-seed: ## Add the TR-MRI training draft without undoing edits
+demo-policy-reset: ## Recreate only the managed TR-MRI draft
+
+demo-seed-all demo-reset-all demo-status demo-seed demo-reset demo-replace demo-policy-status demo-policy-seed demo-policy-reset:
+	@bash scripts/review_demo.sh $(@:demo-%=%)
 
 FAX_COUNT ?= 3
 FAX_INTERVAL ?= 30

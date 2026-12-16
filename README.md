@@ -50,6 +50,26 @@ See [Compose settings](compose.yaml) for overrides. Provision custom models sepa
 
 ## 4. Running the Application
 
+### Installed MedCPT demo on this Mac
+
+Start Docker Desktop first. Run **`make start`** from the repository root. Press **Enter** at the hidden prompt for local Ollama (`qwen2.5:7b`) or enter an OpenAI API key for paid inference. An exported `OPENAI_API_KEY` skips the prompt. To force the prompt, run `env -u OPENAI_API_KEY make start`. Use only synthetic data. Copilot requests and queued work on an OpenAI worker can incur charges.
+
+| Command | Effect |
+| --- | --- |
+| `make start` | Start the database, Ollama, Phoenix, API, frontend and worker. Switching providers stops the previous API, frontend and worker. |
+| `make status` | Check container state and local credential availability without printing the key. |
+| `make stop` | Stop these six containers and retain their data. |
+| `make restart` | Prompt before stopping, then start the complete demo. |
+| `make restart-copilot` | Restart the API and its paired frontend, leaving the worker and database running. |
+
+The first local start uses the installed images to create three Ollama containers. Both modes share the database and MedCPT mounts. The inactive containers stay stopped. OpenAI mode keeps the supplied key in memory until the container stops. Startup checks local readiness without validating account access or quota.
+
+**Automatic fallback requires images built with the updated code.** Copilot and worker generation can use Ollama when credentials are missing or invalid, OpenAI returns 401, 408, 429 or 5xx, or the connection fails. Keep Ollama and its chat model available. Clinical results produced through fallback require manual review. See [fallback limits and verification](internal/engineering/openai-demo.md#failures-and-rollback).
+
+To avoid further OpenAI attempts, run `env -u OPENAI_API_KEY make start` and press Enter. Use `make status` to check each service, especially after `make restart-copilot`, which leaves the worker unchanged.
+
+### Standard Compose installation
+
 ~~~sh
 make up-local
 make ps
@@ -57,6 +77,54 @@ curl -fsS "http://127.0.0.1:${POLICYLENS_API_PORT:-8000}/api/health"
 ~~~
 
 Compose waits for PostgreSQL and runs `alembic upgrade head` before the API starts. Wait for the API to become healthy before checking it. Open the [workbench](http://localhost:3000) or [OpenAPI explorer](http://localhost:8000/docs) at the default ports.
+
+### Prepare the full demo
+
+With the local stack running and the synthetic **SYN-001** policy published, choose one command.
+
+| Command | When to use it |
+| --- | --- |
+| `make demo-seed-all` | Add any missing MRI cases and the TR-MRI training draft. Keep decisions, edits and publication status. |
+| `make demo-reset-all` | Start a fresh walkthrough. Recreate the four MRI cases with new deadlines and return TR-MRI to draft, including any missing items. |
+
+Both commands update the cases and training policy in one transaction. If either step fails, neither change is saved. Other cases and policy editions stay intact. After a reset, refresh the [workbench](http://localhost:3000/) and reopen the records from their lists because their internal IDs change.
+
+As **Nurse reviewer** or **Physician reviewer**, open **MRI-1042** and find **Patient context** in the case overview. Check the age at receipt, gender and two prior decisions. Compare the previous MRI denial reason with the missing document in the current case. Review the current evidence independently. Run `make demo-seed` to add missing synthetic profiles and history to existing demo cases without resetting them.
+
+### Reset only the review queue
+
+With the local stack running and the synthetic **SYN-001** policy published, run **`make demo-reset`**. Refresh [Review queue](http://localhost:3000/) and clear any filters. This recreates the four cases below with fresh deadlines and new internal IDs. It discards edits, notes, attachments and signatures on those four cases. Other cases stay in the queue.
+
+| Reference | Demo account | What to show |
+| --- | --- | --- |
+| MRI-1042 | Nurse reviewer | Check the two-hour deadline and two met criteria. Draft a request for the missing conservative care summary. |
+| MRI-1043 | Second physician | Review the evidence and the first physician's approval. Sign independently. |
+| MRI-1044 | Physician reviewer | Inspect the applied policy. Compare the retired edition with the current one when available. |
+| MRI-1045 | Nurse reviewer | Check all three citations before approving. On older versions, switch to Physician reviewer to approve. |
+
+The examples use synthetic PDFs and scripted findings. Setup starts no model calls or worker jobs. When an older edition has different criteria, its findings stay unclear. Without a retired version 1, MRI-1044 uses the published edition. Older API images may lack policy change alerts and re-analysis.
+
+- `make demo-status` shows the total case count, scenario states and feature limitations.
+- `make demo-seed` adds missing scenarios and keeps work in progress.
+- **`make demo-replace CONFIRM=<count>` removes every local case and its related records** after verifying a backup. Substitute the current total from `make demo-status`. Use this only on a disposable local stack when extra submissions must disappear. Policies, patient history, accounts and audit events remain.
+
+These commands expect demo accounts and a single local PolicyLens API on `127.0.0.1:8000`. Finish active jobs before a reset. Full replacement saves a private PostgreSQL data archive under `.artifacts/demo-backups/`. For recovery, load it into an isolated database with the same schema and empty case tables using `pg_restore --single-transaction --exit-on-error --data-only -d <database> <path-to-cases.dump>`.
+
+### Prepare only the policy demo
+
+Run **`make demo-policy-seed`**, then open [Policy library](http://localhost:3000/) as **System Admin**. Search for **TR-MRI** and open the draft for the **TRAINING** plan. This exercise is separate from the **DEMO-HEALTH** policies used by the four review cases.
+
+1. Compare the two criteria with [Training-MRI.pdf](dataset/synthetic_policies/Training-MRI.pdf) on page 1. The request note must explain the exam. The supporting report must give the examination date.
+2. In **Test search**, enter **supporting report** and open the matching page.
+3. Review the draft, confirm and select **Publish**. Try **Retire**, then **Restore** and check **History**.
+
+| Command | Effect |
+| --- | --- |
+| `make demo-policy-status` | Show the training version, MRI review editions and total library count. |
+| `make demo-policy-seed` | Add the prepared draft once. Repeating the command preserves edits and publication status. |
+| `make demo-policy-reset` | Discard changes to the managed training version and recreate it as a draft. Refresh the library and reopen TR-MRI. |
+
+Setup uses a synthetic PDF with prepared rules and skips AI extraction. To demonstrate upload from scratch, use the PDF **before** seeding. The commands leave manually created versions alone and stop on conflicts. Reset also stops if a case references the version or a training case is being processed. The audit log is retained.
 
 ### First review on a disposable database
 
@@ -76,7 +144,7 @@ Use a fresh output directory for the demo files.
 
 Optional fax simulation uses `make fax-demo` to start a watcher and queue synthetic PDFs. Run one watcher per inbox. Use `make fax-logs` to inspect progress and `make fax-stop` to stop it.
 
-Use `make logs` to investigate startup failures. If Ollama runs out of memory, unload idle models. Use `make stop` to retain data between sessions. After code changes run `make build` and restart with `make up-local`.
+Use `make logs` to investigate startup failures. If Ollama runs out of memory, unload idle models. Use `make compose-stop` to retain data between sessions. After code changes run `make build` and restart with `make up-local`.
 
 ## 5. Testing & Quality Checks
 
