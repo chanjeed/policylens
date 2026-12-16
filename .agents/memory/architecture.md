@@ -12,7 +12,9 @@ The optional Compose fax profile polls a local synthetic inbox and submits PDFs 
 
 Optional reviewer assignment uses cases.assigned_to (0011_case_assignment). The queue filters before limiting results. Assignment changes compare the previous account atomically and are audited independently of access and decision permissions.
 
-Copilot uses a per-request snapshot of patient directory names and explicit names from case extraction fields with local qwen2.5:7b entity recognition for both providers. Inference and lookup failures block the affected model call. This is synthetic-demo protection, not verified anonymization.
+Case overview fetches Member ID and Provider ID via the audited identifiers endpoint for nurses and physicians with view_case_ids. Downloading an original requires the separate physician-only unmask capability.
+
+Copilot matches full names against a per-request snapshot of patients.first_name and patients.last_name for both providers. Directory errors block inference. Free-text names outside this directory can be transmitted. Structured identifier protections remain enabled. Only use synthetic cases.
 
 Patient context joins cases.member_id to patients.id without a case foreign key. Historical decisions reference the directory. Only nurse and physician reviewers see the receipt-time profile and previous decisions. The API computes answers locally after model tool selection. See internal/design/ai-design.md for the opt-in import.
 
@@ -60,6 +62,10 @@ Operate a synthetic prior-authorization prototype and retain evidence against th
 - A separate database-backed worker with Tesseract and a local Ollama model adapter.
 
 ## Boundaries
+
+- Prototype Copilot and worker generation can retry eligible OpenAI failures through Ollama. The clinical review flag `local_model_fallback` requires manual review. See [fallback behavior](../../internal/engineering/openai-demo.md#failures-and-rollback). The installed demo uses the fallback-1216 images and defaults to local inference when the key prompt is left blank.
+
+- Production design includes a circuit breaker for Copilot and worker model calls. See [production continuity](../../internal/design/production-plan.md#model-circuit-breaker). The prototype has no shared breaker. Thresholds and alternate model approval remain open.
 
 - Provider request forms use POST /api/document-requirements with the plan and service only. The checklist uses the current published catalog and permits a confirmed incomplete submission. File assignments stay in the browser. The worker verifies submitted evidence after receipt.
 

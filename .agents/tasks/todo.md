@@ -9,6 +9,107 @@
 
 22 backend tests passed (test_policy_change and test_request_suggestions). pnpm typecheck and the mocked policy-change.mjs browser test passed on localhost port 3127.
 
+## Makefile release commands (2026-12-16)
+
+- [x] Route local version edits and checks through scripts/app_version.py.
+- [x] Guard paid dispatch and publication with separate confirmations. Match origin, HEAD, tag and verified manifest.
+- [x] Exercise Make commands and mock GitHub success and failure paths offline. Preserve existing in-progress changes.
+
+### Review
+
+All 11 targets passed Make dry-run. Local version and release checks passed at 0.1.0. Three offline unit tests passed, plus simulated paid dispatch cancellation, dispatch and download checks. No live Actions run, payment or publication.
+
+## Prototype model fallback (2026-12-16)
+
+Keep the circuit breaker in production design only. Reuse the masked input on eligible failures and preserve access, evidence and sign-off checks. Roll back by reverting the fallback changes and redeploying the previous images.
+
+- [x] Implement per-request fallback in Copilot and worker generation. Keep refusals, unsafe inputs, invalid outputs and forbidden responses blocked.
+- [x] Surface local fallback and record safe reasons. Require human review for affected clinical results.
+- [x] Exercise failure paths offline and document verification limits.
+
+### Review
+
+125 targeted backend tests passed. Frontend type checks, streaming and mobile display checks and the production build passed. Tested invalid credentials against real Ollama in isolated containers and simulated HTTP status failures without contacting OpenAI. The updated local stack answered a case history question on MRI-1042. Four cases and 30 policy editions remain. The six prior API, frontend and worker containers are stopped with the suffix `-before-fallback-1216`. No clinical accuracy or latency target was evaluated in this change.
+
+## 案件ID表示と原本の権限分離（2026-12-16）
+
+- [x] NurseとPhysicianの概要にMember IDとProvider IDを表示。原本取得はPhysicianのみ。ケースアクセスと監査は継続。
+
+### Review
+
+- API・権限・ガイド26件、型チェック、Chromiumの模擬テストが合格。Dockerデモでも同一案件のID表示は両者200、原本はNurse 403・Physician 200、IntakeのID取得403。ヘルスチェック200。
+- デモは既存版に権限差分を適用。稼働コンテナは policylens-medcpt-1215-api-reviewers と policylens-medcpt-1215-frontend-reviewers。初回の起動が停滞したため読取専用マウントを直接指定し、旧版は停止状態で保持。
+
+## Combined demo setup (2026-12-16)
+
+- [x] Add one command each to seed or reset the four review cases and the TR-MRI draft in one transaction. Preserve the individual commands.
+- [x] Check repeat seeding, scoped reset, rollback and compatibility with the running image. Use temporary tables for destructive tests.
+
+### Review
+
+Eleven tests passed, including rollback after a blocked case reset. Running `make demo-seed-all` on localhost preserved all case and policy row versions. The PostgreSQL rehearsal of `reset-all` replaced only four cases and TR-MRI in temporary tables. The live records were left intact.
+
+## Copilotの患者氏名照合（2026-12-16）
+
+- [x] 追加対応で日本式ハイフン付き電話番号をCopilotと文書の両方でマスク。下記の初回評価で残った090形式を含む14例を確認。プライバシー、模擬OpenAI、技術資料の関連テスト60件合格。
+
+- [x] 氏名はpatientsの姓名だけに照合。NERと抽出氏名の照合を廃止。構造化情報のマスクとDB障害時の送信停止を維持。
+- [x] 合成データと模擬APIで氏名、診療用語、連絡先、ID、異常入力を確認。FAX判定と検索設定は変更なし。
+- 切り戻しは旧APIイメージを利用する。実行環境の切替は検証と区別する。
+
+### Review
+
+- 関連48件合格。合成氏名2000件の照合とマスクは2問合計で中央値5.06ms（40回、DB読取とモデル応答を除く）。未登録氏名、単独の姓・名、日本式ハイフン付き電話番号は残り得る。実データ禁止。
+- 現行データでバックエンド716件合格、1件スキップ、1件失敗。Training-MRI.pdfの追加により固定ハッシュ不一致。固定データではハッシュ合格、同PDFを要するデモ6件が失敗。検査基準は維持した。稼働デモ切替・有料API検証なし。
+
+## Local policy demo (2026-12-16)
+
+Use the manual's TRAINING plan to demonstrate draft review, search, publication, retirement and restoration. Keep the case reset independent. A policy reset must refuse unowned versions, active work and case references.
+
+### Progress
+
+- [x] Check the manual and current library. Three cases reference the current SYN-001 edition and one references its retired edition.
+- [x] Prepare a synthetic source PDF and scoped Make commands for the training policy.
+- [x] Exercise repeated seeding, reset, publication history, case protection and source text in isolation.
+- [x] Verify the selected local setup and document the workflow in English.
+
+### Recovery
+
+Use one database transaction for each change. Leave unrelated policies, cases and historical audit events intact during routine resets.
+
+### Review
+
+The operator chose to keep all 29 existing editions and add the TR-MRI draft. Compared row versions before and after the insert. The original editions and four cases were unchanged. Playwright found one result among 30 under System Admin, opened both rules and verified that the downloaded PDF matched the source. Nine isolated policy and case demo tests passed. Rehearsed publication, repeated seed and reset on temporary PostgreSQL tables. The live exercise remains a draft.
+
+## Local reviewer demo (2026-12-16)
+
+Give presenters four repeatable manual cases on localhost without changing the app, running inference or rebuilding containers. Preserve policies, patient history, accounts and audit records. The operator approved replacing the existing 23 cases after backup.
+
+### Progress
+
+- [x] Match the local API and database by case IDs. Check the manual scenarios against the available synthetic policies.
+- [x] Add Make commands for status, additive seeding, scoped reset and separately confirmed full replacement.
+- [x] Exercise eligibility, signatures, isolation, rollback and repeated setup in tests.
+- [x] Verify a private case backup, replace the 23 cases atomically and confirm the visible results.
+
+### Recovery
+
+Abort on any precondition failure. Restore the saved case tables into an empty matching schema if needed. Keep the backup out of version control.
+
+### Review
+
+The replacement left four cases and no jobs. Replayed all nine archived tables into temporary PostgreSQL tables and matched row counts and the original 23 case IDs. The private archive is at `.artifacts/demo-backups/review.qbbsc4SO/cases.dump`. Eight tests passed across the review and patient demos. A temporary PostgreSQL rehearsal covered replacement, repeat seeding and reset. Playwright opened all four references through localhost:3000. The deployed API requires a physician for approval and lacks policy change alerts. The retired policy has four different criteria, so MRI-1044 leaves all four for review. No live decisions were submitted during the browser check.
+
+## 提出判断の現状評価（2026-12-16）
+
+- [ ] 提出保留。04の未採点項目、03の実環境、02の確認待ち期限、07のFAX統合とMRI回答、05の90行、06の同一版評価を残す。01はシード待ち。08の成功は00c35e8限定。
+- [x] 04→03→02→07→05→06と09〜14の現状を並行評価し、[英語索引](../../internal/evidence/assessment-release.md)に整理。精度改善なし。09の復旧完走、10〜12の本番想定・再生成、13の提出コピー、14の通し実演は未確認。
+
+### Review
+
+- ad4d325を基にした作業コピーを測定。後続の資料整理後のHEADには結果を転用しない。[OCR](../../internal/evidence/assessment-fax.md) は286件793/858、受診日248/286。権限など177件合格・5件スキップ、別の関連56件合格（一部重複）。
+- [実画面](../../internal/evidence/assessment-flow.md) で医師署名と監査1件を確認。期限質問291.669秒、MRI質問はエラー。FAXは4回失敗し手動確認。専用環境の片付けを確認。PostgreSQL受付48/48、同時8件P95は60ms。
+
 ## Reviewer manual refresh (2026-12-16)
 
 - [x] Capture the current frontend with synthetic cases and intercepted API responses. Keep application code unchanged.

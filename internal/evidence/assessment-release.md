@@ -9,10 +9,10 @@
 | Architecture | Follow intake, trust boundaries, workers and failure paths in the [architecture](../design/architecture.md) and [capacity analysis](assessment-design.md). Scaling is a projection. |
 | Decisions | Inspect alternatives and consequences in the [decision records](../adr/) and [production plan](../design/production-plan.md). |
 | Prototype scope | [Capability review](assessment-design.md) and [readiness matrix](../readiness.md) distinguish the implementation from proposed production services. Use this review for current gate status. |
-| Release notes | See the [December 16 workflow observations](assessment-flow.md) and [privacy tests](assessment-privacy.md). The cross-channel merge failed and one Copilot question timed out. No standalone fax report was supplied for this snapshot. The [M28 walkthrough](m28-walkthrough.md) and [December 15 OCR evaluation](issue-6-ocr.md) cover earlier runs. |
+| Release notes | See the [December 16 workflow](assessment-flow.md), [fax assessment](assessment-fax.md) and [privacy tests](assessment-privacy.md). Cross-channel consolidation and the MRI question failed. The [M28 walkthrough](m28-walkthrough.md) covers an earlier run. |
 | Residual risks | See the register below. Owners are proposed roles. |
 | Exceptions | See the register, [operational limits](assessment-performance.md) and [privacy boundaries](assessment-privacy.md). Unmeasured objectives remain untested. |
-| Evidence | [Release and blocked runs](p0-08-release.md), [94-row investigation](p0-08-49612119546.csv), [run records](p0-08-runs.json), and [reported gate counts](#ai-and-security-gates). The raw local results file is unavailable. |
+| Evidence | [Release and blocked runs](p0-08-release.md), [94-row investigation](p0-08-49612119546.csv), [run records](p0-08-runs.json), [aggregate results](assessment-results.json) and [gate counts](#ai-and-security-gates). Raw scanner logs are excluded. |
 | README | Follow [setup and tests](../../README.md) and check [dataset reproduction limits](assessment-data.md) before a clean rebuild. |
 
 ## AI and security gates

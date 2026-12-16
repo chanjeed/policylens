@@ -1,5 +1,7 @@
 # Lessons
 
+- Verify a seeded case through the reviewer screen, including Patient context and prior decisions. A member ID alone does not populate the patient directory. Check both new setup and repair of earlier fixtures without resetting review work.
+
 - Re-capture user manual screens from the active frontend before publishing. Compare controls and role-specific actions with the rendered UI. Check presentations and companion pages for reused captures, remove superseded images and label simulated responses.
 
 - Match formal CI to the active demo worker. Verify provider, embedding backend and reranker before changing models. Use GPT-6 Luna on masked synthetic Core inputs and local MedCPT for retrieval and reranking. Block CI on provider errors and check remaining authorized spend before dispatch.

@@ -1,0 +1,475 @@
+{
+  "scope": "Historical working copy, 16 December 2026. Aggregate results only.",
+  "holdout": {
+    "source": "synthetic OCR covers excluding pilot overlap",
+    "packets_attempted": 286,
+    "packets_evaluated": 286,
+    "fields": {
+      "member_id": {
+        "passed": 259,
+        "total": 286,
+        "rate": 0.9055944055944056
+      },
+      "service_date": {
+        "passed": 248,
+        "total": 286,
+        "rate": 0.8671328671328671
+      },
+      "specialty": {
+        "passed": 286,
+        "total": 286,
+        "rate": 1.0
+      }
+    },
+    "unlabelled_fields": [
+      "diagnosis_codes",
+      "provider_id",
+      "service_code",
+      "supporting_findings",
+      "urgency"
+    ],
+    "overall": {
+      "passed": 793,
+      "total": 858,
+      "rate": 0.9242424242424242
+    },
+    "packet_p95_seconds": 14.144275423008366,
+    "errors": [],
+    "eligible_packets": 286
+  },
+  "portable": {
+    "source": "labelled synthetic OCR covers",
+    "packets_attempted": 3,
+    "packets_evaluated": 3,
+    "fields": {
+      "diagnosis_codes": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "member_id": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "provider_id": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "service_code": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "service_date": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "urgency": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1.0
+      }
+    },
+    "unlabelled_fields": [
+      "supporting_findings"
+    ],
+    "overall": {
+      "passed": 18,
+      "total": 18,
+      "rate": 1.0
+    },
+    "packet_p95_seconds": 1.0933655840053689,
+    "errors": []
+  },
+  "variants": {
+    "conditions": {
+      "low_resolution": {
+        "errors": {},
+        "fields": {
+          "diagnosis_codes": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "member_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "provider_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_code": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_date": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "urgency": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          }
+        },
+        "packets": 10,
+        "urgency": {
+          "expedited": 5,
+          "read_expedited": 0,
+          "read_standard": 0,
+          "remained_standard": 0,
+          "standard": 5,
+          "unread": 0
+        }
+      },
+      "missing": {
+        "errors": {},
+        "fields": {
+          "diagnosis_codes": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "expected_absent": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "member_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "provider_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_code": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_date": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "urgency": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          }
+        },
+        "packets": 10,
+        "urgency": {
+          "expedited": 5,
+          "read_expedited": 0,
+          "read_standard": 0,
+          "remained_standard": 0,
+          "standard": 5,
+          "unread": 0
+        }
+      },
+      "noise": {
+        "errors": {},
+        "fields": {
+          "diagnosis_codes": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "member_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "provider_id": {
+            "accuracy_pct": 30.0,
+            "correct": 3,
+            "gap_pp": -60.0,
+            "total": 10,
+            "undetected": 7
+          },
+          "service_code": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_date": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "urgency": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          }
+        },
+        "packets": 10,
+        "urgency": {
+          "expedited": 5,
+          "read_expedited": 0,
+          "read_standard": 0,
+          "remained_standard": 0,
+          "standard": 5,
+          "unread": 0
+        }
+      },
+      "normal": {
+        "errors": {},
+        "fields": {
+          "diagnosis_codes": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "member_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "provider_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_code": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_date": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "urgency": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          }
+        },
+        "packets": 10,
+        "urgency": {
+          "expedited": 5,
+          "read_expedited": 0,
+          "read_standard": 0,
+          "remained_standard": 0,
+          "standard": 5,
+          "unread": 0
+        }
+      },
+      "rotation": {
+        "errors": {},
+        "fields": {
+          "diagnosis_codes": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "member_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "provider_id": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_code": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "service_date": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          },
+          "urgency": {
+            "accuracy_pct": 100.0,
+            "correct": 10,
+            "gap_pp": 10.0,
+            "total": 10
+          }
+        },
+        "packets": 10,
+        "urgency": {
+          "expedited": 5,
+          "read_expedited": 0,
+          "read_standard": 0,
+          "remained_standard": 0,
+          "standard": 5,
+          "unread": 0
+        }
+      }
+    },
+    "diagnosis_new": {
+      "errors": {},
+      "fields": {
+        "diagnosis_codes": {
+          "accuracy_pct": 60.0,
+          "correct": 6,
+          "gap_pp": -30.0,
+          "total": 10,
+          "undetected": 4
+        }
+      },
+      "packets": 10,
+      "urgency": {}
+    },
+    "diagnosis_original": {
+      "errors": {},
+      "fields": {
+        "diagnosis_codes": {
+          "accuracy_pct": 60.0,
+          "correct": 6,
+          "gap_pp": -30.0,
+          "total": 10,
+          "undetected": 4
+        }
+      },
+      "packets": 10,
+      "urgency": {}
+    },
+    "expedite_at": 0.85,
+    "pilot": {
+      "errors": {},
+      "fields": {
+        "member_id": {
+          "accuracy_pct": 80.0,
+          "correct": 8,
+          "gap_pp": -10.0,
+          "total": 10
+        },
+        "service_date": {
+          "accuracy_pct": 90.0,
+          "correct": 9,
+          "flagged": 1,
+          "gap_pp": 0.0,
+          "low": 1,
+          "total": 10,
+          "undetected": 1
+        },
+        "specialty": {
+          "accuracy_pct": 100.0,
+          "correct": 10,
+          "gap_pp": 10.0,
+          "total": 10
+        }
+      },
+      "packets": 10,
+      "urgency": {}
+    },
+    "review_below": 0.82
+  },
+  "head_base": "ad4d32560fd7e0ef10b28a1be4de7574a2980720",
+  "images": {
+    "api": "sha256:3dd4596ffdf048a3cdf8fc5e4c63b33d1fd61e7dfb785ccccc1a0235f04b2bc8",
+    "frontend": "sha256:3c37fa06a510454b6eded6cf587e7aa602faedc08737aa980dd06090c7add27a"
+  },
+  "api": {
+    "raw": 81,
+    "blocking": 81,
+    "not_affected": 0,
+    "version": 6
+  },
+  "frontend": {
+    "raw": 9,
+    "blocking": 9,
+    "not_affected": 0,
+    "version": 6
+  },
+  "bandit_results": 0,
+  "frontend_lock_rows": 0,
+  "copilot": [
+    {
+      "idx": 0,
+      "ms": 180734,
+      "error": true
+    },
+    {
+      "idx": 1,
+      "ms": 291669,
+      "documentation": false,
+      "riskIncluded": [
+        true,
+        true,
+        false
+      ],
+      "ordered": true,
+      "blockers": true,
+      "hasIdentifiers": false,
+      "openai": true
+    },
+    {
+      "intents": [
+        "expedited_risk",
+        "unavailable"
+      ],
+      "modes": [
+        null,
+        null
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "outcome": "pend_for_review",
+      "undecided": true,
+      "statuses": [
+        "met",
+        "met",
+        "unclear"
+      ],
+      "citations": 2
+    },
+    {
+      "masked": true,
+      "differs": true,
+      "quotations": 2
+    },
+    {
+      "original": true
+    },
+    {
+      "history": 1,
+      "hasAnalysis": true
+    }
+  ]
+}
