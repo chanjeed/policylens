@@ -1,0 +1,21 @@
+meta {
+  name: Verify the replacement edition
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/cases/{{caseId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const change = res.getBody().policy_change;
+  if (!change.can_reanalyze || change.current.version !== "2") throw Error("Expected a synthetic replacement edition");
+  bru.setVar("recordId", change.current.record_id);
+}
+
+assert {
+  res.status: eq 200
+}

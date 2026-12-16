@@ -1,0 +1,19 @@
+meta {
+  name: Reject the previous case version
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/analysis/reanalyze
+  body: json
+  auth: none
+}
+
+body:json {
+  {"document_version":1,"policy_record_id":"{{recordId}}"}
+}
+
+assert {
+  res.status: eq 409
+}

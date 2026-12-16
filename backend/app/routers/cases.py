@@ -6,8 +6,8 @@ from fastapi import APIRouter
 from sqlalchemy import case as sql_case, literal, select
 
 from app.core.errors import WorkflowError
-from app.services.cases import analysis_jobs, assignments
-from app.schemas.review import CaseAssignment
+from app.services.cases import analysis_jobs, assignments, policy_change
+from app.schemas.review import CaseAssignment, PolicyReanalysis
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
 from app.schemas import AnalysisRetry
@@ -119,3 +119,22 @@ def retry_analysis(case_id: str, body: AnalysisRetry, db: Database, principal: A
         deny(db, principal, "analysis_retry", error.code, status=error.status_code, case_id=item.id)
     db.commit()
     return {"analysis_status": "queued", "document_version": body.document_version}
+
+
+@router.post("/{case_id}/analysis/reanalyze", status_code=202)
+def reanalyze_policy(case_id: str, body: PolicyReanalysis, db: Database, principal: Authenticated) -> dict:
+    action = "policy_reanalysis"
+    item = require_case(db, principal, case_id, action)
+    require_capability(db, principal, "review_documents", action, item.id)
+    require_capability(db, principal, "retry_analysis", action, item.id)
+    if item.id != case_id:
+        deny(db, principal, action, "case_merged", status=409, case_id=item.id)
+    try:
+        version = policy_change.reanalyze(
+            db, case_id=item.id, document_version=body.document_version, policy_record_id=body.policy_record_id,
+            actor_id=principal.account, actor_role=principal.role,
+        )
+    except WorkflowError as error:
+        deny(db, principal, action, error.code, status=error.status_code, case_id=item.id)
+    db.commit()
+    return {"analysis_status": "queued", "document_version": version}

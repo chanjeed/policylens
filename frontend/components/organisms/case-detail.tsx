@@ -351,6 +351,55 @@ function History({ history }: { history: CaseEvent[] }) {
   );
 }
 
+function PolicyChangeNotice({ entry, refresh, offline }: {
+  entry: ReviewCase; refresh: () => Promise<unknown>; offline: boolean;
+}) {
+  const reanalyze = useMutation({
+    mutationFn: (recordId: string) => post(`${casePath(entry.id)}/analysis/reanalyze`, {
+      document_version: entry.document_version, policy_record_id: recordId,
+    }),
+    onSuccess: async () => {
+      toast.success("Re-analysis queued. This case will update automatically.");
+      await refresh();
+    },
+    onError: async error => {
+      if (error instanceof ApiError && error.status === 409) await refresh();
+    },
+  });
+  const change = entry.policy_change;
+  const previous = entry.applied_policy;
+  if (!change || !previous) return null;
+  const current = change.current;
+  return (
+    <section className="deadline-warning mb-3 break-words" aria-labelledby="policy-change">
+      <h2 id="policy-change">{current ? "Policy version changed" : "Policy verification required"}</h2>
+      <p className="mt-2">Analyzed with {previous.id} · Version {previous.version} ({change.previous_status}).</p>
+      {current ? (
+        <p>The current catalog matches {current.title} · {current.id} · Version {current.version} (effective {current.effective_date}) to the receipt date.</p>
+      ) : (
+        <p>{change.reason === "multiple_matches" ? "Multiple published policies match this request."
+          : "No matching published edition could be verified."} Check the plan, service and receipt date with the policy administrator.</p>
+      )}
+      {current && change.can_reanalyze && (
+        <div className="mt-3">
+          <p>Re-analysis is optional. It uses the existing files and preserves the previous result.</p>
+          <button type="button" className="button mt-2" disabled={offline || reanalyze.isPending || reanalyze.isSuccess}
+            onClick={() => {
+              if (window.confirm(`Re-analyze ${caseReference(entry)} with ${current.id} version ${current.version}? This starts a new document version. Information request drafts from this version will not carry over.`)) {
+                reanalyze.mutate(current.record_id);
+              }
+            }}>
+            {reanalyze.isPending ? "Queuing…" : reanalyze.isSuccess ? "Queued" : "Re-analyze case"}
+          </button>
+          {reanalyze.isError && <p role="alert">{reanalyze.error instanceof ApiError && reanalyze.error.status === 409
+            ? "The case or policy changed. Check the updated version before trying again."
+            : errorText(reanalyze.error)}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function AnalysisNotice({ entry, refresh }: { entry: ReviewCase; refresh: () => Promise<unknown> }) {
   const retry = useMutation({
     mutationFn: () => post(`${casePath(entry.id)}/analysis/retry`, { document_version: entry.document_version }),
@@ -573,7 +622,11 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           <p>{caseService(entry)}</p>
         </div>
         <div className="case-timing">
-          <div><Badge value={entry.urgency_review ?? entry.urgency} /><Badge value={entry.final_decision || entry.status} /></div>
+          <div><Badge value={entry.urgency_review ?? entry.urgency} />
+            {entry.policy_change && entry.status === "ready" && !entry.final_decision
+              ? <span className="badge badge-attention">Verify policy</span>
+              : <Badge value={entry.final_decision || entry.status} />}
+          </div>
           <span className={overdue ? "deadline-risk" : undefined}><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
           {canJump && (
             <button type="button" className="citation-link" onClick={() => {
@@ -588,6 +641,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         <CaseAssignment key={`${session.account}-${entry.id}-${entry.assigned_to}`} entry={entry} closed={closed} />
       )}
       <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
+      {canReview && entry.policy_change && <PolicyChangeNotice
+        key={`${entry.id}-${entry.document_version}-${entry.policy_change.current?.record_id}`}
+        entry={entry} refresh={() => query.refetch()} offline={refreshFailed} />}
       {(!entry.analysis_status || entry.analysis_status === "completed") && (guidance || action) && (
         <section aria-label={action ? "Next action" : "Case status"} className="notice case-guidance flex flex-wrap items-center justify-between gap-2">
           <div><strong>{action ? "Next action" : "Case status"}</strong>
@@ -649,7 +705,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                     <>
                       <p className="muted">{policy.title} · {policy.id} · Version {policy.version}</p>
                       <button type="button" className="citation-link" onClick={event => openPolicy(1, event.currentTarget)}>
-                        <Icon name="document" width={15} height={15} /> View policy
+                        <Icon name="document" width={15} height={15} /> {entry.policy_change ? "View analyzed policy" : "View policy"}
                       </button>
                     </>
                   ) : entry.policy_id && <p className="muted">{entry.policy_id}{entry.policy_version ? ` · Version ${entry.policy_version}` : ""}</p>}
@@ -691,7 +747,12 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             )}
             {showRecommendation && (
               <aside className="panel detail-panel recommendation">
-                <div className="section-heading"><h2>AI recommendation</h2><Badge value={entry.ai_recommendation} /></div>
+                <div className="section-heading">
+                  <h2>{entry.policy_change ? "Previous AI recommendation" : "AI recommendation"}</h2>
+                  {entry.policy_change ? <span className="badge badge-attention">Verify policy</span>
+                    : <Badge value={entry.ai_recommendation} />}
+                </div>
+                {entry.policy_change && <p>Version {entry.policy_version} · {label(entry.ai_recommendation)}</p>}
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
                   <>
                     <RecommendationDetails groups={groups} onReview={() => reviewCriteria("attention")} />

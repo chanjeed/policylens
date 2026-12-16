@@ -112,6 +112,12 @@ export interface ReviewCase {
   service_name?: string | null;
   policy_id?: string | null;
   policy_version?: string | number | null;
+  policy_change?: {
+    can_reanalyze: boolean;
+    reason: string;
+    previous_status: string;
+    current: { record_id: string; id: string; version: string; title: string; effective_date: string } | null;
+  };
   applied_policy?: {
     title: string;
     id: string;

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.services.cases import content_match
+from app.services.cases.policy_change import can_reanalyze, policy_change
 from app.services.cases.decision_rules import nurse_approval_blocker
 from app.services.patient_context import patient_context
 from app.services.auth import Principal, demo_fax_preview_enabled
@@ -139,6 +140,11 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     if not principal.permits("review_documents"):
         return summary
     summary.update(review_projection(db, case, result))
+    change = policy_change(db, case, result)
+    if change:
+        summary["policy_change"] = {
+            **change, "can_reanalyze": principal.permits("retry_analysis") and can_reanalyze(db, case, change),
+        }
     if principal.role == "nurse" and principal.permits("approve_clear"):
         summary["nurse_approval_blocker"] = nurse_approval_blocker(db, case, principal.account, result)
     context = patient_context(db, case, principal)

@@ -20,6 +20,10 @@ class AnalysisRetry(BaseModel):
     document_version: int = Field(strict=True, ge=1)
 
 
+class PolicyReanalysis(AnalysisRetry):
+    policy_record_id: str = Field(min_length=1, max_length=36)
+
+
 class ReviewerNoteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]

@@ -1,0 +1,21 @@
+meta {
+  name: Queue the replacement once
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/analysis/reanalyze
+  body: json
+  auth: none
+}
+
+body:json {
+  {"document_version":1,"policy_record_id":"{{recordId}}"}
+}
+
+assert {
+  res.status: eq 202
+  res.body.document_version: eq 2
+  res.body.analysis_status: eq queued
+}
