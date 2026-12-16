@@ -216,40 +216,6 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
   );
 }
 
-export function Identifiers({ caseId }: { caseId: string }) {
-  const [values, setValues] = useState<{ member_id?: string; provider_id?: string } | null>(null);
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  async function reveal() {
-    setPending(true);
-    setNotice("");
-    try {
-      setValues(await api(`${casePath(caseId)}/identifiers`));
-    } catch (error) {
-      setNotice(errorText(error));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <section className="panel detail-panel" aria-labelledby="identifier-heading">
-      <div className="section-heading">
-        <h2 id="identifier-heading">Restricted identifiers</h2>
-        <button type="button" className="button" disabled={pending} onClick={() => values ? setValues(null) : void reveal()}>
-          {pending ? "Checking access…" : values ? "Hide" : "Reveal"}
-        </button>
-      </div>
-      {notice && <p className="error-panel" role="alert">{notice}</p>}
-      {values && <dl className="field-grid">
-        <div><dt>Member ID</dt><dd>{values.member_id || "—"}</dd></div>
-        <div><dt>Provider ID</dt><dd>{values.provider_id || "—"}</dd></div>
-      </dl>}
-    </section>
-  );
-}
-
 export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
   entry: ReviewCase; nurse: boolean; onComplete: () => void; refreshFailed: boolean;
   ref?: Ref<LeaveGuard>;

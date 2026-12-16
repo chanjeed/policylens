@@ -16,7 +16,7 @@ import Icon from "@/components/atoms/icon";
 import { caseReference, caseService, closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
 import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
-import { Copilot, DecisionForm, DocumentUpload, Identifiers, IntakeCorrection, editableFields } from "./case-actions";
+import { Copilot, DecisionForm, DocumentUpload, IntakeCorrection, editableFields } from "./case-actions";
 import { useWorkbenchSession } from "./workbench";
 import { useFaxPreview } from "./fax-preview";
 import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
@@ -115,6 +115,19 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
 }) {
   const fields = displayFields(entry.fields).filter(field => !onCorrect || !Object.hasOwn(editableFields, field.name));
   const session = useWorkbenchSession();
+  const canViewIds = session.capabilities.includes("view_case_ids");
+  const identifiers = useQuery({
+    queryKey: ["case-identifiers", session.account, entry.id, entry.document_version],
+    queryFn: ({ signal }) => api<{ member_id: string | null; provider_id: string | null }>(
+      `${casePath(entry.id)}/identifiers`, { signal },
+    ),
+    enabled: canViewIds,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  // Keep audited identifiers out of the shared case response and discard them on exit.
+  const ids = canViewIds && identifiers.isSuccess ? identifiers.data : null;
   const { role } = session;
   const fieldPreview = useFaxPreview(entry, role === "intake");
   const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
@@ -170,11 +183,13 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
             {fields.map((field) => (
               <div key={field.name}>
                 <dt>{label(field.name)}</dt>
-                <dd>{field.value}{fieldPreview(field.name)}</dd>
+                <dd>{ids && (field.name === "member_id" || field.name === "provider_id")
+                  ? ids[field.name] || "—" : field.value}{fieldPreview(field.name)}</dd>
                 {field.confidence !== null && <small className={field.needsReview ? "deadline-risk" : "muted"}>{Math.round(field.confidence * 100)}% confidence{field.needsReview ? " · review" : ""}</small>}
               </div>
             ))}
           </dl>}
+          {canViewIds && identifiers.isError && <p role="status">Could not load member and provider IDs.</p>}
         </section>
       )}
     </>
@@ -600,11 +615,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const showDecision = canReview && (showRecommendation || !!entry.final_decision || entry.second_review_pending);
   const hasAside = canDecide || showRecommendation || showDecision || showEvidence || !!selectedPolicy;
   const overview = (
-    <>
-      <Overview entry={entry} viewDocuments={() => setTab("documents")}
-        openCitation={canReview ? openCitation : undefined} onCorrect={canCorrect ? () => query.refetch() : undefined} />
-      {session.capabilities.includes("unmask") && <Identifiers caseId={entry.id} />}
-    </>
+    <Overview entry={entry} viewDocuments={() => setTab("documents")}
+      openCitation={canReview ? openCitation : undefined} onCorrect={canCorrect ? () => query.refetch() : undefined} />
   );
 
   return (

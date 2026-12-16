@@ -33,7 +33,7 @@ class Principal:
         return capability in self.capabilities
 
 
-_REVIEW = ("upload", "review_documents", "copilot", "retry_analysis")
+_REVIEW = ("upload", "review_documents", "view_case_ids", "copilot", "retry_analysis")
 _PHYSICIAN = (*_REVIEW, "unmask", "decide")
 ACCOUNTS = {
     "systemadmin": Principal("systemadmin", "systemadmin", ("manage_policies",)),

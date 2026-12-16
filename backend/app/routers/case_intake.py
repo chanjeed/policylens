@@ -49,6 +49,6 @@ def correct_intake(case_id: str, body: IntakeCorrection, db: Database, principal
 @router.get("/identifiers")
 def case_identifiers(case_id: str, db: Database, principal: Authenticated) -> dict:
     item = require_case(db, principal, case_id, "unmask")
-    require_capability(db, principal, "unmask", "unmask", item.id)
+    require_capability(db, principal, "view_case_ids", "unmask", item.id)
     record(db, principal, "unmask", "allowed", case_id=item.id)
     return {"member_id": item.member_id, "provider_id": item.provider_id}

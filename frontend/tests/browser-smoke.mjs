@@ -121,14 +121,14 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize(desktop);
   await divider.waitFor();
-  await page.getByRole("button", { name: "Reveal", exact: true }).click();
+  assert.equal(await page.getByRole("button", { name: "Reveal", exact: true }).count(), 0);
   await page.getByText("SYN-MEMBER-UI-01", { exact: true }).waitFor();
 
   await account().selectOption("other-provider");
   await page.getByRole("alert").getByText("This case is unavailable for the current account.").waitFor();
   assert.equal(await page.getByText("SYN-MEMBER-UI-01", { exact: true }).count(), 0);
   assert.equal(await page.getByRole("heading", { name: externalId, exact: true }).count(), 0);
-  console.log("PASS: JSON intake, prioritized queue, case detail, reviewer roles, identifier reveal, and provider access boundary.");
+  console.log("PASS: JSON intake, prioritized queue, case detail, reviewer roles, inline identifiers, and provider access boundary.");
 } finally {
   await browser.close();
 }

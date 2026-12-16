@@ -17,10 +17,19 @@ try {
     })),
   };
   let session, patient;
+  let identifierRequests = 0;
+  let denied = false;
   await page.route("**/api/**", route => route.fulfill({ status: 404 }));
+  await page.route("**/api/cases/synthetic/identifiers", route => {
+    identifierRequests++;
+    return route.fulfill(denied ? { status: 403, json: {} } : {
+      json: { member_id: "SYN-ID-01", provider_id: "PROVIDER-01" },
+    });
+  });
   await page.route("**/api/session", route => route.fulfill({ json: session }));
   await page.route("**/api/cases/synthetic", route => route.fulfill({ json: {
     id: "synthetic", status: "ready", document_version: 2,
+    fields: { member_id: { value: "[redacted]" }, provider_id: { value: "[redacted]" } },
     received_at: "2026-10-01T10:00:00Z", patient_context: patient,
   } }));
   async function open(role, data, capabilities = ["review_documents", "copilot"]) {
@@ -50,6 +59,22 @@ try {
   await card.getByText("Unknown").waitFor();
   await card.getByText("0", { exact: true }).waitFor();
   assert.equal(await rows.count(), 0);
+  const values = page.locator(".field-grid dd");
+  assert.equal(identifierRequests, 0);
+  assert.equal(await values.filter({ hasText: "[redacted]" }).count(), 2);
+  await open("nurse", context, ["review_documents", "view_case_ids"]);
+  await values.filter({ hasText: "SYN-ID-01" }).waitFor();
+  await values.filter({ hasText: "PROVIDER-01" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Reveal" }).count(), 0);
+  const allowedCount = identifierRequests;
+  await open("physician", context, ["review_documents", "unmask"]);
+  assert.equal(identifierRequests, allowedCount);
+  assert.equal(await values.filter({ hasText: "[redacted]" }).count(), 2);
+  denied = true;
+  await open("physician", context, ["review_documents", "view_case_ids", "unmask"]);
+  await page.getByText("Could not load member and provider IDs.").waitFor();
+  assert.equal(await values.filter({ hasText: "[redacted]" }).count(), 2);
+  assert.doesNotMatch(await page.locator("body").innerText(), /SYN-ID-01|PROVIDER-01/);
   for (const role of ["intake", "provider", "systemadmin"]) {
     await open(role, context);
     assert.equal(await card.count(), 0);

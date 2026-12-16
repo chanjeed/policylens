@@ -266,6 +266,9 @@ def test_intake_does_not_have_raw_clinical_document_access(user, sessions):
     document_id = detail["documents"][0]["id"]
     document_url = f"/api/cases/{case['id']}/documents/{document_id}/original"
     assert physician.get(document_url).status_code == 200
+    before = denial_count(sessions, actor="nurse", case_id=case["id"])
+    assert user("nurse").get(document_url).status_code == 403
+    assert denial_count(sessions, actor="nurse", case_id=case["id"]) == before + 1
     before = denial_count(sessions, actor="intake", case_id=case["id"])
     assert intake_user.get(document_url).status_code in {403, 404}
     assert denial_count(sessions, actor="intake", case_id=case["id"]) == before + 1
@@ -304,15 +307,17 @@ def test_revocation_invalidates_an_already_open_session(user, sessions):
 
 def test_unmasking_is_limited_to_entitled_role(user, sessions):
     case_id = intake(user("intake"))["id"]
-    physician = user("physician")
-    nurse = user("nurse")
     url = f"/api/cases/{case_id}/identifiers"
-    assert physician.get(url).status_code == 200
-    before = denial_count(sessions, actor="nurse", case_id=case_id)
-    result = nurse.get(url)
-    assert result.status_code == 403
-    assert "SYN-MEMBER-004" not in result.text
-    assert denial_count(sessions, actor="nurse", case_id=case_id) == before + 1
+    for role in ("physician", "second-physician", "nurse"):
+        result = user(role).get(url)
+        assert result.status_code == 200
+        assert result.json() == {"member_id": "SYN-MEMBER-004", "provider_id": "provider-demo"}
+    for role in ("intake", "provider"):
+        before = denial_count(sessions, actor=role, case_id=case_id)
+        result = user(role).get(url)
+        assert result.status_code == 403
+        assert "SYN-MEMBER-004" not in result.text
+        assert denial_count(sessions, actor=role, case_id=case_id) == before + 1
 
 
 FHIR_PATH = "/api/fhir/Claim/$submit"

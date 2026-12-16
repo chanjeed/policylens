@@ -83,7 +83,7 @@ try {
   await region("Information request").getByText(/Awaiting the provider/).waitFor();
   assert.equal((await detail()).status, "pended_info");
   await account("physician");
-  await page.getByText("Reveal", { exact: true }).waitFor();
+  await page.getByText("SYN-MEMBER-UI-04", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Record decision" }).count(), 0);
   console.log("PASS clinical sign-off and waiting state");
 
@@ -137,7 +137,7 @@ try {
   await page.getByRole("link", { name: "View case" }).click();
   await region("Information request draft").waitFor();
   await account("physician");
-  await page.getByText("Reveal", { exact: true }).waitFor();
+  await page.getByText("SYN-MEMBER-UI-05", { exact: true }).waitFor();
   const request = region("Information request draft");
   await request.getByText(/Policy template/).first().waitFor();
   const choices = request.locator('input[name="suggestion"]');
