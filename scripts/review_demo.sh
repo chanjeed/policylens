@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 # Stream the fixture loader into the running API, including older demo images.
 set -euo pipefail
-fail() { echo "$*" >&2; exit 1; }
-endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
-[[ $endpoint == unix://* ]] || fail "Use a local Docker socket."
-export DOCKER_HOST="$endpoint"
-unset DOCKER_CONTEXT
-containers=$(docker ps --format '{{.Names}} {{.Ports}}')
-api=$(awk '$1 ~ /^policylens.*[-_]api([-_][0-9]+|-reviewers(-ollama)?)?$/ && /127[.]0[.]0[.]1:8000->8000\/tcp/ {print $1}' <<<"$containers")
-[[ -n $api && $api != *$'\n'* ]] || fail "Expected one local PolicyLens API on 127.0.0.1:8000."
+source scripts/compose_services.sh
+api=$(compose_service_id api)
 case "$1" in
     seed-all|reset-all)
         # Both loaders must run in the same API process and database transaction.
@@ -40,8 +34,7 @@ if [[ $1 != replace ]]; then
 fi
 
 [[ ${CONFIRM:-} =~ ^[1-9][0-9]*$ ]] || fail "Check make demo-status, then set CONFIRM to the number of cases to replace."
-db=$(awk '$1 ~ /^policylens.*[-_]db([-_][0-9]+)?$/ {print $1}' <<<"$containers")
-[[ -n $db && $db != *$'\n'* ]] || fail "Expected one local PolicyLens database."
+db=$(compose_service_id db)
 ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$db")
 [[ -n $ip && $(docker exec "$api" getent hosts db | awk '{print $1}') == "$ip" ]] || fail "Database address mismatch."
 stamp=$(run_demo snapshot "$CONFIRM")

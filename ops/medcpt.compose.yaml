@@ -13,5 +13,9 @@ x-medcpt: &medcpt
     - ${POLICYLENS_MODEL_DIR:-./.artifacts/retrieval-models}/medcpt-cross:/opt/models/medcpt-cross:ro
 
 services:
-  api: *medcpt
+  api:
+    <<: *medcpt
+    build:
+      args:
+        BACKEND_EXTRAS: "[retrieval]"
   worker: *medcpt

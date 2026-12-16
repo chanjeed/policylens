@@ -46,33 +46,34 @@ Setup builds the API, worker and web images using the [backend](backend/Dockerfi
 | `OPENAI_API_KEY` | Paid mode only | None | Supply through a secret manager |
 
 See [Compose settings](compose.yaml) for overrides. Provision custom models separately.
-**`make up` enables paid OpenAI calls** for the worker and Copilot. Pending jobs can incur charges immediately. Review the [data limits and rollback steps](internal/engineering/openai-demo.md) before opting in.
+**Providing an OpenAI key to `make start` or `make restart` enables paid OpenAI calls** for the worker and Copilot. Pending jobs can incur charges immediately. Review the [data limits and rollback steps](internal/engineering/openai-demo.md) before opting in.
 
 ## 4. Running the Application
 
-### Installed MedCPT demo on this Mac
+### Compose lifecycle
 
-Start Docker Desktop first. Run **`make start`** from the repository root. Press **Enter** at the hidden prompt for local Ollama (`qwen2.5:7b`) or enter an OpenAI API key for paid inference. An exported `OPENAI_API_KEY` skips the prompt. To force the prompt, run `env -u OPENAI_API_KEY make start`. Use only synthetic data. Copilot requests and queued work on an OpenAI worker can incur charges.
+Run these commands from the repository root with Docker Desktop running. On the migrated Mac, skip first-time setup. The existing DB, Ollama, Phoenix, API, worker and frontend share one Compose project.
 
 | Command | Effect |
-| --- | --- |
-| `make start` | Start the database, Ollama, Phoenix, API, frontend and worker. Switching providers stops the previous API, frontend and worker. |
-| `make status` | Check container state and local credential availability without printing the key. |
-| `make stop` | Stop these six containers and retain their data. |
-| `make restart` | Prompt before stopping, then start the complete demo. |
-| `make restart-copilot` | Restart the API and its paired frontend, leaving the worker and database running. |
+|---|---|
+| `make start` | Start existing images. Enter an OpenAI key at the hidden prompt for paid worker and Copilot calls, or press Enter for Ollama. |
+| `make restart` | Choose the provider before rebuilding and recreating API, worker and frontend. |
+| `env -u OPENAI_API_KEY make restart` | Show the prompt even when the shell already exports a key. Press Enter for Ollama. |
+| `make status` | Show Compose services. An exited migration with code 0 is expected. |
+| `make models` | Show the running Copilot and worker model configuration. Startup also prints this summary. Individual requests may use the fallback model. |
+| `make stop` | Stop the project and retain data. |
 
-The first local start uses the installed images to create three Ollama containers. Both modes share the database and MedCPT mounts. The inactive containers stay stopped. OpenAI mode keeps the supplied key in memory until the container stops. Startup checks local readiness without validating account access or quota.
+An exported nonempty `OPENAI_API_KEY` skips the prompt. Noninteractive runs without a key use Ollama. Paid mode is for synthetic data only. Queued jobs may incur charges immediately. See [fallback limits](internal/engineering/openai-demo.md#failures-and-rollback).
 
-**Automatic fallback requires images built with the updated code.** Copilot and worker generation can use Ollama when credentials are missing or invalid, OpenAI returns 401, 408, 429 or 5xx, or the connection fails. Keep Ollama and its chat model available. Clinical results produced through fallback require manual review. See [fallback limits and verification](internal/engineering/openai-demo.md#failures-and-rollback).
+The migrated Mac uses two Git-ignored host files. Keep both files and the existing database container when cleaning build artifacts. `.artifacts/compose.mk` selects the project, Phoenix profile, MedCPT overlay, image tag and local Compose launcher. `.artifacts/volumes.compose.yaml` binds the existing database and model volumes and five Docker networks as external resources. The launcher uses the installed database container's password in memory. Use Make for this host so these settings apply. Direct Compose commands need the same project, files, profiles and database credentials. Do not run `docker compose down` on this installation.
 
-To avoid further OpenAI attempts, run `env -u OPENAI_API_KEY make start` and press Enter. Use `make status` to check each service, especially after `make restart-copilot`, which leaves the worker unchanged.
+For rollback on this Mac, stop the Compose frontend, worker and API before using the legacy `python3 -B scripts/demo_stack.py start` with the retained containers. Ensure the database schema is still compatible before reverting. Keep only one worker active.
 
-### Standard Compose installation
+### Check the application
 
 ~~~sh
-make up-local
-make ps
+make start
+make status
 curl -fsS "http://127.0.0.1:${POLICYLENS_API_PORT:-8000}/api/health"
 ~~~
 
@@ -108,7 +109,7 @@ The examples use synthetic PDFs and scripted findings. Setup starts no model cal
 - `make demo-seed` adds missing scenarios and keeps work in progress.
 - **`make demo-replace CONFIRM=<count>` removes every local case and its related records** after verifying a backup. Substitute the current total from `make demo-status`. Use this only on a disposable local stack when extra submissions must disappear. Policies, patient history, accounts and audit events remain.
 
-These commands expect demo accounts and a single local PolicyLens API on `127.0.0.1:8000`. Finish active jobs before a reset. Full replacement saves a private PostgreSQL data archive under `.artifacts/demo-backups/`. For recovery, load it into an isolated database with the same schema and empty case tables using `pg_restore --single-transaction --exit-on-error --data-only -d <database> <path-to-cases.dump>`.
+These commands expect demo accounts and one running API in the Compose project selected by Make. Replacement also checks that the API resolves the same project's database. Finish active jobs before a reset. Full replacement saves a private PostgreSQL data archive under `.artifacts/demo-backups/`. For recovery, load it into an isolated database with the same schema and empty case tables using `pg_restore --single-transaction --exit-on-error --data-only -d <database> <path-to-cases.dump>`.
 
 ### Prepare only the policy demo
 
@@ -144,7 +145,7 @@ Use a fresh output directory for the demo files.
 
 Optional fax simulation uses `make fax-demo` to start a watcher and queue synthetic PDFs. Run one watcher per inbox. Use `make fax-logs` to inspect progress and `make fax-stop` to stop it.
 
-Use `make logs` to investigate startup failures. If Ollama runs out of memory, unload idle models. Use `make compose-stop` to retain data between sessions. After code changes run `make build` and restart with `make up-local`.
+Use `make logs` to investigate startup failures. If Ollama runs out of memory, unload idle models. Use `make stop` to retain data between sessions. After code changes run `make restart`.
 
 ## 5. Testing & Quality Checks
 
@@ -156,7 +157,7 @@ Start the local stack first. For host-side UI checks install Node 22 and pnpm 9.
 
 | Test category | Command | Purpose |
 | --- | --- | --- |
-| Stack smoke | `make smoke` | Create a synthetic request and check proxy, database and both models |
+| Stack smoke | `make smoke` | Discover the selected Compose project's API and frontend loopback ports, create a synthetic request and check the proxy, database and worker models |
 | Backend | `make test-backend` | Run pytest including unit, integration and workflow checks |
 | Access and PHI | `docker compose exec -T api python -m pytest -q tests/api tests/privacy` | Check role restrictions, denied access and masking |
 | Frontend | `make test-frontend` | Type-check and build the workbench |
@@ -214,7 +215,7 @@ python3 dataset/verify_cohort.py
 
 The join check needs both fax batches. Expect 2,000 members, 300 main fax packets, 5,000 submissions in portal and FHIR formats and 20,000 decisions in `dataset/historical_decisions/historical_decisions.csv`. See [format checks and data sources](dataset/README.md).
 
-Run `make build` and `make up-local` to pick up regenerated fixtures. Use the seed in §4 on a fresh disposable database. Public [CMS PDFs](backend/app/integrations/cms.py) go in `dataset/lcd_pdf/` for optional draft import. Review drafts before publication. The worker indexes published editions. Submit requests separately through intake.
+Run `make restart` to pick up regenerated fixtures. Use the seed in §4 on a fresh disposable database. Public [CMS PDFs](backend/app/integrations/cms.py) go in `dataset/lcd_pdf/` for optional draft import. Review drafts before publication. The worker indexes published editions. Submit requests separately through intake.
 
 ## 7. Schema Extensions
 

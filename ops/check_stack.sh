@@ -2,8 +2,13 @@
 # M02: run on a synthetic Compose project with the configured models installed.
 set -euo pipefail
 
+source scripts/compose_services.sh
+worker=$(compose_service_id worker)
+POLICYLENS_API_PORT=$(compose_loopback_port api 8000)
+POLICYLENS_UI_PORT=$(compose_loopback_port frontend 3000)
+export POLICYLENS_API_PORT POLICYLENS_UI_PORT
 python3 ops/smoke.py --frontend --intake
-docker compose exec -T worker python - <<'PY'
+docker exec -i "$worker" python - <<'PY'
 import json
 
 import httpx

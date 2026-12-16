@@ -86,7 +86,7 @@ In the [reference labels](../../dataset/synthetic_policies/evaluation/labelled_c
 
 The record states the duration of treatment, but the required summary is missing. Expect `pend_for_review`. Missing documentation alone does not establish `not_met` (explicit noncompliance).
 
-In **Copilot** in the header, ask `What is missing for this lumbar MRI?` and check for `conservative care summary`. Use `make up-local` for Ollama. The [synthetic demo configuration](../engineering/openai-demo.md) uses the OpenAI Responses API. On the case details screen, the model selects a read-only operation based on the question. Evidence searches select citations from masked documents used in the current analysis and the corresponding policy version. The worker does not reanalyze the request.
+In **Copilot** in the header, ask `What is missing for this lumbar MRI?` and check for `conservative care summary`. For Ollama, run `env -u OPENAI_API_KEY make start` and press Enter at the prompt. The [synthetic demo configuration](../engineering/openai-demo.md) uses the OpenAI Responses API. On the case details screen, the model selects a read-only operation based on the question. Evidence searches select citations from masked documents used in the current analysis and the corresponding policy version. The worker does not reanalyze the request.
 
 On the case list, ask `Which cases have 6d left before deadline`. The model specifies filters and the API uses the same remaining-day calculation as the screen. Follow up with `Only MRI cases` and `How many?` to reuse signed filters and the reference time. Each query fetches fresh database results. `within 6 days` covers the next six days and excludes overdue cases.
 

@@ -1,9 +1,9 @@
 # Using the OpenAI API with synthetic data
 
-**`make up` enables paid OpenAI API calls for both the worker and Copilot.**
+**Providing an OpenAI key to `make start` or `make restart` enables paid OpenAI API calls for both the worker and Copilot.**
 Before startup, confirm that the environment contains only synthetic data, verify that the queue is empty, and set
 `OPENAI_API_KEY` from your secret manager. Eligible queued jobs and incoming faxes after startup can incur charges.
-Run `make up-local` to switch both services back to Ollama. Use the individual configurations below to enable only one service.
+Run `env -u OPENAI_API_KEY make start` and press Enter at the prompt to switch both services back to Ollama. Use the individual configurations below to enable only one service.
 
 Standard Compose uses Ollama. With the dedicated override, the worker prefers the OpenAI Responses API only for the inputs listed below. API calls incur charges. Never use this configuration in an environment that handles real patient data.
 
