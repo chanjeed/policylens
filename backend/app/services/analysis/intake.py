@@ -10,10 +10,10 @@ from ...privacy import as_date, known_identifiers, sanitize_text
 
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 FIELD_PREFIX = r"(?im)^[ \t]*"
-MEMBER = re.compile(FIELD_PREFIX + r"(?:synthetic )?(?:patient|member) id\s*[:#]?\s*(" + UUID + r"|SYN-MEMBER-[A-Z0-9-]+)\b")
-PROVIDER = re.compile(FIELD_PREFIX + r"(?:provider (?:id|npi)|ordering npi)\s*[:#]?\s*(" + UUID + r"|\d{10})\b")
+MEMBER = re.compile(FIELD_PREFIX + r"(?:synthetic )?(?:patient|member) id\s*[:;#]?\s*(" + UUID + r"|SYN-MEMBER-[A-Z0-9-]+)\b")
+PROVIDER = re.compile(FIELD_PREFIX + r"(?:provider (?:id|npi)|ordering npi)\s*[:;#]?\s*(" + UUID + r"|\d{10})\b")
 DATE_OF_SERVICE = re.compile(
-    FIELD_PREFIX + r"(?:encounter date|service date|date of service)\s*:?\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2})\b"
+    FIELD_PREFIX + r"(?:encounter date|service date|date of service)\s*[:;]?\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2})\b"
 )
 URGENCY = re.compile(FIELD_PREFIX + r"(?:urgency|priority)\s*:\s*(urgent|expedited|standard|routine)\b")
 SPECIALTY = re.compile(FIELD_PREFIX + r"(?:intake specialty|specialty)\s*:?\s*([A-Za-z]+(?: [A-Za-z]+){0,2})[ \t]*$", re.M)
@@ -82,6 +82,9 @@ def extract_fields(
                     and page.source == "ocr" and extracted.get(field) is not previous):
                 extracted[field]["document_id"] = document_id
 
+    for _, page in source:
+        if page.source == "ocr" and page.date_candidate:
+            _safe_field(extracted, "service_date", page.date_candidate, 0.0, f"ocr page {page.number} (retry)")
     identifiers = known_identifiers(case or {}, extracted)
     reference = (case or {}).get("received_at") or _scalar(extracted, "service_date")
     for _, page in source:
