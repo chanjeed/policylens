@@ -18,7 +18,7 @@ sequenceDiagram
     R->>D: Save signature, decision status, and audit record
 ```
 
-- [`process_once()`](../../backend/app/workers/processor.py#L28) processes one analysis request. [`snapshot_job()`](../../backend/app/workers/case_analysis.py#L19) gathers the case and documents through the target version.
+- [`process_once()`](../../backend/app/workers/processor.py#L24) processes one analysis request. [`snapshot_job()`](../../backend/app/workers/case_analysis.py#L19) gathers the case and documents through the target version.
 - [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) returns a recommendation and its evidence. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) discards stale results and links the current analysis to the case document version.
 - [`decide()`](../../backend/app/workflows/case_decision.py#L14) checks only recommendations and signatures for the same version. If documents change after analysis, the system rejects signatures for the old version.
 - [Policy PDF extraction](policy-extraction.md) runs as a separate job. Distinguish the case document version, the policy edition, and the revision number of a draft being edited.

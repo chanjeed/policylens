@@ -1,5 +1,18 @@
 # PolicyLens の実装
 
+## Clinical-only automatic retrieval (2026-12-16)
+
+### Purpose and progress
+- [x] Trace worker, assessment, external input verification and evaluation paths.
+- [x] Search only submitted clinical passages. Use existing rules and alternatives without policy excerpts. Preserve registration, policy viewer, Copilot and external fixture checks.
+- [x] Verify model payload, missing evidence, worker routing, provenance and the backend suite.
+
+### Decision log
+The selected definition is authoritative for automated assessment. Supplemental text outside the definition requires manual review. Preserve the earlier retrieved-evidence prompt change. Revert the workflow and tests together for rollback. No data migration.
+
+### Review
+232 targeted tests passed. Offline Docker suite passed 763 with 2 skipped and the existing paid release fixture pin mismatch. Guide links and diff checks passed. No live model evaluation or deployment.
+
 ## BM25 only (2026-12-16)
 
 ### Progress and decisions

@@ -42,4 +42,4 @@ def test_analysis_worker_uses_replaced_entrypoint(sessions, monkeypatch, module)
     assert process_once(sessions)
     assert len(calls) == 1
     assert calls[0]["case"]["id"] == case.id
-    assert {"audit", "policies", "read_policy_pages", "read_policy_index"} <= calls[0].keys()
+    assert set(calls[0]) == {"audit", "policies", "case", "documents"}

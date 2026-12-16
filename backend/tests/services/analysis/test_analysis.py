@@ -179,9 +179,9 @@ class StubClinicalModel:
     def generate(self, schema, **options):
         self.total_calls += 1
         criteria = options["payload"]["criteria"]
-        excerpts_by_id = {item["criterion_id"]: item["policy_excerpts"] for item in criteria}
+        rules_by_id = {item["criterion_id"]: item["rule"] for item in criteria}
         for index, rule in enumerate(POLICY.criteria[1].any_of, 1):
-            assert excerpts_by_id[f"SYN-001-C2-{index}"] == [rule]
+            assert rules_by_id[f"SYN-001-C2-{index}"] == rule
         excerpts = [
             "Requested service: Lumbar MRI.",
             "The note documents six completed weeks of conservative care for this episode.",
@@ -190,7 +190,7 @@ class StubClinicalModel:
         ]
         assessments = []
         for criterion, excerpt in zip(criteria, excerpts, strict=True):
-            assert criterion["policy_excerpts"]
+            assert "policy_excerpts" not in criterion
             if excerpt is None:
                 assessments.append(dict(criterion_id=criterion["criterion_id"], result="unclear", source="NONE"))
                 continue
@@ -208,7 +208,7 @@ def test_worker_analyzes_pdf_and_uses_versioned_policy(monkeypatch):
     assert result["recommendation"] == "approve"
     assert result["policy"]["id"] == "SYN-001"
     assert result["policy"]["version"] == "1"
-    assert result["model_calls"] == 3
+    assert result["model_calls"] == 2
     assert result["clinical_summary"]
     assert all(item["document_id"] == "doc-a" and item["page"] == 1 for item in result["clinical_summary"])
     assert result["retrieval"]["SYN-001-C2"] == [{"document_id": "doc-a", "page": 1}]

@@ -148,11 +148,11 @@ def test_analysis_masks_and_audits_both_roles(calls, monkeypatch, exporter):
     traces = exporter.get_finished_spans()
     assert len({s.context.trace_id for s in traces}) == 1
     retrieval, = [s for s in traces if s.name == "rag.retrieve"]
-    assert retrieval.attributes["status"] == "on_demand"
+    assert retrieval.attributes["status"] == "hit"
     assert all("case-identifier" not in s.to_json() and "note.pdf" not in s.to_json() for s in traces)
-    assert review["policy_search"] == "on_demand"
+    assert "policy_search" not in review
     assert calls[0][0] and calls[1] == (False, ["referral [redacted] on day -1"])
-    assert calls[-1][0] is False
+    assert len(calls) == 2
     assert len(audits) == len(calls) == review["model_calls"]
     assert all(e["stage"] == "embedding" and e["status"] == "complete" for e in audits)
     assert "referral" not in str(audits)

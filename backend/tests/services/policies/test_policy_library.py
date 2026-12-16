@@ -223,7 +223,7 @@ def test_case_policy_rejects_draft_and_mismatched_analysis(sessions, user):
     assert nurse.get(url + "/policy/pdf", params=params).status_code == 404
 
 
-def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
+def test_worker_sends_registered_rule_without_policy_search(sessions, user, monkeypatch):
     monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
     monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin = user("systemadmin")
@@ -232,10 +232,10 @@ def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
     revision = admin.get(path).json()["revision"]
     assert admin.post(path + "/publish", json={"revision": revision, "confirmed": True}).is_success
 
-    excerpts = []
+    criteria = []
 
     def record_request(self, schema, *, payload, **kwargs):
-        excerpts.extend(payload["criteria"][0]["policy_excerpts"])
+        criteria.extend(payload["criteria"])
         return schema(findings=[])
 
     monkeypatch.setattr("app.libs.ai.model_client.OllamaClient.generate", record_request)
@@ -264,12 +264,13 @@ def test_worker_supplies_published_page_to_model(sessions, user, monkeypatch):
     detail = user("nurse").get("/api/cases/" + request.json()["id"]).json()
     assert detail["criteria"][0]["policy_page"] == 3
     assert detail["applied_policy"]["record_id"] == path.split("/")[-1]
-    assert "Verification of the request" in " ".join(excerpts)
+    assert criteria[0]["rule"] == RULE["criteria"][0]["text"]
+    assert "policy_excerpts" not in criteria[0]
     assert len(batches) == 1
     assert "Verification of the request" not in str(batches)
     with sessions() as db:
         result = db.scalars(select(Analysis)).one().result
-        assert result["policy_search"] == "indexed"
+        assert "policy_search" not in result
         assert result["criteria"][0]["policy_page"] == 3
         assert result["recommendation"] == "manual_review"
 

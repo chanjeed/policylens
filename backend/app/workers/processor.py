@@ -4,13 +4,9 @@ from collections.abc import Callable
 import logging
 from threading import Event, Thread
 
-from sqlalchemy import select
-
 from app.workflows import case_analysis
 from app.database.session import SessionLocal
-from app.database.models import PolicyVersion
 from app.observability.telemetry import span
-from app.services.policies.index import search_index
 from app.services.policies.library import published_policies
 from app.workers.case_analysis import MIN_EXPEDITED_CONFIDENCE, finish_job, snapshot_job
 from app.workers.leases import LEASE_SECONDS, MAX_ATTEMPTS, claim_job, keep_lease
@@ -50,15 +46,6 @@ def _process_claim(session_factory, analyzer, job_id, token, job) -> bool:
     snapshot, documents = pending_input
     job.set(document_count=len(documents))
 
-    def read_policy_pages(record_id: str) -> list[str]:
-        # Editions cannot be edited after publication, even when retired mid-analysis.
-        with session_factory() as db:
-            return db.scalars(select(PolicyVersion.pages).where(PolicyVersion.id == record_id)).one()
-
-    def read_policy_index(record_id, queries, vectors, **options):
-        with session_factory() as db:
-            return search_index(db, record_id, queries, vectors, **options)
-
     def audit_model(event: dict) -> None:
         audit_model_call(session_factory, event, job_id=job_id, case_id=snapshot["id"])
 
@@ -73,7 +60,7 @@ def _process_claim(session_factory, analyzer, job_id, token, job) -> bool:
                 analyze = case_analysis.worker_analyzer()
                 result = analyze(
                     case=snapshot, documents=documents, audit=audit_model,
-                    policies=catalog, read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
+                    policies=catalog,
                 )
             else:
                 result = analyzer(case=snapshot, documents=documents, audit=audit_model)

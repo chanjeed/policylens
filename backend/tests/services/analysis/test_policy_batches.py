@@ -24,7 +24,7 @@ def test_publish_and_assess_large_policy():
         calls.append(ids)
         return schema(findings=[dict(criterion_id=key, result="unclear", source="") for key in ids])
 
-    result = assess_criteria(policy, [], [[]] * 128, [[]] * 128, model=Mock(generate=generate),
+    result = assess_criteria(policy, [], [[]] * 128, model=Mock(generate=generate),
                              identifiers=(), reference=None, titles=(), audit=None)
     assert len(calls[0]) == 20
     assert all(len(batch) <= 24 and len({key.split("-")[0] for key in batch}) <= 12 for batch in calls)

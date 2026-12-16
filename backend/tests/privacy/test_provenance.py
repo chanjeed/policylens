@@ -4,7 +4,6 @@ from dataclasses import replace
 
 from app.core.paths import ROOT
 from app.libs.ai import provenance
-from app.services.analysis.passages import bundled_policy_passages
 from app.services.policies.search import load_policies
 
 _DATASET = ROOT / "dataset"
@@ -25,33 +24,31 @@ def test_policy_bytes_are_bound_to_the_reviewed_collections():
     )
 
 
-def test_assessment_requires_verified_documents_definition_and_ranked_passages():
+def test_assessment_requires_verified_documents_definition_and_fixture_pdf(monkeypatch):
     fixture = load_policies(_DATASET)[0]
-    passage = bundled_policy_passages(_DATASET, fixture)[0]
-    rules = [[passage] for _ in fixture.criteria]
     data = (_FIXTURES / "evaluation/attachments/CASE-SYN-001-A.pdf").read_bytes()
     doc = {"id": "demo", "data": data}
-    assert provenance.trusted_case([doc], fixture, rules)
+    assert provenance.trusted_case([doc], fixture)
     edge = list((_FIXTURES / "evaluation/attachments").glob("*-EDGE*.pdf"))
     assert len(edge) == 50
     for path in edge:
-        assert not provenance.trusted_case([{"id": "edge", "data": path.read_bytes()}], fixture, rules)
+        assert not provenance.trusted_case([{"id": "edge", "data": path.read_bytes()}], fixture)
     published = replace(fixture, record_id="db-id", path="library/db-id")
-    assert provenance.trusted_case([doc], published, rules)
+    assert provenance.trusted_case([doc], published)
     reissue = replace(published, version="1-eval1215")
-    assert provenance.trusted_case([doc], reissue, rules)
-    assert not provenance.trusted_case([doc], replace(reissue, version="2"), rules)
-    assert not provenance.trusted_case([doc], replace(reissue, criteria=()), rules)
-    assert not provenance.trusted_case([doc], replace(reissue, record_id=None), rules)
-    assert not provenance.trusted_case([doc], reissue, [[replace(passage, text="edited")]])
-    assert not provenance.trusted_case([dict(doc, data=data + b"changed")], reissue, rules)
+    assert provenance.trusted_case([doc], reissue)
+    assert not provenance.trusted_case([doc], replace(reissue, version="2"))
+    assert not provenance.trusted_case([doc], replace(reissue, criteria=()))
+    assert not provenance.trusted_case([doc], replace(reissue, record_id=None))
+    assert not provenance.trusted_case([dict(doc, data=data + b"changed")], reissue)
 
     changed = {**doc, "source": "synthetic", "data": data + b"unverified"}
-    assert not provenance.trusted_case([doc, changed], published, rules)
-    assert not provenance.trusted_case([], published, rules)
-    assert not provenance.trusted_case([doc], replace(published, title="edited"), rules)
-    assert not provenance.trusted_case([doc], published, [[replace(passage, text="edited")]])
-    assert not provenance.trusted_case([doc], published, [[]])
+    assert not provenance.trusted_case([doc, changed], published)
+    assert not provenance.trusted_case([], published)
+    assert not provenance.trusted_case([doc], replace(published, title="edited"))
+    digests = provenance._digests
+    monkeypatch.setattr(provenance, "_digests", lambda pattern: frozenset() if pattern == "pdf/*.pdf" else digests(pattern))
+    assert not provenance.trusted_case([doc], published)
 
 
 def test_unverified_collection_cannot_authorize_a_new_file(monkeypatch, tmp_path):

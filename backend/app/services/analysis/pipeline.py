@@ -14,7 +14,7 @@ from .assessment import Findings, assess_criteria
 from .clinical_summary import clinical_summary, selected_excerpts
 from .intake import scrub_pages
 from .passages import MAX_PASSAGES, build_passages
-from .retrieval import Retrieval, retrieve
+from .retrieval import retrieve
 from .review import finalize_review, initial_review, validate_criteria
 
 # scripts/check_pipeline_load.py instruments these two hooks on this module.
@@ -104,46 +104,41 @@ def review_without_evidence(result: dict, policy: Policy, decision_trace: list[d
     return result
 
 
-def record_retrieval(result: dict, policy: Policy, retrieval: Retrieval) -> None:
-    evidence = retrieval.evidence
+def record_retrieval(result: dict, policy: Policy, evidence: list[list[Passage]]) -> None:
     result["retrieval"] = {
         criterion.id: [
             {"document_id": passage.document_id, "page": passage.page} for passage in ranked
         ]
         for criterion, ranked in zip(policy.criteria, evidence, strict=True)
     }
-    if retrieval.policy_search is not None:
-        result["policy_search"] = retrieval.policy_search
 
 
 def retrieve_evidence(
     review: PreparedReview, policy: Policy, passages: list[Passage], model: OllamaClient,
-    audit: Audit | None, search_mode: str, read_policy_pages: Callable[[str], list[str]] | None,
-    read_policy_index: Callable[..., list[list[Passage]] | None] | None,
-) -> Retrieval:
+    audit: Audit | None, search_mode: str,
+) -> list[list[Passage]]:
     with span("rag.retrieve", passage_count=len(passages), criterion_count=len(policy.criteria)) as retrieval_span:
-        retrieval = retrieve(
+        evidence = retrieve(
             policy, passages, model=model, identifiers=review.identifiers,
             reference=review.reference, titles=review.titles,
-            audit=audit, search_mode=search_mode, read_policy_pages=read_policy_pages,
-            read_policy_index=read_policy_index,
+            audit=audit, search_mode=search_mode,
         )
-        retrieval_span.set(status=retrieval.policy_search or "no_evidence",
-                           hit_count=sum(map(len, retrieval.evidence)))
-    return retrieval
+        retrieval_span.set(status="hit" if any(evidence) else "no_evidence",
+                           hit_count=sum(map(len, evidence)))
+    return evidence
 
 
 def assess_evidence(
-    review: PreparedReview, policy: Policy, evidence: list[list[Passage]], ranked_rules: list[list[Passage]],
+    review: PreparedReview, policy: Policy, evidence: list[list[Passage]],
     model: OllamaClient, audit: Audit | None, documents: list[dict], reader: Callable[..., list[SourcePage]],
 ) -> Findings:
     with span("case.assess"):
         previous_fallbacks = getattr(model, "local_fallbacks", 0)
         findings = assess_criteria(
-            policy, review.pages, evidence, ranked_rules, model=model,
+            policy, review.pages, evidence, model=model,
             verified_case=(
                 openai_demo_enabled() and reader is read_pdf
-                and trusted_case(documents, policy, ranked_rules)
+                and trusted_case(documents, policy)
             ),
             identifiers=review.identifiers, reference=review.reference,
             titles=review.titles, audit=audit,

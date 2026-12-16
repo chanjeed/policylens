@@ -60,32 +60,17 @@ def policy():
                   (criterion,), record_id="edition")
 
 
-@pytest.mark.parametrize("source", [None, "indexed", "on_demand"])
-def test_policy_lookup_only_after_clinical_match(monkeypatch, policy, source):
+@pytest.mark.parametrize("match", [False, True])
+def test_search_only_clinical_passages(monkeypatch, policy, match):
     monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
     monkeypatch.setenv("POLICYLENS_RERANKER", "off")
-    embed = Mock(side_effect=lambda batch: [[1.0 if source else 0.0]] * len(batch))
+    embed = Mock(side_effect=lambda batch: [[1.0 if match else 0.0]] * len(batch))
     monkeypatch.setattr(retrieval, "embedding_functions", lambda *args, **kwargs: (embed, None))
     passages = [Passage("P1", "doc", 1, "Pain persists.")]
-    index = Mock(return_value=[[]] if source == "indexed" else None)
-    pages = Mock(return_value=["excluded", "Symptoms", "excluded", "Notes"])
     result = retrieval.retrieve(policy, passages, model=Mock(), identifiers=(), reference=None,
-                                titles=(), audit=None, search_mode="bm25",
-                                read_policy_pages=pages, read_policy_index=index)
-    assert result.policy_search == source
-    assert result.evidence == [passages if source else []]
-    assert embed.call_args_list[0] == call(["Test. Symptoms Notes", "Pain persists."])
-    assert embed.call_count == (2 if source == "on_demand" else 1)
-    if source:
-        index.assert_called_once_with("edition", ["Test. Symptoms Notes"], [[1.0]],
-                                      pages={2, 4}, mode="bm25", limit=320)
-    else:
-        index.assert_not_called()
-    if source == "on_demand":
-        pages.assert_called_once_with("edition")
-        assert embed.call_args_list[1] == call(["Test. Symptoms Notes", "Symptoms", "Notes"])
-    else:
-        pages.assert_not_called()
+                                titles=(), audit=None, search_mode="bm25")
+    assert result == [passages if match else []]
+    embed.assert_called_once_with(["Test. Symptoms Notes", "Pain persists."])
 
 
 def test_alternative_paths_send_independent_rules_and_resolve_only_known_ids(policy):
@@ -98,14 +83,14 @@ def test_alternative_paths_send_independent_rules_and_resolve_only_known_ids(pol
     text = "Pain persists."
     result = assess_criteria(
         policy, [dict(document_id="doc", page=1, text=text)], [[Passage("P1", "doc", 1, text)]],
-        [[Passage("R1", "p", 2, "Pain or weakness")]], model=model, identifiers=(),
+        model=model, identifiers=(),
         reference=None, titles=(), audit=None,
     )
     model.generate.assert_called_once_with(
         Selections, instructions=INSTRUCTIONS + PATH_INSTRUCTIONS,
         payload={"service": "Test", "criteria": [
             dict(criterion_id=key, rule=rule, required_documents=["Notes"],
-                 policy_excerpts=[rule], evidence={"P1S1": text})
+                 evidence={"P1S1": text})
             for key, rule in [("C-1", "Pain"), ("C-2", "Weakness")]
         ]},
         verified_case=False, identifiers=(), reference_date=None, recognized_titles=(), audit=None,

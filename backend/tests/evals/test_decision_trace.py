@@ -12,13 +12,12 @@ LABELS = json.loads((DATASET / "evaluation/labelled_cases.json").read_text())[:2
 def test_pipeline_reports_count_override_without_exposing_the_cited_passage(monkeypatch):
     from app.services.analysis import pipeline
     from app.services.analysis.assessment import Finding, Findings
-    from app.services.analysis.retrieval import Retrieval
     from app.services.policies.search import Passage
 
     label = LABELS[1]
     quote = label["expected_criteria"][1]["citation"]["excerpt"]
     passage = Passage("P1", label["attachment"], 1, quote)
-    retrieval = Retrieval([[], [passage], []], [[], [], []], "bm25")
+    retrieval = [[], [passage], []]
     findings = Findings(findings=[
         Finding(criterion_id="SYN-001-C2-1", result="met", passage="P1", excerpt=quote),
     ])

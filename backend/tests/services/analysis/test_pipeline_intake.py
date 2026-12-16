@@ -2,12 +2,10 @@
 
 from unittest.mock import Mock
 
-import pytest
 
 from app.libs.ocr import SourcePage
 from app.services.analysis import pipeline
-from app.services.analysis.retrieval import Retrieval
-from app.services.policies.search import Passage, load_policies
+from app.services.policies.search import load_policies
 
 
 def test_fax_observed_before_missing_policy_stops_review(monkeypatch):
@@ -35,14 +33,10 @@ def test_fax_observed_before_missing_policy_stops_review(monkeypatch):
     assert not model.mock_calls
 
 
-@pytest.mark.parametrize("search", [None, "on_demand"])
-def test_review_distinguishes_missing_evidence_from_missing_policy_pages(monkeypatch, search):
+def test_review_skips_assessment_without_clinical_evidence(monkeypatch):
     policy = next(p for p in load_policies() if p.id == "SYN-001")
     evidence = [[] for _ in policy.criteria]
-    if search:
-        evidence[0] = [Passage("P1", "doc", 1, "Clinical note.")]
-    search_result = Retrieval(evidence, None, search)
-    retrieve = Mock(return_value=search_result)
+    retrieve = Mock(return_value=evidence)
     assess = Mock()
     monkeypatch.setattr(pipeline, "retrieve", retrieve)
     monkeypatch.setattr(pipeline, "assess_criteria", assess)
@@ -57,15 +51,9 @@ def test_review_distinguishes_missing_evidence_from_missing_policy_pages(monkeyp
     assess.assert_not_called()
     assert result["recommendation"] == "manual_review"
     assert [item["result"] for item in result["criteria"]] == ["unclear"] * len(policy.criteria)
-    if search is None:
-        assert "policy_search" not in result
-        assert "clinical_summary" in result
-        assert result["model_calls"] == 2
-    else:
-        assert result["policy_search"] == search
-        assert "policy_pages_require_manual_review" in result["review_flags"]
-        assert "clinical_summary" not in result
-        assert result["model_calls"] == 0
+    assert "policy_search" not in result
+    assert "clinical_summary" in result
+    assert result["model_calls"] == 2
 
 
 def test_legacy_pipeline_imports_resolve_to_the_same_functions():

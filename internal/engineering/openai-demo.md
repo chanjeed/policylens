@@ -9,7 +9,7 @@ Standard Compose uses Ollama. With the dedicated override, the worker prefers th
 
 | Operation | Data eligible for external processing |
 |---|---|
-| Case criteria matching and evidence selection for clinical summaries | Masked excerpts only when all attachments match the bundled synthetic case PDFs and both review criteria and retrieval results match the bundled versions |
+| Case criteria matching and evidence selection for clinical summaries | Masked excerpts only when all attachments match the bundled synthetic case PDFs and the registered definition matches the verified catalog with a pinned source PDF |
 | Insurance policy extraction | Masked text from hash-verified synthetic PDFs and public CMS LCDs |
 | OCR, embeddings, database searches and drafts of requests for additional documentation | Always local |
 | Copilot chat | Masked questions, recent context, aggregates or evidence excerpts only in a synthetic demo with the dedicated configuration below |

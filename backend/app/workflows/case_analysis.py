@@ -7,7 +7,7 @@ from app.libs.ocr import SourcePage, read_pdf
 from app.services.analysis import pipeline
 from app.services.analysis.assessment import Findings
 from app.workflows._compat import worker_entrypoint
-from app.services.policies.search import Passage, Policy
+from app.services.policies.search import Policy
 
 
 def analyze_case(
@@ -19,8 +19,6 @@ def analyze_case(
     model: OllamaClient | None = None,
     reader: Callable[..., list[SourcePage]] = read_pdf,
     policies: tuple[Policy, ...] | None = None,
-    read_policy_pages: Callable[[str], list[str]] | None = None,
-    read_policy_index: Callable[..., list[list[Passage]] | None] | None = None,
     decision_trace: list[dict] | None = None,
 ) -> dict:
     """Prepare a recommendation for human review. This workflow never signs a decision."""
@@ -34,26 +32,19 @@ def analyze_case(
         return pipeline.review_without_evidence(result, policy, decision_trace)
 
     model = model or OllamaClient(audit=audit)
-    retrieval = pipeline.retrieve_evidence(
-        review, policy, passages, model, audit, search_mode,
-        read_policy_pages=read_policy_pages, read_policy_index=read_policy_index,
-    )
-    pipeline.record_retrieval(result, policy, retrieval)
+    evidence = pipeline.retrieve_evidence(review, policy, passages, model, audit, search_mode)
+    pipeline.record_retrieval(result, policy, evidence)
 
-    if retrieval.policy_search is None:
-        # No clinical match. Still validate and build the review summary.
+    if not any(evidence):
         findings = Findings(findings=[])
-    elif retrieval.ranked_rules is None:
-        result["review_flags"].append("policy_pages_require_manual_review")
-        return pipeline.review_without_evidence(result, policy, decision_trace)
     else:
         findings = pipeline.assess_evidence(
-            review, policy, retrieval.evidence, retrieval.ranked_rules, model, audit,
+            review, policy, evidence, model, audit,
             documents=documents, reader=reader,
         )
 
     return pipeline.finalize_analysis(
-        review, policy, findings, retrieval.evidence, model.total_calls, decision_trace,
+        review, policy, findings, evidence, model.total_calls, decision_trace,
     )
 
 

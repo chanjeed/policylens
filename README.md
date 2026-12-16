@@ -17,7 +17,7 @@ PolicyLens helps health plan reviewers manage prior authorization deadlines and 
 | Storage | PostgreSQL 16 with pgvector for published policy embeddings |
 | Local inference | Ollama for chat and embeddings |
 
-The workbench proxies requests to the API. The API persists submissions in PostgreSQL. A worker processes documents, retrieves policy passages and stores recommendations for human review.
+The workbench proxies requests to the API. The API persists submissions in PostgreSQL. A worker processes documents, retrieves patient evidence for registered criteria and stores recommendations for human review.
 
 See the [current architecture](docs/customer/03-architecture/architecture.md), [design decisions](internal/design/architecture.md) and [nurse approval ADR](internal/adr/0009-nurse-approval.md).
 

@@ -8,13 +8,9 @@
 
 ## 2. What does the model receive?
 
-[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) searches patient documents first. [`fuse()`](../../backend/app/services/policies/search.py#L278) combines BM25 and vector rankings. By default, the system keeps the top four results. With MedCPT reranking enabled, it selects four of six. If no criterion has patient evidence, it skips policy retrieval and AI assessment.
+[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L21) searches only patient documents. [`fuse()`](../../backend/app/services/policies/search.py#L278) combines BM25 and vector rankings. By default, the system keeps the top four results. With MedCPT reranking enabled, it selects four of six. If no criterion has patient evidence, it skips AI assessment.
 
-Follow these three stages to see which parts of the policy PDF the system searches and which passages reach the review model.
-
-1. **Search scope.** [`load_rules()`](../../backend/app/services/analysis/passages.py#L68) splits the entire PDF into passages for bundled synthetic policies. For library policies, it uses the cited and supplemental pages referenced across all criteria in the selected edition.
-2. **Search results.** [`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) ranks candidates for each criterion. For library policies it uses the saved index when available and searches on demand only when the index is unavailable. An empty result from the index does not trigger a second search.
-3. **Review model input.** [`_model_input()`](../../backend/app/services/analysis/assessment.py#L114) sends up to two top policy excerpts per criterion from its cited and supplemental pages. For alternatives, it uses each alternative’s text. [`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L151) batches alternatives together and maps the model’s patient document reference numbers back to the source text. It evaluates clinical findings on continuation pages of the same submission separately from attachment presence. It does not infer test type or body site from a document name.
+[`_model_input()`](../../backend/app/services/analysis/assessment.py#L125) pairs each registered rule and its required document names with numbered clinical evidence. The review model receives no policy PDF passages. Reviewers should check the original policy for qualifications absent from the registered definition. For alternatives, it uses each alternative’s text. [`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L158) batches alternatives together and maps the model’s patient document reference numbers back to the source text. It evaluates clinical findings on continuation pages of the same submission separately from attachment presence. It does not infer test type or body site from a document name.
 
 ## 3. Why can validation change a model’s finding of `met`?
 

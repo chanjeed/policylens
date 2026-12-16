@@ -12,10 +12,7 @@ import logging
 
 from app.core.paths import ROOT
 from app.integrations.cms import DOCUMENTS
-from app.libs.ai.model_client import AnalysisUnavailable
-from app.libs.ocr import read_pdf
-from app.services.analysis.passages import policy_passages
-from app.services.policies.search import Passage, Policy, load_policies
+from app.services.policies.search import Policy, load_policies
 
 _DATASET = ROOT / "dataset"
 _SYNTHETIC = _DATASET / "synthetic_policies"
@@ -70,22 +67,9 @@ def _catalog() -> tuple[Policy, ...]:
     return policies
 
 
-@lru_cache(maxsize=20)
-def _approved_passages(policy: Policy) -> frozenset[tuple[int, str]]:
-    data = (_SYNTHETIC / policy.path).read_bytes()
-    if sha256(data).digest() not in _digests("pdf/*.pdf"):
-        return frozenset()
-    pages = [page.text for page in read_pdf(data)]
-    return frozenset((p.page, p.text) for p in policy_passages(policy.id, pages))
-
-
-def trusted_case(documents: list[dict], policy: Policy, ranked_rules: list[list[Passage]]) -> bool:
-    """Only use with the built-in reader and document-only clinical retrieval.
-
-    Database editions have independent storage IDs. Verify their complete
-    definitions and retrieved text, including chunks returned from the index.
-    """
-    if not documents or not ranked_rules:
+def trusted_case(documents: list[dict], policy: Policy) -> bool:
+    """Verify clinical PDFs and the exact registered definition used for assessment."""
+    if not documents:
         return False
     attachments = _digests("evaluation/attachments/*.pdf")
     for document in documents:
@@ -104,11 +88,8 @@ def trusted_case(documents: list[dict], policy: Policy, ranked_rules: list[list[
             ):
                 expected = replace(fixture, version="1-eval1215")
             if replace(policy, record_id=None, path=fixture.path) == expected:
-                allowed = _approved_passages(fixture)
-                return bool(allowed) and all(
-                    group and all((p.page, p.text) in allowed for p in group)
-                    for group in ranked_rules
-                )
-    except (OSError, ValueError, TypeError, KeyError, AnalysisUnavailable):
+                data = (_SYNTHETIC / fixture.path).read_bytes()
+                return sha256(data).digest() in _digests("pdf/*.pdf")
+    except (OSError, ValueError, TypeError, KeyError):
         _LOG.warning("Cannot verify demo policy. Keeping inference local.")
     return False
