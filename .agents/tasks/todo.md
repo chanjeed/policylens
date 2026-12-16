@@ -1,5 +1,49 @@
 # PolicyLens の実装
 
+## Consolidate the local demo under Compose (2026-12-16)
+
+### Purpose and context
+Use one project for localhost:3000. The installed application containers run old images.
+Keep the existing database (8 cases, revision 0013), Ollama volumes, Phoenix and offline MedCPT mounts.
+
+### Progress and plan
+- [x] Inspect live services, verify no pending jobs and build current retrieval and frontend images.
+- [x] Route Make lifecycle commands through Compose. Select OpenAI only with an explicit key.
+- [x] Validate configuration, stop only old frontend, worker and API, then start local services.
+- [x] Check case count, model configuration, withdrawal route and served frontend.
+
+### Discoveries and decision log
+The model volume belongs to a different project. Pin both volumes externally on this host.
+Keep old containers stopped for rollback. If needed stop new app services and run the old demo_stack.py start manually.
+
+### Review and outcomes
+Compose attempted network reconciliation on the first preflight. Reusing the five existing networks as external resources resolved it.
+Local start and rebuild via make restart passed. Six services run under one project, migration exited 0, and all 8 case records remain.
+Verified localhost:3000/api/health, POST route, live Playwright intake and provider dialogs (cancel only), 6 withdrawal tests, both 768-dimensional MedCPT encoders and reranking.
+Verified Ollama mode for both API and worker. Paid inference was not exercised. git diff --check and bash -n ops/check_stack.sh passed.
+
+## Case withdrawal (2026-12-16)
+
+### Purpose and context
+Providers can withdraw their own open cases. Intake must confirm a requester instruction.
+Keep records and require a reason. Withdrawal is irreversible, including during analysis.
+
+### Progress and plan
+- [x] Inspect case access, locking and status handling.
+- [x] Add POST /api/cases/{case_id}/withdraw in case_intake, audit in the same transaction and share terminal states.
+- [x] Add confirmed withdrawal to case detail and refresh after success.
+- [x] Run pytest in backend and typecheck and build in frontend. Check ownership, invalid input, final states and stale jobs.
+
+### Discoveries and decision log
+Presentation already treats withdrawn as final. Separate reviewer outcomes from terminal states.
+Use the existing case lock and masked audit details. No migration. Use fresh synthetic cases for repeat tests.
+
+### Review and outcomes
+Backend pytest initially passed 758 with 5 failures and 1 skip. Fixed guide anchors and reran 54 related tests successfully.
+Three OCR failures (Tesseract unavailable) and one release fixture digest mismatch remain.
+TypeScript, pnpm build, mocked Playwright withdrawal scenarios and git diff --check passed.
+Live provider portal integration and Bruno were not run. No disposable live stack or Bruno CLI was available.
+
 ## First matching policy (2026-12-16)
 
 - [x] Extend the existing edition check and case notice for a saved applicable_policy gap with one current match. Keep authorization and queue checks.

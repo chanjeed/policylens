@@ -86,6 +86,11 @@ frontend/
 └── types/
 ops/
 scripts/
+├── compose_start.py (interactive inference selection)
+├── compose_services.sh (Compose service and loopback port lookup)
+├── local_compose.py (installed database adapter)
+├── model_summary.py (running service model settings)
+└── test_compose_services.sh (offline routing checks)
 dataset/
 ├── fax_packets/
 │   ├── packets/
