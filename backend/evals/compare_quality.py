@@ -58,7 +58,7 @@ class _Run(_Record):
     scoring_version: Annotated[str, Field(pattern=r"^[0-9]{1,5}$")]
     config_version: Digest
     pricing_version: Digest
-    search_mode: Literal["fts", "bm25"]
+    search_mode: Literal["bm25"]
     search_backend: Literal["postgresql", "portable"]
     trials: Annotated[int, Field(ge=1)]
     cases: Annotated[int, Field(ge=1)]
@@ -161,12 +161,9 @@ def summarize(report: dict, *, approved_labels: list[dict] | None = None) -> lis
     """Project a runner report. Do not echo untrusted validation inputs in CLI errors."""
     try:
         runs = report["runs"]
-        if not isinstance(runs, list) or not 1 <= len(runs) <= 2:
+        if not isinstance(runs, list) or len(runs) != 1:
             raise ValueError
-        summaries = [_summary(run, approved_labels) for run in runs]
-        if len({row["search_mode"] for row in summaries}) != len(summaries):
-            raise ValueError
-        return summaries
+        return [_summary(runs[0], approved_labels)]
     except (KeyError, ValueError, TypeError, OverflowError):
         raise ValueError("Invalid or unsupported synthetic evaluation report") from None
 

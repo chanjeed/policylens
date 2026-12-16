@@ -11,6 +11,23 @@ from app.services.analysis.passages import policy_passages
 from app.services.policies.search import Criterion, Passage, Policy, rank_with_queries
 
 
+def test_postgres_ranking_sends_only_vectors_and_combines_bm25(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.services.policies.search import rank_passages
+
+    monkeypatch.setenv("POLICYLENS_DATABASE_URL", "postgresql://")
+    engine = MagicMock()
+    monkeypatch.setattr("app.database.session.engine", lambda: engine)
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.execute.return_value.all.return_value = [(0, 0.0), (1, 0.8)]
+    passages = [Passage("a", "doc", 1, "therapy"), Passage("b", "doc", 2, "visit")]
+    ranks = rank_passages(["therapy"], passages, lambda texts: [[1., 0.]] * len(texts))
+    assert ranks == [passages]
+    statement, params = connection.execute.call_args.args
+    assert set(params) == {"qvec", "vec0", "vec1"}
+    assert "embedding <=>" in str(statement)
+
+
 def test_chunk_boundary_includes_overlap_and_keeps_original_page_number():
     pages = ["ignored", "  " + "word " * 211 + "end"]
     assert policy_passages("doc", pages, {2}) == [
@@ -27,7 +44,7 @@ def test_rank_keeps_batch_order_and_breaks_ties_by_document(monkeypatch, separat
     queries = ["pain", "strength"]
     embed = Mock(side_effect=lambda batch: [[1.0]] * len(batch))
     query_embed = Mock(return_value=[[1.0], [1.0]]) if separate else None
-    ranked, vectors = rank_with_queries(queries, passages, embed, mode="fts", embed_queries=query_embed)
+    ranked, vectors = rank_with_queries(queries, passages, embed, mode="bm25", embed_queries=query_embed)
     inputs = texts if separate else queries + texts
     assert embed.call_args_list == [call(inputs[:48]), call(inputs[48:])]
     if separate:
@@ -53,7 +70,7 @@ def test_policy_lookup_only_after_clinical_match(monkeypatch, policy, source):
     index = Mock(return_value=[[]] if source == "indexed" else None)
     pages = Mock(return_value=["excluded", "Symptoms", "excluded", "Notes"])
     result = retrieval.retrieve(policy, passages, model=Mock(), identifiers=(), reference=None,
-                                titles=(), audit=None, search_mode="fts",
+                                titles=(), audit=None, search_mode="bm25",
                                 read_policy_pages=pages, read_policy_index=index)
     assert result.policy_search == source
     assert result.evidence == [passages if source else []]
@@ -61,7 +78,7 @@ def test_policy_lookup_only_after_clinical_match(monkeypatch, policy, source):
     assert embed.call_count == (2 if source == "on_demand" else 1)
     if source:
         index.assert_called_once_with("edition", ["Test. Symptoms Notes"], [[1.0]],
-                                      pages={2, 4}, mode="fts", limit=320)
+                                      pages={2, 4}, mode="bm25", limit=320)
     else:
         index.assert_not_called()
     if source == "on_demand":

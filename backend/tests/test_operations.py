@@ -47,7 +47,7 @@ def test_quality_import_preserves_only_aggregates(user, sessions):
         return {"recommendation": "manual_review"}
 
     labels = json.loads((DATASET / "evaluation" / "labelled_cases.json").read_text())
-    run = measure_run(labels, DATASET, "fts", analyze)
+    run = measure_run(labels, DATASET, "bm25", analyze)
     run["private_text"] = "do not persist"
     candidate = {**run, "run_id": str(uuid4())}
     with sessions.begin() as db:
@@ -79,7 +79,7 @@ def test_quality_import_incomplete_run_cannot_be_a_baseline(sessions):
         raise RuntimeError("do not persist")
 
     labels = json.loads((DATASET / "evaluation" / "labelled_cases.json").read_text())
-    failed = measure_run(labels[:1], DATASET, "fts", fail)
+    failed = measure_run(labels[:1], DATASET, "bm25", fail)
     with sessions.begin() as db:
         assert import_report(db, {"runs": [failed]}) == 1
         with pytest.raises(ImportConflict):

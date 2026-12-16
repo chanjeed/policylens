@@ -23,9 +23,8 @@ def verify_ranking() -> None:
     def test_vectors(texts: list[str]) -> list[list[float]]:
         return [[1.0, 0.0] if "therapy" in text else [0.0, 1.0] for text in texts]
 
-    for mode in ("fts", "bm25"):
-        results = rank_passages(["physical therapy"], passages, test_vectors, mode=mode, limit=1)
-        assert results == [[passages[0]]], f"Unexpected search contract result for {mode}"
+    results = rank_passages(["physical therapy"], passages, test_vectors, limit=1)
+    assert results == [[passages[0]]], "Unexpected BM25 search result"
 
 
 def verify(demo: Path) -> None:
@@ -63,7 +62,7 @@ def verify(demo: Path) -> None:
     assert any(row["id"] == case_id for row in queue.json()["cases"])
     verify_ranking()
     print("PostgreSQL and pgvector ready. FAX and JSON keep one case, two submissions and a 72-hour deadline.")
-    print("PostgreSQL FTS, pgvector scoring and BM25 ranking passed with deterministic test vectors.")
+    print("PostgreSQL pgvector scoring and BM25 ranking passed with deterministic test vectors.")
 
 
 if __name__ == "__main__":

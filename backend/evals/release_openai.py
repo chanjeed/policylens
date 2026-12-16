@@ -107,7 +107,7 @@ def main():
             budget.retrieved += 1
         return result
 
-    report = measure_run(labels, DATASET, "fts", analyze, unavailable=(AnalysisUnavailable,))
+    report = measure_run(labels, DATASET, "bm25", analyze, unavailable=(AnalysisUnavailable,))
     generation = report["generation"]
     print(json.dumps({"label_source": "bundled synthetic labels without clinical sign-off",
                       "runs": [report], "reserved_nano_usd": budget.reserved,

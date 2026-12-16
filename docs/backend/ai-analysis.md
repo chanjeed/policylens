@@ -8,7 +8,7 @@
 
 ## 2. What does the model receive?
 
-[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) searches patient documents first. [`fuse()`](../../backend/app/services/policies/search.py#L293) combines lexical and vector rankings. By default, the system keeps the top four results. With MedCPT reranking enabled, it selects four of six. If no criterion has patient evidence, it skips policy retrieval and AI assessment.
+[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) searches patient documents first. [`fuse()`](../../backend/app/services/policies/search.py#L278) combines BM25 and vector rankings. By default, the system keeps the top four results. With MedCPT reranking enabled, it selects four of six. If no criterion has patient evidence, it skips policy retrieval and AI assessment.
 
 Follow these three stages to see which parts of the policy PDF the system searches and which passages reach the review model.
 

@@ -34,7 +34,7 @@ Six labels were revised against the evidence in the original PDFs before measure
 
 [Edge cases](evaluation/edge_cases.json) cover SYN-001 through SYN-005. Each has six clinical variations (including thresholds, negation or ambiguity), a misfiled observation, a withdrawn request, a document confirmed absent and a document with uncertain receipt. Each is a single synthetic PDF. The 50 cases have 10 approve and 40 pend labels, with 110 met, 20 not met and 20 unclear criteria. These are development examples without clinical sign-off.
 
-From the repository root, generate the edge files with `backend/.venv/bin/python dataset/synthetic_policies/build_edges.py`. From `backend/`, run `.venv/bin/python -m pytest -q tests/evals/test_dataset_audit.py` to audit both sets. In the configured evaluation environment, use `python -m evals.run_quality --edge --search-mode fts` for the separate challenge report. The default release gate remains at 200 cases.
+From the repository root, generate the edge files with `backend/.venv/bin/python dataset/synthetic_policies/build_edges.py`. From `backend/`, run `.venv/bin/python -m pytest -q tests/evals/test_dataset_audit.py` to audit both sets. In the configured evaluation environment, use `python -m evals.run_quality --edge` for the separate challenge report. The default release gate remains at 200 cases.
 
 ## Policy metadata extraction
 

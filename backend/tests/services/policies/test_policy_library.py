@@ -343,7 +343,6 @@ def test_saved_ranking_with_configured_database(sessions):
                 db.add(PolicyChunk(edition=row.id, ordinal=i, profile=profile(), page=i + 1,
                                    body=label + " " + body, embedding=[[1., 0.], [0., 1.]][i]))
         db.flush()
-        for mode in ("fts", "bm25"):
-            hits = search_index(db, row.id, ["referral", "history"], [[1., 0.], [0., 1.]], mode=mode)
-            assert [group[0].text for group in hits] == ["target signed referral", "target clinical history"]
-            assert all(hit.document_id == row.id for group in hits for hit in group)
+        hits = search_index(db, row.id, ["referral", "history"], [[1., 0.], [0., 1.]])
+        assert [group[0].text for group in hits] == ["target signed referral", "target clinical history"]
+        assert all(hit.document_id == row.id for group in hits for hit in group)

@@ -73,7 +73,7 @@ def test_approved_feedback_runs_independently_and_compares(monkeypatch, tmp_path
             ],
         }
 
-    candidate = measure_run([label], DATASET, "fts", corrected, dataset_name="feedback")
+    candidate = measure_run([label], DATASET, "bm25", corrected, dataset_name="feedback")
     current, = summarize({"runs": [candidate]}, approved_labels=[label])
     assert current["gold_citation_agreement"]["rate"] == 1
     assert compare_runs(previous, current)["deltas"]["false_pends"] == -1
@@ -84,7 +84,7 @@ def test_approved_feedback_runs_independently_and_compares(monkeypatch, tmp_path
 
 def test_feedback_import_revalidates_cohort_and_versions():
     label = _first_fixture()
-    run = measure_run([label], DATASET, "fts", _local, dataset_name="feedback")
+    run = measure_run([label], DATASET, "bm25", _local, dataset_name="feedback")
     for approved in (None, [], [dict(label, expected_recommendation="manual_review")]):
         with pytest.raises(ValueError):
             summarize({"runs": [run]}, approved_labels=approved)
@@ -104,7 +104,7 @@ def test_feedback_runtime_errors_remain_visible():
     def failed(**kwargs):
         raise RuntimeError("sensitive details")
 
-    run = measure_run([label], DATASET, "fts", failed, dataset_name="feedback")
+    run = measure_run([label], DATASET, "bm25", failed, dataset_name="feedback")
     summary, = summarize({"runs": [run]}, approved_labels=[label])
     assert summary["error_count"] == 1 and summary["cases_evaluated"] == 0
     assert summary["gate"] == "not_applicable"

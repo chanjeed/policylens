@@ -151,11 +151,6 @@ def bm25(query: str, texts: list[str]) -> list[float]:
     return scores
 
 
-def _term_overlap(query: str, texts: list[str]) -> list[float]:
-    terms = set(tokens(query))
-    return [sum(1 for token in tokens(text) if token in terms) for text in texts]
-
-
 def _cosine(left: list[float], right: list[float]) -> float:
     norm = math.sqrt(sum(value * value for value in left) * sum(value * value for value in right))
     return sum(a * b for a, b in zip(left, right, strict=True)) / norm if norm else 0.0
@@ -165,8 +160,7 @@ def _vector(values: list[float]) -> str:
     return "[" + ",".join(format(float(value), ".8g") for value in values) + "]"
 
 
-def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
-                     vectors: list[list[float]], mode: str) -> tuple[list[float], list[float]]:
+def _postgres_scores(query_vector: list[float], vectors: list[list[float]]) -> list[float]:
     from sqlalchemy import text
     from sqlalchemy.exc import SQLAlchemyError
 
@@ -175,18 +169,13 @@ def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
 
         values = []
         parameters = {"qvec": _vector(query_vector)}
-        lexical_sql = "NULL"
-        if mode == "fts":
-            parameters["query"] = " OR ".join(dict.fromkeys(tokens(query)))
-            lexical_sql = "ts_rank(to_tsvector('english', body), websearch_to_tsquery('english', :query))"
-        for index, (body, vector) in enumerate(zip(texts, vectors, strict=True)):
-            values.append(f"({index}, CAST(:body{index} AS TEXT), CAST(:vec{index} AS vector))")
-            parameters[f"body{index}"] = body if mode == "fts" else None
+        for index, vector in enumerate(vectors):
+            values.append(f"({index}, CAST(:vec{index} AS vector))")
             parameters[f"vec{index}"] = _vector(vector)
         statement = text(
-            f"SELECT idx, {lexical_sql}, "
+            "SELECT idx, "
             "1.0 - (embedding <=> CAST(:qvec AS vector)) "
-            "FROM (VALUES " + ", ".join(values) + ") AS passages(idx, body, embedding) ORDER BY idx"
+            "FROM (VALUES " + ", ".join(values) + ") AS passages(idx, embedding) ORDER BY idx"
         )
         # Use the service engine so there is one connection pool per process.
         database = engine() if callable(engine) else engine
@@ -194,22 +183,18 @@ def _postgres_scores(query: str, query_vector: list[float], texts: list[str],
             rows = connection.execute(statement, parameters).all()
     except (ImportError, SQLAlchemyError):
         raise AnalysisUnavailable("PostgreSQL passage ranking is unavailable.") from None
-    lexical = bm25(query, texts) if mode == "bm25" else [float(row[1] or 0.0) for row in rows]
-    return lexical, [
-        float(row[2]) if row[2] is not None and math.isfinite(row[2]) else 0.0 for row in rows
-    ]
+    return [float(row[1]) if row[1] is not None and math.isfinite(row[1]) else 0.0 for row in rows]
 
 
-def _scores(queries: list[str], texts: list[str], vectors: list[list[float]], mode: str):
+def _scores(queries: list[str], texts: list[str], vectors: list[list[float]]):
     corpus = vectors[len(queries):]
     database_url = os.environ.get("POLICYLENS_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
     for query, query_vector in zip(queries, vectors[:len(queries)], strict=True):
         if database_url.startswith(("postgresql:", "postgresql+")):
-            lexical, semantic = _postgres_scores(query, query_vector, texts, corpus, mode)
+            semantic = _postgres_scores(query_vector, corpus)
         else:
-            lexical = bm25(query, texts) if mode == "bm25" else _term_overlap(query, texts)
             semantic = [_cosine(query_vector, vector) for vector in corpus]
-        yield lexical, semantic
+        yield bm25(query, texts), semantic
 
 
 def embedding_functions(model: OllamaClient, **settings) -> tuple[Embed, Embed | None]:
@@ -251,7 +236,7 @@ def rank_passages(
     embed: Embed,
     *,
     embed_queries: Embed | None = None,
-    mode: str = "fts",
+    mode: str = "bm25",
     limit: int = 4,
 ) -> list[list[Passage]]:
     return rank_with_queries(queries, passages, embed, embed_queries=embed_queries, mode=mode, limit=limit)[0]
@@ -263,14 +248,14 @@ def rank_with_queries(
 ) -> tuple[list[list[Passage]], list[list[float]]]:
     """Fuse lexical and vector ranks, retaining query vectors for indexed policy lookup."""
     with span("rag.rank", query_count=len(queries), passage_count=len(passages)):
-        if mode not in {"fts", "bm25"}:
+        if mode != "bm25":
             raise ValueError("Unknown search mode.")
         if not passages:
             return [[] for _ in queries], []
         texts = [passage.text for passage in passages]
         vectors = _encode_search_inputs(queries, texts, embed, embed_queries)
         output = []
-        for lexical, semantic in _scores(queries, texts, vectors, mode):
+        for lexical, semantic in _scores(queries, texts, vectors):
             output.append(fuse(passages, lexical, semantic, limit))
         return output, vectors[:len(queries)]
 

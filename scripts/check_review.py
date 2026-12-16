@@ -15,7 +15,7 @@ def main():
     failed = []
     for variant in ("A", "E", "H", "D"):
         case_id = f"CASE-SYN-001-{variant}"
-        report = measure([lookup[case_id]], DATASET, "fts", analyze_case, unavailable=(AnalysisUnavailable,))
+        report = measure([lookup[case_id]], DATASET, "bm25", analyze_case, unavailable=(AnalysisUnavailable,))
         print(case_id, report["criterion_agreement"], report["gold_citation_agreement"],
               report["case_p95_seconds"], report["errors"], flush=True)
         if report["failed_cases"] or report["gold_citation_agreement"]["rate"] != 1:

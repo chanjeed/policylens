@@ -18,13 +18,13 @@ def test_pipeline_reports_count_override_without_exposing_the_cited_passage(monk
     label = LABELS[1]
     quote = label["expected_criteria"][1]["citation"]["excerpt"]
     passage = Passage("P1", label["attachment"], 1, quote)
-    retrieval = Retrieval([[], [passage], []], [[], [], []], "fts")
+    retrieval = Retrieval([[], [passage], []], [[], [], []], "bm25")
     findings = Findings(findings=[
         Finding(criterion_id="SYN-001-C2-1", result="met", passage="P1", excerpt=quote),
     ])
     monkeypatch.setattr(pipeline, "retrieve", lambda *args, **kwargs: retrieval)
     monkeypatch.setattr(pipeline, "assess_criteria", lambda *args, **kwargs: findings)
-    run = measure_run([label], DATASET, "fts", pipeline.analyze_case)
+    run = measure_run([label], DATASET, "bm25", pipeline.analyze_case)
     decision, = run["decision_traces"]
     short, missing = decision["criteria"][1]["paths"]
     assert short["model_result"] == "met"
@@ -53,7 +53,7 @@ def test_trace_preserves_alternatives_and_excludes_free_text():
             "missing_fields": ["private field"],
         }
 
-    run = measure_run(LABELS[:1], DATASET, "fts", analyze)
+    run = measure_run(LABELS[:1], DATASET, "bm25", analyze)
     assert "private" not in json.dumps(run)
     decision, = run["decision_traces"]
     assert decision["expected_recommendation"] == "approve"
@@ -83,7 +83,7 @@ def test_stream_survives_interruption_and_supports_legacy_analyzers(tmp_path):
         raise KeyboardInterrupt
 
     with output.open("x") as stream, pytest.raises(KeyboardInterrupt):
-        measure_run(LABELS, DATASET, "fts", analyze, trace_output=stream)
+        measure_run(LABELS, DATASET, "bm25", analyze, trace_output=stream)
     assert len(output.read_text().splitlines()) == 1
 
 
@@ -96,12 +96,12 @@ def test_cli_stream_matches_report_and_protects_existing_trace(monkeypatch, tmp_
     output = tmp_path / "trace.jsonl"
     report = tmp_path / "report.json"
     monkeypatch.setattr(sys, "argv", [
-        "run_quality", "--edge", "--case-limit", "1", "--search-mode", "both",
+        "run_quality", "--edge", "--case-limit", "1",
         "--trace-output", str(output), "--output", str(report),
     ])
     assert main() == 0
     traces = [json.loads(line) for line in output.read_text().splitlines()]
-    assert [item["search_mode"] for item in traces] == ["fts", "bm25"]
+    assert [item["search_mode"] for item in traces] == ["bm25"]
     assert traces == [run["decision_traces"][0] for run in json.loads(report.read_text())["runs"]]
     with pytest.raises(FileExistsError):
         main()

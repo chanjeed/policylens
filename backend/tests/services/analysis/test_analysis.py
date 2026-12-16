@@ -3,7 +3,6 @@
 from dataclasses import replace
 from datetime import date
 from app.core.paths import ROOT
-from unittest.mock import patch
 
 import pytest
 
@@ -251,16 +250,14 @@ def test_new_edition_does_not_reactivate_a_removed_code():
     assert selected("new", "2025-03-01")["version"] == new.version
 
 
-def test_bm25_skips_term_overlap_and_keeps_vector_matches(monkeypatch):
+def test_default_bm25_keeps_vector_matches(monkeypatch):
     monkeypatch.setenv("POLICYLENS_DATABASE_URL", "sqlite://")
     passages = [Passage("P1", "doc", 1, "therapy"), Passage("P2", "doc", 2, "rehabilitation")]
 
     def embed(texts):
         return [[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]]
 
-    with patch("app.services.policies.search._term_overlap") as overlap:
-        assert rank_passages(["therapy"], passages, embed, mode="bm25") == [passages]
-        overlap.assert_not_called()
+    assert rank_passages(["therapy"], passages, embed) == [passages]
 
 
 def test_no_policy_means_manual_review():

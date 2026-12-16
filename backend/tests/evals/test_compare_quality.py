@@ -15,7 +15,7 @@ def _analyze(*, audit, **kwargs):
 
 
 def test_projection_is_aggregate_only_and_hides_incomplete_results():
-    run = measure_run(LABELS[:2], DATASET, "fts", _analyze)
+    run = measure_run(LABELS[:2], DATASET, "bm25", _analyze)
     run["private"] = "sensitive text"
     run["criterion_agreement"]["private"] = "sensitive text"
     summary, = summarize({"runs": [run]})
@@ -27,7 +27,7 @@ def test_projection_is_aggregate_only_and_hides_incomplete_results():
     assert summary["by_policy"][0]["false_pends"] == 1
     assert summary["by_service"][0]["cases"] == 2
     assert compare_runs(summary, summary)["reasons"] == ["incomplete_cohort"]
-    assert measure_run(LABELS[1:2], DATASET, "fts", _analyze)["approval_recall"]["rate"] is None
+    assert measure_run(LABELS[1:2], DATASET, "bm25", _analyze)["approval_recall"]["rate"] is None
     run["generation"]["models"][0]["model"] = "personal information"
     with pytest.raises(ValueError, match="unsupported"):
         summarize({"runs": [run]})
@@ -37,14 +37,14 @@ def test_failed_case_and_edge_set_are_distinct():
     def fail(**kwargs):
         raise RuntimeError("sensitive text")
 
-    run = measure_run(LABELS[:1], DATASET, "fts", fail)
+    run = measure_run(LABELS[:1], DATASET, "bm25", fail)
     summary, = summarize({"runs": [run]})
     assert summary["error_count"] == 1 and summary["gate"] == "fail"
     assert "runtime_errors" in compare_runs(summary, summary)["reasons"]
     assert summary["false_pends"] == 0
     assert "sensitive" not in json.dumps(summary)
     edge = json.loads((DATASET / "evaluation/edge_cases.json").read_text())
-    run = measure_run(edge[:1], DATASET, "fts", _analyze, dataset_name="edge")
+    run = measure_run(edge[:1], DATASET, "bm25", _analyze, dataset_name="edge")
     summary, = summarize({"runs": [run]})
     assert summary["gate"] == "not_applicable"
 
@@ -67,7 +67,7 @@ def test_safety_pass_and_regression_warning_can_coexist():
     baseline = {
         "run_id": "previous", "models": ["ollama/v1"], "dataset": "core",
         "dataset_version": "v1", "scoring_version": "1", "pricing_version": "p1",
-        "search_mode": "fts", "search_backend": "portable", "trials": 1, "complete": True, "error_count": 0,
+        "search_mode": "bm25", "search_backend": "portable", "trials": 1, "complete": True, "error_count": 0,
         "false_pends": 13, "approval_recall": {"rate": 23 / 36}, "gate": "fail",
         "case_p95_seconds": 10, "estimated_cost_nano_usd": 100,
     }
@@ -95,18 +95,18 @@ def test_safety_pass_and_regression_warning_can_coexist():
 def test_prompt_changes_configuration_only(monkeypatch):
     from app.services.analysis import assessment
 
-    before = measure_run(LABELS[:1], DATASET, "fts", _analyze)
+    before = measure_run(LABELS[:1], DATASET, "bm25", _analyze)
     monkeypatch.setattr(assessment, "INSTRUCTIONS", assessment.INSTRUCTIONS + "\nTest revision.")
-    after = measure_run(LABELS[:1], DATASET, "fts", _analyze)
+    after = measure_run(LABELS[:1], DATASET, "bm25", _analyze)
     assert before["config_version"] != after["config_version"]
     assert before["dataset_version"] == after["dataset_version"]
     assert before["scoring_version"] == after["scoring_version"]
 
 
 def test_input_hash_changes_with_labels_and_same_inputs_preserve_version():
-    a = measure_run(LABELS[:1], DATASET, "fts", _analyze)
+    a = measure_run(LABELS[:1], DATASET, "bm25", _analyze)
     b = measure_run(LABELS[:1], DATASET, "bm25", _analyze)
-    c = measure_run([dict(LABELS[0], expected_recommendation="manual_review")], DATASET, "fts", _analyze)
+    c = measure_run([dict(LABELS[0], expected_recommendation="manual_review")], DATASET, "bm25", _analyze)
     assert a["run_id"] != b["run_id"]
     assert a["dataset_version"] == b["dataset_version"] != c["dataset_version"]
     for patch in ({"cases": 2}, {"approval_recall": {"passed": 1, "total": 1, "rate": 0}},

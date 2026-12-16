@@ -9,7 +9,7 @@ def test_report_scores_grounded_approval_against_packaged_label():
     label = next(row for row in labels if row["case_id"] == "CASE-SYN-001-A")
 
     def annotated_sample(**kwargs):
-        assert kwargs["search_mode"] == "fts"
+        assert kwargs["search_mode"] == "bm25"
         assert kwargs["documents"][0]["id"] == label["attachment"]
         return {
             "policy": {"id": label["policy_id"], "version": label["policy_version"]},
@@ -34,7 +34,7 @@ def test_report_scores_grounded_approval_against_packaged_label():
             ],
         }
 
-    summary = measure([label], Path(DATASET), "fts", annotated_sample)
+    summary = measure([label], Path(DATASET), "bm25", annotated_sample)
     assert summary["criterion_agreement"]["rate"] == 1.0
     assert summary["valid_met_citations"]["rate"] == 1.0
     assert summary["gold_citation_agreement"]["rate"] == 1.0
@@ -49,7 +49,7 @@ def test_report_scores_grounded_approval_against_packaged_label():
         sample["criteria"][1]["result"] = "unclear"
         return sample
 
-    report = measure([label], Path(DATASET), "fts", pending)
+    report = measure([label], Path(DATASET), "bm25", pending)
     assert report["false_pends"] == [{
         "case_id": label["case_id"], "criterion_mismatches": {"SYN-001-C2": "unclear"},
         "review_flags": [], "missing_field_count": 0, "policy_correct": True,

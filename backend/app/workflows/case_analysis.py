@@ -15,7 +15,7 @@ def analyze_case(
     case: dict,
     documents: list[dict],
     audit: Audit | None = None,
-    search_mode: str = "fts",
+    search_mode: str = "bm25",
     model: OllamaClient | None = None,
     reader: Callable[..., list[SourcePage]] = read_pdf,
     policies: tuple[Policy, ...] | None = None,

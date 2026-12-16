@@ -45,7 +45,7 @@ The initial CMS drafts cover selected conditions for demonstration only. The lum
 
 After publication and migration, the [worker](../../backend/app/services/policies/index.py) detects pending versions and saves passages with page numbers and embeddings to PostgreSQL's `policy_chunks`. It commits the entire version atomically, keyed by version ID, an identifier derived from the model name and chunking method, and sequence number. Use a different tag when changing models. Replacing weights under the same tag cannot be detected automatically.
 
-On the details screen, confirm **Search index ready for this version** and run **Test search**. **Hybrid · saved index** combines full-text search and cosine similarity over stored passages and vectors. Case review restricts search to specified pages of the selected version and reuses the query vector computed for clinical document search. Patient document vectors are never persisted.
+On the details screen, confirm **Search index ready for this version** and run **Test search**. **Hybrid · saved index** combines BM25 and cosine similarity over stored passages and vectors. Case review restricts search to specified pages of the selected version and reuses the query vector computed for clinical document search. Patient document vectors are never persisted.
 
 While indexing is in progress, cases use on-demand search. Embedding failures retry after one minute. After a worker crash, processing resumes when the 15-minute lease expires. Retired versions are excluded from new cases. Restoring the same version reuses its completed index. Administrators can still search by keyword during model outages. If clinical assessment fails, human review is required.
 
@@ -110,10 +110,9 @@ Keyword search finds distinctive terms such as “MRI.” Semantic similarity ca
 
 | Mode | Keyword search | Semantic search in Compose |
 |---|---|---|
-| `fts` | PostgreSQL English full-text search and `ts_rank` | `all-minilm` embeddings with cosine similarity in pgvector |
-| `bm25` | Python BM25 accounts for term frequency, rarity and document length | Same as `fts` |
+| `bm25` | Python BM25 accounts for term frequency, rarity and document length | Cosine similarity in pgvector |
 
-Both modes combine keyword and semantic rankings using reciprocal rank fusion (RRF). Each search adds `1 / (60 + rank)` for candidates with a positive score. Passages ranked highly by both are more likely to be selected. A high rank alone cannot establish that a criterion is met.
+The application combines keyword and semantic rankings using reciprocal rank fusion (RRF). Each search adds `1 / (60 + rank)` for candidates with a positive score. Passages ranked highly by both are more likely to be selected. A high rank alone cannot establish that a criterion is met.
 
 ### Testing retrieval and assessment separately
 
@@ -140,13 +139,13 @@ docker compose exec -T api python - < scripts/check_review.py
 
 The [review test](../../scripts/check_review.py) directly analyzes lumbar MRI cases A, E, H and D. Each row reports criterion agreement, reference citation agreement, processing time and errors. Check for exit code 0. On failure, compare each case ID with the reference labels. Use a new request in the UI to verify intake and queue behavior.
 
-#### 3. Compare search methods
+#### 3. Check BM25 hybrid search
 
 ~~~sh
-docker compose exec -T api python -m evals.run_quality --search-mode both --case-limit 1
+docker compose exec -T api python -m evals.run_quality --case-limit 1
 ~~~
 
-The [evaluation tool](../../backend/evals/run_quality.py) analyzes the same case with both methods as a smoke test. Remove `--case-limit 1` for a full comparison. Repeated calls use a real model, so avoid concurrent evaluations or load tests. Compare criterion and citation agreement. Processing time includes model inference.
+The [evaluation tool](../../backend/evals/run_quality.py) analyzes one case as a smoke test. Remove `--case-limit 1` for the full evaluation. Repeated calls use a real model, so avoid concurrent evaluations or load tests. Compare criterion and citation agreement. Processing time includes model inference.
 
 #### Troubleshooting
 

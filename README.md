@@ -164,8 +164,7 @@ Start the local stack first. For host-side UI checks install Node 22 and pnpm 9.
 | Combined | `make test` | Run backend and frontend checks |
 | Browser | `(cd frontend && pnpm browser:smoke)` | Exercise the local UI with Playwright |
 | FHIR API | `(cd backend/tests/bruno-fhir && bru run --env local --bail)` | Run the collection with Bruno CLI |
-| AI and clinical safety | `make quality` | Enforce the FTS evaluation gate with both local models |
-| Retrieval comparison | `docker compose exec -T api python -m evals.run_quality --search-mode both --enforce` | Compare search strategies |
+| AI and clinical safety | `make quality` | Enforce the BM25 evaluation gate with both local models |
 
 For individual browser scenarios run `(cd frontend && node tests/fhir.mjs)`, substituting the relevant [test file](frontend/tests/). See [Copilot checks](internal/engineering/copilot-checks.md) for Node 24 and live model requirements. The [frontend scripts](frontend/package.json) define no standalone lint command.
 

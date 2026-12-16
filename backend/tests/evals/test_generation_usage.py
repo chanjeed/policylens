@@ -19,7 +19,7 @@ def test_comparison_reports_generation_only(monkeypatch):
         audit(REMOTE)
         return {}
 
-    run = measure_run(LABELS, DATASET, "fts", analyze)
+    run = measure_run(LABELS, DATASET, "bm25", analyze)
     assert run["generation"] == {
         "requested_provider": "openai", "fallback_cases": 0, "local_only_cases": 0,
         "models": [{
@@ -40,7 +40,7 @@ def test_local_only_and_fallback_are_distinct_even_when_analysis_fails(monkeypat
                "status": "complete", "prompt_eval_count": 50, "eval_count": 10})
         raise RuntimeError("excluded text")
 
-    run = measure_run(LABELS, DATASET, "fts", analyze)
+    run = measure_run(LABELS, DATASET, "bm25", analyze)
     assert len(run["errors"]) == 2
     assert "excluded text" not in json.dumps(run)
     usage = run["generation"]

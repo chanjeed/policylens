@@ -42,7 +42,7 @@ def test_catalog_checks_pdf_and_policy_before_review(tmp_path, monkeypatch):
 
 def test_feedback_import_requires_accepted_example(sessions):
     label = {k: v for k, v in catalog.fixtures()[0].items() if k != "digest"}
-    run = measure_run([label], catalog.DATA, "fts", lambda **kw: {"recommendation": "manual_review"},
+    run = measure_run([label], catalog.DATA, "bm25", lambda **kw: {"recommendation": "manual_review"},
                       dataset_name="feedback")
     with sessions.begin() as db:
         with pytest.raises(ValueError):

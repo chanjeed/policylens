@@ -117,5 +117,5 @@ test-backend: ## Run pytest in the running API container
 test-frontend: ## Typecheck and build the frontend locally
 	cd frontend && pnpm typecheck && pnpm build
 
-quality: ## Run the FTS quality gate with both local models
-	$(COMPOSE) exec -T api python -m evals.run_quality --search-mode fts --enforce
+quality: ## Run the BM25 quality gate with both local models
+	$(COMPOSE) exec -T api python -m evals.run_quality --enforce

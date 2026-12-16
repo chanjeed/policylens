@@ -15,7 +15,7 @@ from app.services.analysis.passages import MAX_PASSAGES, PASSAGE_LENGTH, policy_
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.database.models import PolicyChunk, PolicyVersion, now
 from app.services.policies.search import (
-    Passage, _cosine, _term_overlap, _vector, bm25, demo_titles, embedding_functions, fuse, tokens,
+    Passage, _cosine, _vector, bm25, demo_titles, embedding_functions, fuse,
 )
 from app.services.audit import audit
 from app.observability.telemetry import span
@@ -120,7 +120,7 @@ def process_index_once(session_factory) -> bool:
 
 
 def search_index(db: Session, edition: str, queries: list[str], vectors: list[list[float]],
-                 *, pages: set[int] | None = None, mode: str = "fts", limit: int = 4) -> list[list[Passage]] | None:
+                 *, pages: set[int] | None = None, mode: str = "bm25", limit: int = 4) -> list[list[Passage]] | None:
     """None means use the existing bounded on-demand path while the index is unavailable."""
     with span("rag.lookup", query_count=len(queries)) as operation:
         results = _lookup(db, edition, queries, vectors, pages=pages, mode=mode, limit=limit)
@@ -130,6 +130,8 @@ def search_index(db: Session, edition: str, queries: list[str], vectors: list[li
 
 def _lookup(db: Session, edition: str, queries: list[str], vectors: list[list[float]],
             *, pages: set[int] | None, mode: str, limit: int) -> list[list[Passage]] | None:
+    if mode != "bm25":
+        raise ValueError("Unknown search mode.")
     key = profile()
     if not db.scalar(select(_ready(edition, key))):
         return None
@@ -141,28 +143,21 @@ def _lookup(db: Session, edition: str, queries: list[str], vectors: list[list[fl
     for query, vector in zip(queries, vectors, strict=True):
         columns = [PolicyChunk.ordinal, PolicyChunk.page, PolicyChunk.body]
         if postgres:
-            columns.extend([
-                text("ts_rank(to_tsvector('english', body), websearch_to_tsquery('english', :words))"),
-                text("1.0 - (embedding <=> CAST(:query_vector AS vector))"),
-            ])
+            columns.append(text("1.0 - (embedding <=> CAST(:query_vector AS vector))"))
         else:
             columns.append(PolicyChunk.embedding)
         statement = select(*columns).where(*conditions).order_by(PolicyChunk.ordinal)
         if pages is not None:
             statement = statement.limit(MAX_PASSAGES + 1)
-        rows = db.execute(statement, {"words": " OR ".join(dict.fromkeys(tokens(query))),
-                                      "query_vector": _vector(vector)}).all()
+        rows = db.execute(statement, {"query_vector": _vector(vector)}).all()
         if not rows or (pages is not None and len(rows) > MAX_PASSAGES):
             return None
         passages = [Passage(f"P{r.ordinal+1}", edition, r.page, r.body) for r in rows]
         bodies = [p.text for p in passages]
         if postgres:
-            lexical = [float(r[3] or 0) for r in rows]
-            semantic = [float(r[4]) if r[4] is not None and math.isfinite(r[4]) else 0.0 for r in rows]
+            semantic = [float(r[3]) if r[3] is not None and math.isfinite(r[3]) else 0.0 for r in rows]
         else:
-            lexical = _term_overlap(query, bodies)
             semantic = [_cosine(vector, r[3]) for r in rows]
-        if mode == "bm25":
-            lexical = bm25(query, bodies)
+        lexical = bm25(query, bodies)
         output.append(fuse(passages, lexical, semantic, limit))
     return output

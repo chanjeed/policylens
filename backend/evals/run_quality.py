@@ -428,7 +428,7 @@ def main() -> int:
     cohort = parser.add_mutually_exclusive_group()
     cohort.add_argument("--edge", action="store_true", help="Evaluate the 50 edge cases separately")
     cohort.add_argument("--feedback", action="store_true", help="Evaluate approved synthetic feedback cases locally")
-    parser.add_argument("--search-mode", choices=("fts", "bm25", "both"), default="fts")
+    parser.add_argument("--search-mode", choices=("bm25",), default="bm25")
     parser.add_argument("--case-limit", type=int, help="Smaller run for local troubleshooting")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--trace-output", type=Path, help="Create a new JSONL file and flush each decision immediately")
@@ -440,8 +440,6 @@ def main() -> int:
         parser.error("--enforce requires the original 200 cases")
     if args.case_limit is not None and args.case_limit < 1:
         parser.error("--case-limit must be positive")
-    if args.enforce and args.search_mode == "both":
-        parser.error("enforce the release search mode separately from comparisons")
 
     from app.services.analysis.pipeline import analyze_case
     from app.libs.ai.model_client import AnalysisUnavailable
@@ -470,20 +468,11 @@ def main() -> int:
         filename = "edge_cases.json" if args.edge else "labelled_cases.json"
         labels = json.loads((args.dataset / "evaluation" / filename).read_text())
         dataset_name = "edge" if args.edge else "core"
-    modes = ("fts", "bm25") if args.search_mode == "both" else (args.search_mode,)
     with (args.trace_output.open("x", encoding="utf-8") if args.trace_output else nullcontext()) as trace_output:
-        runs = [
-            measure_run(
-                labels[: args.case_limit],
-                args.dataset,
-                mode,
-                analyze_case,
-                unavailable=(AnalysisUnavailable,),
-                trace_output=trace_output,
-                dataset_name=dataset_name,
-            )
-            for mode in modes
-        ]
+        runs = [measure_run(
+            labels[: args.case_limit], args.dataset, args.search_mode, analyze_case,
+            unavailable=(AnalysisUnavailable,), trace_output=trace_output, dataset_name=dataset_name,
+        )]
     report = {"label_source": "bundled synthetic labels without clinical sign-off", "runs": runs}
     if args.edge:
         report["label_source"] = "synthetic edge cases without clinical sign-off"
