@@ -1,4 +1,4 @@
-.PHONY: help setup build up stop ps logs smoke demo-files test test-backend test-frontend quality
+.PHONY: help setup build up up-local stop ps logs smoke demo-files test test-backend test-frontend quality
 .PHONY: fax-demo fax-up fax-send fax-logs fax-stop
 
 help: ## Show available commands
@@ -13,8 +13,13 @@ setup: build ## Download images and models for the local demo (network required)
 build: ## Rebuild API, worker and frontend images
 	docker compose build api frontend
 
-up: ## Start the local Ollama demo using existing images
-	docker compose up --no-build --pull never -d ollama api worker frontend
+up: ## Start paid OpenAI worker and Copilot (synthetic data only)
+	@test -n "$$OPENAI_API_KEY" || { echo "Export OPENAI_API_KEY or run make up-local." >&2; exit 1; }
+	docker compose -f compose.yaml -f ops/openai-demo.compose.yaml -f ops/openai-copilot.compose.yaml \
+		up --no-build --pull never -d ollama api worker frontend
+
+up-local: ## Start or switch back to Ollama without OpenAI
+	docker compose -f compose.yaml up --no-build --pull never -d ollama api worker frontend
 
 stop: ## Stop the stack and optional fax watcher, keeping data
 	docker compose --profile fax stop
