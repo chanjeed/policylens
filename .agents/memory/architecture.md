@@ -14,11 +14,11 @@ Optional reviewer assignment uses cases.assigned_to (0011_case_assignment). The 
 
 Copilot uses a per-request snapshot of patient directory names and explicit names from case extraction fields with local qwen2.5:7b entity recognition for both providers. Inference and lookup failures block the affected model call. This is synthetic-demo protection, not verified anonymization.
 
-Patient context joins cases.member_id to patients.id without a case foreign key. Historical decisions reference the directory. Only nurse and physician reviewers see the receipt-time profile and previous decisions. The API computes answers locally after model tool selection. See docs/patient-history.md for the opt-in import.
+Patient context joins cases.member_id to patients.id without a case foreign key. Historical decisions reference the directory. Only nurse and physician reviewers see the receipt-time profile and previous decisions. The API computes answers locally after model tool selection. See internal/design/ai-design.md for the opt-in import.
 
 The root React provider keeps Copilot visibility across routes. CaseDetail renders its authorized chat through a portal and passes the previous question. Other views POST to /api/copilot with the last structured query. The model selects a scoped read and composes an extractive response from authorized DB facts. For queue queries the model selects a read tool and supplies a filter delta. The server validates session-signed context for 30 minutes and executes scoped SQL using a fixed reference time. The planner receives the masked question and instructions indicating when prior results are unavailable. Changing account or route clears the displayed conversation.
 
-The optional ops/openai-demo.compose.yaml overlay gives only the worker an API secret and outbound network. Verified synthetic case assessments and pinned synthetic or public policy extraction can use Responses after masking. Other inputs and embeddings stay local. See docs/openai-demo.md for eligibility, usage measurement and rollback. The overlay is for demos without PHI.
+The optional ops/openai-demo.compose.yaml overlay gives only the worker an API secret and outbound network. Verified synthetic case assessments and pinned synthetic or public policy extraction can use Responses after masking. Other inputs and embeddings stay local. See internal/engineering/openai-demo.md for eligibility, usage measurement and rollback. The overlay is for demos without PHI.
 
 Clinical summary is an extractive overview of the current analysis. The analysis service combines labeled clinical observations with source selections from the existing inference. Only excerpts grounded in masked pages are eligible. Reviewers can open the corresponding masked PDF. Older results use labeled observations without rewriting the analysis.
 
@@ -38,7 +38,9 @@ Copilot uses local Ollama by default. The separate ops/openai-copilot.compose.ya
 
 Revision 0008_content_match stores receipt aliases, separate-case decisions and per-submission external references. Portal/FHIR match at intake, FAX after OCR. Provider-scoped matching is serialized on PostgreSQL. Use the canonical receipt for active work and keep merged rows for history.
 
-POLICYLENS_EMBED_BACKEND defaults to ollama. Optional local minilm, bge and medcpt use revision-specific v2 index profiles. API and worker must use identical immutable checkpoints. POLICYLENS_RERANKER=medcpt enables clinical-only cross-encoding in the worker, using the same scorer as the benchmark. Default off. See docs/retrieval-evaluation.md.
+POLICYLENS_EMBED_BACKEND defaults to ollama. Optional local minilm, bge and medcpt use revision-specific v2 index profiles. API and worker must use identical immutable checkpoints. POLICYLENS_RERANKER=medcpt enables clinical-only cross-encoding in the worker, using the same scorer as the benchmark. Default off. See internal/design/ai-design.md.
+
+The MedCPT demo and release profile uses ops/medcpt.compose.yaml with the retrieval extra and three read-only checkpoints under POLICYLENS_MODEL_DIR. Release evaluation requires completed embedding, reranking and GPT-6 Luna generation on each of 200 synthetic cases. The self-hosted runner supplies the model directory outside the checkout. The base Compose defaults are unchanged.
 
 Revision 0007_clinical_drafts protects clinical drafts. Intake drafts are optional. Nurses and physicians can issue directly with explicit confirmation. Suggestions use published requirements and current evidence analysis.
 
@@ -73,4 +75,5 @@ Operate a synthetic prior-authorization prototype and retain evidence against th
 - PostgreSQL lexical ranking and local BM25 are benchmark candidates. Use matching inputs and vector retrieval for the comparison.
 - The policy_versions table stores PDF originals, pages and human-reviewed definitions. The worker indexes published editions in policy_chunks with pgvector and reuses query vectors for case review. New databases start empty. Only explicit evaluation setup uses app.cli.policy_seed --fixtures.
 - Case review resolves the immutable library record from the active analysis policy path. Nurses and physicians can read only that edition through the case PDF route, including after retirement. No fallback to a newer edition.
-- Compose uses loopback, synthetic cases and public or synthetic policies. System Admin has no access to cases. The production architecture and evidence gaps are documented under `docs/`.
+- Reviewer detail compares the saved edition with the published receipt-date match. Optional policy reanalysis validates the document version and candidate under the case lock, advances the document version and queues the existing worker. Decision rules remain unchanged.
+- Compose uses loopback, synthetic cases and public or synthetic policies. System Admin has no access to cases. See `internal/design/production-plan.md` and `internal/readiness.md` for proposed production controls and evidence gaps. Customer-facing documents are limited to `docs/customer/`.

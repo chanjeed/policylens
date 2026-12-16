@@ -1,35 +1,35 @@
-# PolicyLens バックエンドの読み方
+# A guide to the PolicyLens backend
 
-画面共有では [質問別のコードとテスト](client-qa.md) から該当する質問を開く。例として「AIが承認するのか」を説明するなら、次の3か所を順に示す。
+For a screen share, start with the relevant entry in [Client questions, code, and tests](client-qa.md). To explain whether AI approves cases, walk through these three steps.
 
-1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) が条件を満たす案件に承認を推奨する。
-2. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) が推奨と書類の版を保存する。この時点での状態は `ready` または `needs_review`。
-3. [`decide()`](../../backend/app/workflows/case_decision.py#L14) が審査者の署名を受け、必要な署名が揃ったときに判定を確定する。
+1. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) recommends approval for cases that meet the requirements.
+2. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) saves the recommendation and document version. The status at this point is `ready` or `needs_review`.
+3. [`decide()`](../../backend/app/workflows/case_decision.py#L14) accepts reviewer signatures and finalizes the decision once all required signatures are present.
 
-## 画面共有で開く5つの業務フロー
+## Five workflows to demonstrate
 
-| 業務 | 入口 | ここで追える分岐 |
+| Workflow | Entry point | Branches to follow |
 |---|---|---|
-| 申請受付 | [`_record_intake()`](../../backend/app/workflows/case_intake.py#L57) | 再送、既存案件への関連付け、新規作成 |
-| AI審査 | [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) | 方針なし、根拠不足、評価と検証 |
-| 最終判断 | [`decide()`](../../backend/app/workflows/case_decision.py#L14) | 署名条件、二次審査待ち、確定と監査 |
-| 保険方針の抽出 | [`process_policy_once()`](../../backend/app/workflows/policy_extraction.py#L12) | 処理対象の取得、抽出、失敗時の下書き保存 |
-| 案件Copilot | [`run()`](../../backend/app/workflows/copilot.py#L11) | 質問の保護、ツール選択、根拠付き回答 |
+| Intake | [`_record_intake()`](../../backend/app/workflows/case_intake.py#L57) | Replay, link to an existing case, or create a case |
+| AI review | [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) | Missing policy, insufficient evidence, assessment and validation |
+| Final decision | [`decide()`](../../backend/app/workflows/case_decision.py#L14) | Signature requirements, pending second review, finalization and audit |
+| Policy extraction | [`process_policy_once()`](../../backend/app/workflows/policy_extraction.py#L12) | Claim work, extract criteria, save a draft on failure |
+| Case Copilot | [`run()`](../../backend/app/workflows/copilot.py#L11) | Protect questions, select tools, answer with evidence |
 
-## 業務別ガイド
+## Workflow guides
 
-| 知りたいこと | 読みどころ |
+| Topic | What to look for |
 |---|---|
-| [全体の構成](architecture.md) | API、ワーカー、データベースの分担 |
-| [申請から署名まで](case-lifecycle.md) | 再送、重複、期限、二次審査 |
-| [AI審査](ai-analysis.md) | 検索、引用照合、条件別の検証、推奨 |
-| [保険方針の取り込み](policy-extraction.md) | PDFからの抽出、確認、公開、適用版 |
-| [Copilot](copilot.md) | 質問と会話の保護、ツール選択と根拠 |
-| [個人情報と権限](privacy-and-security.md) | 表示制御、モデル入力、監査記録 |
+| [Architecture](architecture.md) | Responsibilities of the API, worker, and database |
+| [From submission to signature](case-lifecycle.md) | Retries, duplicates, deadlines, and second reviews |
+| [AI review](ai-analysis.md) | Retrieval, citation checks, validation by criterion, and recommendations |
+| [Policy intake](policy-extraction.md) | PDF extraction, review, publication, and applicable editions |
+| [Copilot](copilot.md) | Protecting questions and conversation history, tool selection, and sources |
+| [Privacy and permissions](privacy-and-security.md) | Display restrictions, model inputs, and audit records |
 
-## 合成データで動作を示す
+## Demonstrate behavior with synthetic data
 
-リポジトリ直下で、既存のAPIコンテナが起動している場合に実行する。数量の根拠が足りないときの判定と、高額案件で二人目の署名が必要になることを確認できる。
+Run the following from the repository root with the API container already running. The tests show what happens when evidence does not support a required count and when a high-cost case requires a second signature.
 
 ```sh
 docker compose exec -T api python -m pytest -q \
@@ -37,10 +37,10 @@ docker compose exec -T api python -m pytest -q \
   tests/services/cases/test_core.py::test_high_cost_case_needs_distinct_physicians_on_current_version
 ```
 
-期待する結果は `2 passed`。これらのテストでは合成データと固定した応答を使う。実際のAIモデルの臨床精度は別途評価する。
+Expect `2 passed`. These tests use synthetic data and fixed responses. Assess the clinical accuracy of the actual AI model separately.
 
-## ガイドを更新する開発者へ
+## Maintaining this guide
 
-関数へのリンクには表示名を `関数名()`、リンク先を `ファイル.py#L定義行` として記載する。テストへのリンクは質問集の日本語ラベルを残し、リンクタイトルにテスト関数名を指定する。行番号が変わった場合は、`backend/` で `python -m pytest -q tests/test_backend_guide.py` を実行すると修正先が分かる。
+Use `function_name()` as the visible label and `file.py#Lnumber` as the destination, pointing to the definition. Keep descriptive labels for test links in the question list and put the test function name in the link title. If line numbers change, run `python -m pytest -q tests/test_backend_guide.py` from `backend/` to locate the correct targets.
 
-業務の順序と分岐は `app.workflows` に置く。AI審査の入口は `app.workflows.case_analysis.analyze_case`。個別の処理や型は `intake`、`passages`、`assessment`、`review` など定義元の公開名から直接読み込む。`pipeline` の旧名は既存の呼び出し元との互換用に残している。負荷計測では書類読取と項目抽出の時間を測るため、`scripts/check_pipeline_load.py` が `_read_documents` と `_extract_fields` を差し替える。
+Keep workflow sequencing and branching in `app.workflows`. AI review starts at `app.workflows.case_analysis.analyze_case`. Import individual operations and types directly from their defining modules, such as `intake`, `passages`, `assessment`, and `review`, using their public names. Legacy names in `pipeline` preserve compatibility with existing callers. To time document reading and field extraction under load, `scripts/check_pipeline_load.py` replaces `_read_documents` and `_extract_fields`.

@@ -1,10 +1,10 @@
-# CMS LCD 10件の抽出評価
+# Extraction evaluation for 10 CMS LCDs
 
-## ID選択方式と全候補分類方式の比較
+## ID selection versus classification of all candidates
 
-同じ版の10件と同一モデルで各1回。共用モデル停止時の部分実行を除外し、分類方式はネットワークを隔離した一時コンテナで全件再実行した。実行時のCPU負荷は統一していない。人が選んで保存する前のドラフトで比較し、レビュー時間は含めていない。
+Both methods used the same model and the same 10 document versions, once each. We excluded a partial run interrupted when the shared model stopped and reran classification in full in a temporary, network-isolated container. CPU load varied across runs. The comparison covers drafts before human selection and saving and excludes review time.
 
-| LCD | 選択 秒 | 分類 秒 | 選択 一致 | 分類 一致 | 選択 引用数 | 分類 引用数 |
+| LCD | Selection (s) | Classification (s) | Selection matches | Classification matches | Selection citations | Classification citations |
 |---|---:|---:|---:|---:|---:|---:|
 | L33274 | 83.65 | 73.70 | 2/2 | 2/2 | 9 | 12 |
 | L33312 | 85.01 | 80.96 | 2/2 | 2/2 | 9 | 24 |
@@ -16,17 +16,17 @@
 | L34428 | 389.64 | 339.42 | 2/3 | 3/3 | 12 | 95 |
 | L36575 | 64.60 | 54.74 | 3/3 | 3/3 | 5 | 15 |
 | L37228 | 134.09 | 129.04 | 1/3 | 3/3 | 11 | 36 |
-| 合計 | 1350.96 | 1228.59 | 21/28 | 28/28 | 85 | 339 |
+| Total | 1350.96 | 1228.59 | 21/28 | 28/28 | 85 | 339 |
 
-平均135.10秒から122.86秒、中央値84.51秒から78.31秒。両方式とも推論16回。分類方式では適用条件95件、制限106件、書類67件、周辺文脈71件、未分類0件。原文一致339/339、メタデータ一致30/30。指定語句の再現率は候補をすべて残した効果を測っている。分類の正誤、臨床的な適合率、人が保存した後の再現率は未評価。公開用の上限は12件のまま。
+Mean time fell from 135.10 to 122.86 seconds and median time from 84.51 to 78.31 seconds. Each method made 16 inference calls. Classification yielded 95 coverage conditions, 106 limitations, 67 documentation items, 71 context items and 0 unclassified items. Source matches were 339/339 and metadata matches were 30/30. Target phrase recall reflects the effect of retaining all candidates. Classification accuracy, clinical precision and recall after human selection remain unmeasured. The publication limit remains 12 items.
 
-現行の評価コマンドは分類方式を実行する。以下は前回のID選択方式の実測記録。
+The current evaluation command runs classification. The following measurements document the earlier ID selection method.
 
-## ID選択方式の詳細
+## ID selection details
 
-2026-12-14 にローカルの Ollama 0.11.10、qwen2.5:7b（845dbda0ea48）、CPU で各1回、逐次実行。PDF 読み込み開始からドラフト抽出終了までを計測。待ち行列と DB 処理は含まない。
+On 2026-12-14, each document ran once, sequentially, on a local CPU with Ollama 0.11.10 and qwen2.5:7b (845dbda0ea48). Timing started when PDF reading began and ended when draft extraction finished. It excludes queue and database processing.
 
-| LCD | ページ | 推論回数 | 秒 | 旧入力で一致 | 新候補で一致 | 最終一致 | 引用数 |
+| LCD | Pages | Inference calls | Seconds | Original input matches | New candidate matches | Final matches | Citations |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | L33274 | 56 | 1 | 83.65 | 0 | 2 | 2 | 9 |
 | L33312 | 26 | 1 | 85.01 | 2 | 2 | 2 | 9 |
@@ -38,15 +38,15 @@
 | L34428 | 58 | 4 | 389.64 | 3 | 3 | 2 | 12 |
 | L36575 | 18 | 1 | 64.60 | 3 | 3 | 3 | 5 |
 | L37228 | 35 | 2 | 134.09 | 2 | 3 | 1 | 11 |
-| 合計 | 346 | 16 | 1350.96 | 23 | 28 | 21 | 85 |
+| Total | 346 | 16 | 1350.96 | 23 | 28 | 21 | 85 |
 
-デモ用条件に対応する28個の確認語句を、指定ページと語句の両方で照合した。実測時の選択 ID を再生して集計。旧方式は入力範囲のみ比較。最終ドラフトでの語句の再現率は 75%。臨床的な正確性、適合率、旧方式からの高速化は未評価。
+We checked 28 phrases corresponding to demo conditions, requiring both the designated page and phrase to match. We replayed the selected IDs from the measured run to compute totals. Only input coverage was compared with the older method. Final draft phrase recall was 75%. Clinical accuracy, precision and speedup over the older method remain unmeasured.
 
-ID・版・発効日は30項目すべて一致。引用85件は空白正規化後に該当ページと一致。L34220 は10ページの medical decision-making が最終選択から漏れた。200ページは合成テキストのテストのみ。
+All 30 ID, version and effective date fields matched. All 85 citations matched their pages after whitespace normalization. The final selection for L34220 missed medical decision-making on page 10. The 200-page test used synthetic text only.
 
-## 再実行
+## Rerun
 
-リポジトリの dataset/lcd_pdf に対象版を配置し、依存関係とモデルを準備した環境で実行する。
+Place the target versions in the repository’s `dataset/lcd_pdf` directory and run the following in an environment with the dependencies and model ready.
 
 ```sh
 cd backend

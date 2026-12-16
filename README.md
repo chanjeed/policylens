@@ -1,118 +1,184 @@
 # PolicyLens
 
-PolicyLens is a prior-authorization prototype for synthetic cases. Reviewers use a deadline queue and a case workspace. System administrators manage public and synthetic policies in a separate library. FAX and portal submissions feed the same case model. The worker extracts evidence and suggests approval or clinical review. A physician records the final decision.
+PolicyLens helps health plan reviewers manage prior authorization deadlines and check clinical evidence against coverage criteria. Providers submit synthetic requests, nurses and physicians review cited findings, and administrators maintain the policy library.
 
-[Business design](docs/business-design.md) · [Architecture and decisions](docs/architecture.md) · [API endpoints (日本語)](docs/api-endpoints.md) · [RAG guide (日本語)](docs/rag.md) · [Milestones and evidence](docs/milestones.md) · [Readiness and risk](docs/readiness.md) · [Dataset](dataset/README.md)
+- Combine fax PDFs, portal JSON and FHIR requests in a deadline queue. Intake staff can compare and merge likely duplicates.
+- Review masked evidence and ask Copilot about missing records or cases at risk.
+- Record a signed decision and audit trail. Nurses can approve eligible cases. Denials, partial approvals and overrides require a physician.
 
-Policy definitions extend the assignment schema with optional `service_type` metadata.
-Reviewers can correct or clear the suggested category before saving. An empty string
-means unspecified. Service codes remain required. A search with an explicit type
-still requires a matching type, so it excludes unclassified policies.
+**Local prototype only.** Use synthetic cases and public or synthetic policies. Demo accounts are passwordless, eligibility and notice delivery are simulated, and fax intake uses files. Production identity and scaling are [design proposals](internal/design/production-plan.md).
 
-## Run locally
+## 1. Architecture
 
-Run `make` from the repository root to list shortcuts for the base Ollama stack.
-Export `POLICYLENS_DB_PASSWORD` as described below, reusing the original password for an existing database.
+| Component | Prototype implementation |
+| --- | --- |
+| Workbench | Next.js 16, React 19 and TypeScript, built with Node 22 |
+| API and worker | Python 3.12, FastAPI, Alembic, Poppler and Tesseract OCR |
+| Storage | PostgreSQL 16 with pgvector for published policy embeddings |
+| Local inference | Ollama for chat and embeddings |
 
-~~~sh
-make setup       # First run only. Builds images and downloads models.
-make up          # Start or resume the local demo at http://localhost:3000
-make ps          # Check service status
-make demo-files  # Prepare .artifacts/demo for the review flow
-make stop        # Stop services including the fax watcher, keeping data
-~~~
+The workbench proxies requests to the API. The API persists submissions in PostgreSQL. A worker processes documents, retrieves policy passages and stores recommendations for human review.
 
-While the stack is running, use `make logs` to follow logs and `make smoke` to create
-a synthetic request and check both models. Run `make test` for backend pytest and
-frontend typecheck and build (requires local pnpm and installed frontend dependencies).
-After source changes, run `make build && make up` to refresh the containers.
+See the [current architecture](docs/customer/03-architecture/architecture.md), [design decisions](internal/design/architecture.md) and [nurse approval ADR](internal/adr/0009-nurse-approval.md).
 
-The base stack uses Ollama. The [OpenAI demo setup and rollback](docs/openai-demo.md) describes separate opt-ins for paid Copilot conversations on synthetic data and worker generation on verified fixtures. Keep Ollama running for local embeddings.
+## 2. Prerequisites & Setup
 
-For local tracing of policy extraction, case analysis, retrieval, embeddings and Ollama retries, see the [Phoenix guide (日本語)](docs/phoenix.md). It also covers CPU, memory and token throughput. Tracing is off by default.
+Use Docker with Compose v2, Make, Bash, OpenSSL and Python 3. Run commands from the repository root in the same shell unless indicated. Allow network access for image, package and model downloads. A previous local run used 12 GB allocated to Docker with one 7B model.
 
-For queue health, recent analysis outcomes and deadline risk, open **System Admin → Policy library → Operations**. See the [dashboard guide (日本語)](docs/operations.md) for metric definitions and recovery checks.
-
-For evaluation history and physician feedback, apply migrations through `0013_decision_feedback` and open **Operations → AI Quality**. [Import baseline and candidate reports](backend/evals/README.md#compare-runs-in-operations) to see the safety gate and comparison warnings. Physicians can classify a final signature and review a matching fictional example. [Evaluate accepted examples locally](backend/evals/README.md#evaluate-reviewed-feedback-separately) separately from the fixed 200 cases.
-
-Use Python 3, Bash, OpenSSL and Docker Compose v2. The local check used Docker Desktop with 12 GB allocated and one active 7B model. If Ollama reports insufficient free memory, unload idle models in other test projects before retrying. The check reused cached model weights with a fresh database.
-
-Use Docker with Compose, and work from the repository root. Building the images and provisioning the model weights require access to the configured package and image registries. Once those dependencies are available locally, run:
+For a **new database volume only**, generate a password and retain it securely for subsequent sessions. For an existing volume, export the original value from your secret manager instead. No environment file is needed.
 
 ~~~sh
 export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 24)"
-docker compose build api frontend
-docker compose pull db ollama
-docker compose up --pull never -d ollama
-docker compose exec -T ollama ollama pull qwen2.5:7b
-docker compose exec -T ollama ollama pull all-minilm
-docker compose up --no-build --pull never -d api worker frontend
-bash ops/check_stack.sh
+make setup
 ~~~
 
-Run these commands in the same shell. Generate the password only when initializing a fresh database volume. On subsequent starts, supply the same password from your local secret manager. The last step requires Python 3 on the host, creates a synthetic request, checks the UI proxy and database, and calls both models from the worker. For occupied ports, export `POLICYLENS_UI_PORT` and `POLICYLENS_API_PORT` before starting Compose.
+Setup builds the API, worker and web images using the [backend](backend/Dockerfile) and [frontend](frontend/Dockerfile) build definitions, starts Ollama and downloads both default models. The demo uses bundled synthetic fixtures. Full dataset generation is optional.
 
-The model checks expect the weights to be provisioned on the local Ollama service. The workbench is at http://localhost:3000 and OpenAPI at http://localhost:8000/docs. The database has no host port in Compose. Compose enables passwordless synthetic demo accounts, with the browser and API bound to loopback. Keep this profile local and use only synthetic or public data. The database password is an ephemeral shell variable. The API uses a process-local session signing key unless a sufficiently long signing secret is provided. A restart invalidates those sessions.
+## 3. Configuration
 
-## Simulate incoming faxes
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `POLICYLENS_DB_PASSWORD` | Yes | None | Keep stable for the database volume |
+| `POLICYLENS_UI_PORT` | No | `3000` | Loopback workbench port |
+| `POLICYLENS_API_PORT` | No | `8000` | Loopback API port |
+| `POLICYLENS_CHAT_MODEL` | No | `qwen2.5:7b` | Ollama chat model |
+| `POLICYLENS_EMBED_MODEL` | No | `all-minilm` | Local embeddings |
+| `OPENAI_API_KEY` | Paid mode only | None | Supply through a secret manager |
 
-Use only synthetic PDFs. After building the current API image and starting the stack above, run the following from the repository root. The optional watcher uses the existing intake demo account and submits standard-priority requests for `provider-demo` (override with `FAX_PROVIDER_ID`). Run one watcher per inbox. Each new case can trigger worker analysis.
+See [Compose settings](compose.yaml) for overrides. Provision custom models separately.
+**`make up` enables paid OpenAI calls** for the worker and Copilot. Pending jobs can incur charges immediately. Review the [data limits and rollback steps](internal/engineering/openai-demo.md) before opting in.
+
+## 4. Running the Application
 
 ~~~sh
-make fax-demo  # Start the watcher and queue 3 synthetic PDFs, 30 seconds apart
-make fax-logs  # Follow uploads in another terminal. Ctrl-C exits the log view.
+make up-local
+make ps
+curl -fsS "http://127.0.0.1:${POLICYLENS_API_PORT:-8000}/api/health"
 ~~~
 
-Use `make fax-up` for monitoring alone and `make fax-stop` to stop only the watcher.
-With the watcher running, use `make fax-send FAX_COUNT=1` for a single arrival.
-Both `fax-demo` and `fax-send` accept overrides such as `FAX_COUNT=5 FAX_INTERVAL=0` for a batch.
+Compose waits for PostgreSQL and runs `alembic upgrade head` before the API starts. Wait for the API to become healthy before checking it. Open the [workbench](http://localhost:3000) or [OpenAPI explorer](http://localhost:8000/docs) at the default ports.
 
-The simulator copies from the local `dataset/fax_packets/packets` directory. Use `--source DIR` for another synthetic sample or `--interval 0` for a batch. For manual delivery, finish writing a temporary file before renaming it to a unique `.pdf` name in `incoming`. The watcher polls every five seconds and recovers files left in `processing` on restart. Check `processed` for API acceptance and the workbench for subsequent OCR and analysis. Resending identical bytes for the same provider and priority returns the original case. Inspect `error` after failures and copy corrected PDFs back under fresh names.
+### First review on a disposable database
 
-Stop with `docker compose --profile fax stop fax-watcher`. Local files persist until you clear them. For a single pass without Docker monitoring, stop the watcher and run `python3 scripts/fax_watcher.py --root .artifacts/fax --once` against the local demo API (default `http://127.0.0.1:8000`). The standalone watcher requires Unix file locking (Linux or macOS). The simulator requires hard links in the inbox. Transient upload errors get up to three retries.
+The library starts empty. The following optional seed publishes 20 labelled synthetic editions and stages up to 10 matching local Medicare PDFs as drafts. Skip seeding to test extraction independently via **System Admin → Policy library → Upload policy**. Verify the rules and page references before publishing.
 
-## Manage policies
+~~~sh
+docker compose run --rm --no-deps migrate python -m app.cli.policy_seed --fixtures
+make demo-files
+~~~
 
-Choose **System Admin** to open **Policy library**. This demo role cannot access cases. Use **Upload policy** for a public or synthetic PDF, check the proposed rules against every relevant page, complete the metadata, and save. **Test search** works on drafts. Confirm the review before **Publish**. The next analysis uses the published catalog. No image rebuild is needed for uploads.
+Use a fresh output directory for the demo files.
 
-Compose applies Alembic migrations. Outside Compose, run `python -m alembic upgrade head` from `backend/` before starting the API and worker. A fresh database starts empty. Existing editions and case results survive the upgrade. Check the PDF, page references and required records before publishing. The worker builds a separate pgvector index for each published edition, including previously published versions. **Test search** shows **Hybrid · saved index** when it uses the saved embeddings. See the [library guide](docs/rag.md#方針ライブラリの管理).
+1. As **Provider**, submit `.artifacts/demo/fax.pdf` as expedited, then import the matching `portal.json` with **Import JSON (test)**.
+2. After OCR, switch to **Intake**. If two cases appear, compare the documents before merging. Verify that the original receipt time and 72-hour deadline survive.
+3. As **Nurse**, check citations against source pages, ask Copilot what is missing and leave a reviewer note.
+4. As **Physician**, review the note and evidence, enter a decision reason and follow any second-signature prompt.
 
-The policy detail response includes `index_status`. Analysis results record `policy_search` as `indexed` or `on_demand` when policy passages were retrieved. Patient embeddings remain transient.
+Optional fax simulation uses `make fax-demo` to start a watcher and queue synthetic PDFs. Run one watcher per inbox. Use `make fax-logs` to inspect progress and `make fax-stop` to stop it.
 
-## Reproduce the review flow
+Use `make logs` to investigate startup failures. If Ollama runs out of memory, unload idle models. Use `make stop` to retain data between sessions. After code changes run `make build` and restart with `make up-local`.
 
-Only for a disposable evaluation database, run `docker compose run --rm --no-deps migrate python -m app.cli.policy_seed --fixtures` after migration to publish 20 labelled synthetic editions and stage up to 10 matching local Medicare PDFs as drafts. This opt-in command uses the test manifest. Skip it to evaluate extraction from PDFs alone.
+## 5. Testing & Quality Checks
 
-1. Prepare the image-only FAX and matching portal JSON from the tracked fixtures. Run once with a fresh output directory.
+Start the local stack first. For host-side UI checks install Node 22 and pnpm 9.15.0, then run the following from the root. Chromium requires a download on first use.
 
-   ~~~sh
-   docker compose exec -T api python /workspace/scripts/verify_fixtures.py
-   docker compose exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
-   mkdir -p .artifacts
-   docker compose cp api:/tmp/m26-demo .artifacts/demo
-   ~~~
+~~~sh
+(cd frontend && pnpm install --frozen-lockfile && pnpm exec playwright install chromium)
+~~~
 
-2. As **Provider**, submit `fax.pdf` with expedited urgency. Use **Import JSON (test)** to submit `portal.json` from the same account. Replaying that JSON keeps its case ID, receipt time and deadline. The FAX and JSON may initially receive different IDs. After OCR, open the newer case as **Intake** and look for **Possible duplicate**. Compare both submissions. For this matching synthetic pair, choose **Merge cases** and confirm. Check that both case links resolve to the same case with the original receipt time and 72-hour deadline. A shared reference alone is insufficient to merge cases.
-3. Switch to **Nurse** and open the case. After the worker runs, compare the checklist and citation with the relevant source page. The default demo variant lacks a supporting document. Ask the copilot what is missing and ask which expedited requests are at risk.
-4. In **Reviewer Notes**, add a handoff such as “Please check the treatment dates on page 3.” Switch to **Physician**, reopen the same case and verify the author, role and time. Add a follow-up to clarify or correct an earlier note. Notes are append-only and stay out of AI input and outbound notices.
-5. As **Physician**, reveal identifiers or record a final decision where entitled. Enter the decision reason separately. The review flow validates roles, reasons, document versions and any required second signature. Synthetic practice cases with alternate results can be generated with `--variant A` or `--variant B` into a separate output directory.
+| Test category | Command | Purpose |
+| --- | --- | --- |
+| Stack smoke | `make smoke` | Create a synthetic request and check proxy, database and both models |
+| Backend | `make test-backend` | Run pytest including unit, integration and workflow checks |
+| Access and PHI | `docker compose exec -T api python -m pytest -q tests/api tests/privacy` | Check role restrictions, denied access and masking |
+| Frontend | `make test-frontend` | Type-check and build the workbench |
+| Combined | `make test` | Run backend and frontend checks |
+| Browser | `(cd frontend && pnpm browser:smoke)` | Exercise the local UI with Playwright |
+| FHIR API | `(cd backend/tests/bruno-fhir && bru run --env local --bail)` | Run the collection with Bruno CLI |
+| AI and clinical safety | `make quality` | Enforce the FTS evaluation gate with both local models |
+| Retrieval comparison | `docker compose exec -T api python -m evals.run_quality --search-mode both --enforce` | Compare search strategies |
 
-A **Nurse** may explicitly approve an eligible request after reviewing all citations. Check the reason shown if approval is unavailable. Overrides, denials, partial approvals and high-cost sign-offs require a physician. [ADR 9](docs/adr/0009-nurse-approval.md) describes the checks and the future option of automated approval.
+For individual browser scenarios run `(cd frontend && node tests/fhir.mjs)`, substituting the relevant [test file](frontend/tests/). See [Copilot checks](internal/engineering/copilot-checks.md) for Node 24 and live model requirements. The [frontend scripts](frontend/package.json) define no standalone lint command.
 
-Provider scope is enforced by the API. The demo has a second provider and a second physician account for controlled access and second-review checks. The clinical deficiency text is a draft. Eligibility and outbound notice delivery are simulated, and the FAX interface is a PDF upload.
+### Isolated load and recovery checks
 
-## Backend layout
+Use separate synthetic stacks and free ports. Set `COMPOSE_PROJECT_NAME` **before setup and startup** in each shell. The recovery drill stops services. Follow the [release procedure](internal/engineering/release-evidence.md) for prerequisites and post-recovery checks.
 
-For a client walkthrough, open the [Japanese backend guide](docs/backend/README.md) or jump from a [question to the relevant code and regression test](docs/backend/client-qa.md).
+| Project name prefix | Command | Purpose |
+| --- | --- | --- |
+| `policylens-load-` | `python3 ops/load.py --confirm-isolated-project --requests 12 --concurrency 2` | Measure concurrent requests |
+| `policylens-drill-` | `python3 ops/drill.py --confirm-isolated-project` | Exercise interruption and recovery |
 
-The API and worker still start with `app.main:app` and `python -m app.worker`. From `backend/`, use `python -m app.cli.policy_seed --help` and `python -m app.observability.resource_monitor --help` for the relocated management commands.
+See [quality evaluation](backend/evals/README.md) and [recorded evidence](internal/evidence/milestones.md) for evaluation methods and results.
 
-API routes live in `app/routers/`, input contracts in `app/schemas/`, and response formatting in `app/presenters/`. Start in [app/workflows](backend/app/workflows) for intake, analysis, reviewer sign-off, policy extraction and case Copilot. Each workflow sequences the steps and handles branches. Domain rules live in `app.services`, and Copilot tools live in `app.agents.copilot`. Existing service imports remain available. Database models and sessions live under `app.database`. Tests follow the same feature groups.
+## 6. Dataset Regeneration
 
-## Implementation and verification
+Use a disposable checkout with fresh output directories. The generators rewrite tracked fixtures. Use Python 3.12 with Pillow, pypdf and ReportLab in an isolated environment.
 
-- Application contracts are available through OpenAPI. The intake adapter accepts a portal payload with an external case reference and optional inline base64 PDF documents. Internally, cases have persistent submissions and documents, UTC deadlines, immutable document-version analyses, reviewer sign-offs and an audit trail. Outcome is separate from the AI recommendation. Clinical artifacts remain in the protected application database in the prototype.
-- `python scripts/verify_fixtures.py` independently checks the bundled synthetic policy and evaluation documents. The full cohort and public source downloads stay in the local workspace. Their regeneration and join checks are documented in the dataset index.
-- Run `docker compose exec -T api python -m pytest -q` for the backend tests. Run `pnpm typecheck` and `pnpm build` in `frontend/` for the workbench checks.
-- With both local models installed, run `docker compose exec -T api python -m evals.run_quality --search-mode fts --enforce` for the quality gate. Use `--search-mode both` to compare lexical strategies under the same embedding and retrieval protocol.
-- The prototype uses a fixed Python workflow. Final authorization, identity management, trust boundaries, high availability, and deployment targets are described in the architecture and release evidence documents. The synthetic evaluation labels do not represent clinical sign-off.
+~~~sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install Pillow pypdf reportlab
+python3 dataset/synthetic_policies/build.py
+python3 dataset/synthetic_policies/build_edges.py
+python3 scripts/verify_fixtures.py
+~~~
+
+This produces synthetic PDFs and a manifest in `dataset/synthetic_policies/`, plus 200 labelled cases and separate edge cases under `evaluation/`. Labels are synthetic. Font and package versions can change PDF bytes.
+
+### Full cohort
+
+Supply public MTSamples as `dataset/mtsamples.csv` and put the Synthea JAR in the root. Use Java 17 and verify the [release checksum](dataset/member_history/README.md). Fax rendering expects macOS Arial and Bradley Hand fonts. Keep the default seed 42 for fax, request and decision generation.
+
+~~~sh
+java -Xmx4g -jar synthea-with-dependencies.jar \
+  --exporter.baseDirectory=dataset/member_history/ -p 2000 -s 42 -cs 42 -r 20261212 -o false \
+  --generate.only_alive_patients=true --generate.log_patients.detail=none --generate.thread_pool_size=6 \
+  --exporter.years_of_history=1 --exporter.csv.export=true --exporter.fhir.export=true \
+  --exporter.csv.excluded_files= \
+  --exporter.csv.included_files=patients.csv,encounters.csv,conditions.csv,medications.csv,procedures.csv,providers.csv,organizations.csv Massachusetts
+python3 dataset/fax_packets/build.py --output dataset/fax_packets/pilot --count 10
+python3 dataset/fax_packets/build.py --output dataset/fax_packets/packets
+python3 dataset/pa_requests/build.py --output dataset/pa_requests/generated
+python3 dataset/historical_decisions/generate.py
+python3 dataset/verify_cohort.py
+~~~
+
+The join check needs both fax batches. Expect 2,000 members, 300 main fax packets, 5,000 submissions in portal and FHIR formats and 20,000 decisions in `dataset/historical_decisions/historical_decisions.csv`. See [format checks and data sources](dataset/README.md).
+
+Run `make build` and `make up-local` to pick up regenerated fixtures. Use the seed in §4 on a fresh disposable database. Public [CMS PDFs](backend/app/integrations/cms.py) go in `dataset/lcd_pdf/` for optional draft import. Review drafts before publication. The worker indexes published editions. Submit requests separately through intake.
+
+## 7. Schema Extensions
+
+Compared with the assignment `AI-Powered_Prior_Authorization_Copilot.pdf` (pp. 4–5), the prototype splits attachments, analysis and signatures into related records. See the [persisted models](backend/app/database/models/) and [input contracts](backend/app/schemas/) for types, generated keys and timestamps.
+
+| Schema / entity | Extension or mapping | Purpose |
+| --- | --- | --- |
+| `cases` | `id` maps to case ID and `deadline_at` to due date. Adds unique `provider_id` + `external_id`, `merged_into`, `separate_from`, `assigned_to`, `plan_id`, `policy_id`, `estimated_cost`, `document_version`, `intake_editor_ids`, `extracted`, `missing_fields`. Extraction carries NPI and diagnoses. | Route and reconcile requests |
+| Portal | External `case_id`, `submission_id`, `encounter_id`, `requested_units` (1–2147483647), `service_date`, up to four filename/base64 documents, 30 diagnoses and cost 0–10M | Bound intake payloads |
+| Case status | Adds `analyzing`, `ready`, `needs_review`, `awaiting_second_review`, `partially_approved` (API `partial`) | Track work and sign-off |
+| `submissions`, `documents` | Case-linked channel, external ID, digest and key unique within provider/channel. Files store filename, kind, bytes, version and SHA-256 unique per case. | Prevent duplicates |
+| `information_requests` | One per case/document version, revision, clinical flag, message, due date, PDF requirement, sender, sent/answered times, response and optional document link | Request evidence |
+| Policy and criteria | Criterion ID/text use `id`/`text`. Adds `page`, `supporting_pages`, `any_of`, policy `plan_id`, `title`, optional `service_type`, `path`, `effective_date`, `scope`, `limitations`, `source`, `record_id` | Select and cite rules |
+| `policy_versions` | Filename, bytes, pages, definition, revision, lease, error code, index due/error and unique version/effective keys. States pending, extracting, draft, failed, published, retired. | Control editions |
+| `policy_chunks` | Edition/profile/ordinal key, page, body and embedding | Retrieve passages |
+| `jobs`, `analyses` | Each unique per case/document version. Job status, attempts, availability, lease expiry/token and error code. Results add extracted fields, gaps, flags, pages, model calls and policy snapshot. Internal `manual_review` maps to `pend_for_review`. | Retry processing and preserve evidence |
+| `decisions` | One per case/version/reviewer. `reviewer_id`, `reviewer_role`, `outcome`, `reason`, `created_at`, `confirmed`, `feedback_code`, optional `analysis_id`, `signed_recommendation` | Separate signatures from recommendations |
+| `reviewer_notes`, `audit_events`, `api_auth_state` | Case notes by account/role, actor ID/role, action, case, outcome, details, account generation and disabled flag | Trace activity and revoke sessions |
+| `patients`, `historical_decisions` | First/last name, birth date, gender and patient-linked service code/name, decision, reason and date | Display history |
+| `quality_runs`, `feedback_candidates` | Evaluation time, summary, baseline run and comparison. One candidate per decision, selected/dismissed/accepted status, unique synthetic ID and fixture digest required on acceptance. | Track evaluation changes |
+
+## 8. Documentation
+
+Share only [customer materials](docs/customer/) externally. The remaining engineering and evidence links are for internal review.
+
+| Document | Description |
+| --- | --- |
+| [Presentation](docs/customer/01-presentation/PolicyLens_Presentation.pdf) · [Business case](docs/customer/02-business/business.md) · [User guide](docs/customer/04-user-guide/PolicyLens_User_Manual.pdf) | Walkthrough and illustrated workflows |
+| [AI design](docs/customer/03-architecture/ai-design.md) · [Security](docs/customer/03-architecture/security.md) · [Production proposal](docs/customer/03-architecture/production.md) | Evidence review, privacy and proposed deployment |
+| [Architecture and ADRs](internal/design/architecture.md) · [Clinical evidence ADR](internal/adr/0008-clinical-evidence.md) | Design choices and trade-offs |
+| [Backend](docs/backend/README.md) · [API reference](internal/engineering/api-endpoints.md) | Implementation and interfaces |
+| [Readiness](internal/readiness.md) | Capability matrix, release notes, limitations and residual risks |
+| [Release decision](internal/evidence/p0-08-release.md) · [Security checks](internal/evidence/m20-security.md) | Verification and remediation |
+| [CI workflow](.github/workflows/release.yml) · [Release evidence](internal/engineering/release-evidence.md) · [Milestones](internal/evidence/milestones.md) | Gates, test reports and blocked runs |
+| [Operations](internal/engineering/operations.md) · [Tracing](internal/engineering/phoenix.md) · [Recovery drill](internal/evidence/m24-recovery.json) · [Load results](internal/evidence/m25-load.json) | Monitoring and recovery |

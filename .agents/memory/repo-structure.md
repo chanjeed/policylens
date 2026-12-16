@@ -4,19 +4,19 @@ dataset/synthetic_policies/evaluation/feedback/ holds fictional regression PDFs 
 
 backend/app/workflows/ contains case_intake.py, case_analysis.py, case_decision.py, policy_extraction.py and copilot.py. Start there for control flow. Case data changes and signature rules live in services/cases/intake_records.py and services/cases/decision_rules.py under backend/app/.
 
-docs/backend/ contains Japanese walkthroughs and a client QA index linking functions and tests. Under backend/app/services/, analysis/review.py aggregates outcomes from evidence.py, clinical_rules.py and numeric_rules.py. policies/extraction.py implements drafting strategies, verification.py checks source excerpts and extraction_job.py manages upload persistence. cases/intake_validation.py normalizes submissions. backend/app/agents/copilot/queue_filters.py scopes queue queries before aggregation.
+docs/backend/ contains English walkthroughs and a client QA index linking functions and tests. Under backend/app/services/, analysis/review.py aggregates outcomes from evidence.py, clinical_rules.py and numeric_rules.py. policies/extraction.py implements drafting strategies, verification.py checks source excerpts and extraction_job.py manages upload persistence. cases/intake_validation.py normalizes submissions. backend/app/agents/copilot/queue_filters.py scopes queue queries before aggregation.
 
-Copilot planning and event delivery live in backend/app/agents/copilot/{sdk,progress,streaming}.py. Both chat surfaces use frontend/hooks/use-copilot-stream.tsx and frontend/services/copilot-stream.ts. See docs/copilot-checks.md for rollout and tests.
+Copilot planning and event delivery live in backend/app/agents/copilot/{sdk,progress,streaming}.py. Both chat surfaces use frontend/hooks/use-copilot-stream.tsx and frontend/services/copilot-stream.ts. See internal/engineering/copilot-checks.md for rollout and tests.
 
 scripts/fax_simulator.py delivers synthetic PDFs to .artifacts/fax/incoming. scripts/fax_watcher.py handles local delivery to the intake API. See README.md for the optional Compose fax profile.
 
 Case review links to the applied PDF through backend/app/routers/review.py and frontend/components/organisms/case-policy-preview.tsx. The browser checks are in frontend/tests/case-policy.mjs.
 
-backend/app/services/policies/lcd_candidates.py scans policy pages and classifies batches. Review is in frontend/components/organisms/policy-editor.tsx and policy-preview.tsx. See docs/rag.md for limits.
+backend/app/services/policies/lcd_candidates.py scans policy pages and classifies batches. Review is in frontend/components/organisms/policy-editor.tsx and policy-preview.tsx. See internal/design/ai-design.md for limits.
 
 backend/app/observability/resource_monitor.py is the optional host-side Ollama CPU and memory sampler.
 
-Shared API and worker tracing lives in backend/app/observability/telemetry.py. See docs/phoenix.md for opt-in local Compose setup and diagnostics.
+Shared API and worker tracing lives in backend/app/observability/telemetry.py. See internal/engineering/phoenix.md for opt-in local Compose setup and diagnostics.
 
 ## Purpose
 
@@ -26,12 +26,20 @@ PolicyLens contains the capstone brief and the source and synthetic policy datas
 
 ```text
 docs/
-├── architecture.md
-├── business-design.md
-├── milestones.md
-├── PolicyLens_User_Manual_EN.pdf
+├── customer/                 # Share this directory only
+│   ├── 01-presentation/
+│   ├── 02-business/
+│   ├── 03-architecture/
+│   └── 04-user-guide/
+├── backend/                  # Required by the API image and tests
 └── user-manual/
     └── screens/
+internal/
+├── design/
+├── engineering/
+├── evidence/
+├── adr/
+└── readiness.md
 backend/
 ├── alembic/
 ├── app/
@@ -98,7 +106,7 @@ dataset/
 
 ## Notes
 
-The proposed application and production architecture is documented in [docs/architecture.md](../../docs/architecture.md). Business workflows, roles, stories, and screens are documented in [docs/business-design.md](../../docs/business-design.md).
+The proposed application and production architecture is documented in [internal/design/architecture.md](../../internal/design/architecture.md). Business workflows, roles, stories, and screens are documented in [internal/design/business.md](../../internal/design/business.md).
 
 The synthetic dataset includes the editable policy source, PDF builder, and indexing manifest. The evaluation directory stores labelled cases and clinical attachments.
 

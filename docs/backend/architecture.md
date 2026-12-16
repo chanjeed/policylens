@@ -1,26 +1,26 @@
-# APIとワーカーの分担
+# API and worker responsibilities
 
-[申請受付](case-lifecycle.md)でAPIが案件と分析依頼を登録し、ワーカーが順番に処理する。利用者が見る推奨には、どの版の資料を使ったかが紐付く。
+At [intake](case-lifecycle.md), the API records the case and analysis request. The worker processes requests in sequence. Each recommendation shown to users links to the version of the documents used.
 
-各業務の順序と分岐は [workflows の5つの入口](README.md) で確認できる。APIはリクエストと権限を確認し、ワーカーは非同期処理の実行を管理する。個別の判定・検索・保存は各サービス、質問への回答に使うツールは Copilot の実装を参照する。
+See the [five workflow entry points](README.md) for sequencing and branching. The API validates requests and permissions. The worker manages asynchronous processing. Individual services handle decisions, retrieval, and persistence. Copilot implements the tools used to answer questions.
 
 ```mermaid
 sequenceDiagram
-    participant A as 受付API
+    participant A as Intake API
     participant D as DB
-    participant W as ワーカー
-    participant R as 医師・審査API
-    A->>D: 案件・書類・分析依頼を登録
-    W->>D: 依頼を確保し、対象版の書類を読む
-    W->>W: 方針を選択し、検索・評価・引用照合
-    W->>D: 処理権と版を再確認して分析を保存
-    R->>D: 現在版の結果と根拠を参照
-    R->>D: 署名・判定状態・監査記録を保存
+    participant W as Worker
+    participant R as Physician and review API
+    A->>D: Record case, documents, and analysis request
+    W->>D: Claim request and read documents for the target version
+    W->>W: Select policy, retrieve, assess, and verify citations
+    W->>D: Recheck ownership and version before saving analysis
+    R->>D: Read current results and evidence
+    R->>D: Save signature, decision status, and audit record
 ```
 
-- [`process_once()`](../../backend/app/workers/processor.py#L28) は分析依頼を1件処理する入口。[`snapshot_job()`](../../backend/app/workers/case_analysis.py#L19) が案件と対象版までの書類を揃える。
-- [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) が返すのは審査の推奨と根拠。[`finish_job()`](../../backend/app/workers/case_analysis.py#L71) は古い処理結果を保存せず、現在の分析を案件の書類バージョンに結び付ける。
-- [`decide()`](../../backend/app/workflows/case_decision.py#L14) は同じ版の推奨と署名だけを照合する。分析後に書類が変わると、古い版への署名は拒否される。
-- [方針PDFの抽出](policy-extraction.md)は別のジョブで動く。案件書類のバージョンと、保険方針の版、編集中の改訂番号を区別する。
+- [`process_once()`](../../backend/app/workers/processor.py#L28) processes one analysis request. [`snapshot_job()`](../../backend/app/workers/case_analysis.py#L19) gathers the case and documents through the target version.
+- [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) returns a recommendation and its evidence. [`finish_job()`](../../backend/app/workers/case_analysis.py#L71) discards stale results and links the current analysis to the case document version.
+- [`decide()`](../../backend/app/workflows/case_decision.py#L14) checks only recommendations and signatures for the same version. If documents change after analysis, the system rejects signatures for the old version.
+- [Policy PDF extraction](policy-extraction.md) runs as a separate job. Distinguish the case document version, the policy edition, and the revision number of a draft being edited.
 
-[質問別のコードとテスト](client-qa.md)
+[Client questions, code, and tests](client-qa.md)

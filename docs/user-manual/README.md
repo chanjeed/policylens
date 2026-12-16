@@ -1,33 +1,23 @@
-# PolicyLens User Manual
+# PolicyLens reviewer manual
 
-[Open the English PDF](../PolicyLens_User_Manual_EN.pdf)
+[Open the English PDF](../customer/04-user-guide/PolicyLens_User_Manual.pdf)
 
-## Rebuild from the repository root
+The walkthrough uses the local workbench with four synthetic cases. MRI-1042 covers missing evidence, MRI-1044 a policy change, MRI-1045 an eligible nurse approval and MRI-1043 a second physician signature. All answers and case data are simulated. These screenshots demonstrate the frontend. They cannot verify clinical accuracy, backend authorization or model performance.
 
-Use Node.js, the Playwright installation in `frontend/node_modules` and its Chromium browser. Run `node docs/user-manual/build.cjs`. This regenerates the PDF from local files without connecting to PolicyLens. The build writes a temporary HTML file alongside the source and removes it after printing.
+## Refresh the screens
 
-## Update a page
+Run a local production build of the current frontend on loopback, using its installed dependencies. From the repository root, run the following with a fresh staging directory and your local port.
 
-Edit `guide.txt`. A chapter starts with `##` followed by the title, role and contents description separated by vertical bars. Each `#` heading starts a new page. Follow it with the page introduction. The remaining lines use these prefixes.
+```sh
+node docs/user-manual/capture.cjs http://127.0.0.1:34861 .artifacts/manual-refresh
+```
 
-| Prefix | Content |
-| --- | --- |
-| @ | Screenshot name without the extension, then a vertical bar and its caption |
-| - | A numbered instruction corresponding to one screen marker |
-| : | Reference term, then a vertical bar and its explanation |
-| + | What to verify |
-| ! | Caution or clarification |
+The script intercepts API requests with synthetic fixtures, blocks other origins, fixes the clock and records the visible controls at twice their CSS resolution. It derives the numbered markers from the controls' positions. Update the fixtures alongside changes to role capabilities, event names and API response shapes. Inspect each image before replacing the published set.
 
-Wrap on-screen labels in single asterisks. Keep one item per line. Page numbers, internal links and instructions are generated in reading order. Review every page after a layout change.
+Replace the PNGs in `screens/` with only the staged PNGs, and put the staged `screens.json` beside `build.cjs`. Update the two customer illustrations in `../customer/03-architecture/assets/` from `reply.png` (answer.png) and `files.png` (masked.png). Check slides 4 and 5 against `rules.png` and `reply.png` and re-export the presentation if needed.
 
-## Refresh images
+## Edit and verify
 
-Use an isolated local demo database, synthetic submissions and public or synthetic policy PDFs. Never capture unmasked records, credentials or browser chrome. Use the workbench flows in `frontend/tests` as a reference. Select an English browser locale, wait for data to settle and capture the relevant region at twice its CSS pixel resolution.
+Edit `guide.txt` in reading order. Each `##` line specifies the section label, role and contents hint. Start the next title with `#`, then add an introduction. Use `@` for an image and caption, `-` for each numbered action, `:` for a description, `+` for a check and `!` for a caution. Text below the internal reference divider stays out of the PDF.
 
-Save PNGs in `screens/`. For each image, `screens.json` stores its CSS width and height, followed by the target rectangles in step order. Each rectangle uses left, top, width and height relative to the captured region. Check the paired FAX example and the marker positions in `build.cjs` after replacing images. The build checks marker bounds, instruction counts, aspect ratios, missing images and page overflow.
-
-## Training examples
-
-Set `POLICYLENS_BROWSER_EVIDENCE` to a fresh directory when running `frontend/tests/information-requests.mjs` and `frontend/tests/fax-preview.mjs`. Use the named panel captures for the two request examples and intake checks. For `analysis-choice`, run `frontend/tests/ai-draft.mjs` with `POLICYLENS_DRAFT_CASE` set to a synthetic lumbar MRI FAX case with both records unresolved. Use `ai-draft.png` after checking that the source is AI and the internal warning stays outside the message.
-
-The local 7B model lacked sufficient Docker memory during this capture. The clinical assessment examples use the citation-matching approach from `backend/tests/services/analysis/test_analysis.py` with deterministic selections for the bundled lumbar MRI A and E PDFs. The application handled document processing, copilot questions, decisions and the policy workflow. The policy chapter demonstrates manual entry after automated extraction was unavailable. MRI-1042 illustrates incomplete evidence. MRI-1043 illustrates a separate two-signature approval. References and queue counts are examples specific to the training session.
+Run `node docs/user-manual/build.cjs`. The build checks for unused and missing pictures, marker counts, bounds, aspect ratios and page overflow. Check the contents links and visual alignment in the rendered PDF. Keep the business and architecture page references synchronized with the new PDF.

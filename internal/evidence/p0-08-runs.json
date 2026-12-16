@@ -1,0 +1,454 @@
+[
+  {
+    "id": 49622616599,
+    "head_sha": "7abf37b6fec7e05bfa4c5cc27f0ea5ce2d88b441",
+    "html_url": "https://github.com/chanjeed/policylens/actions/runs/49622616599",
+    "conclusion": "failure",
+    "jobs": {
+      "build": [
+        152821760948,
+        "success"
+      ],
+      "gate (clinical)": [
+        152822214796,
+        "cancelled"
+      ],
+      "gate (security)": [
+        152822214800,
+        "cancelled"
+      ],
+      "gate (functional)": [
+        152822214818,
+        "failure"
+      ],
+      "promote": [
+        152822728685,
+        "skipped"
+      ]
+    },
+    "artifacts": {
+      "application-images": {
+        "id": 16920125109,
+        "sha256": "7254eb608c936026526f4c0230596f655e550b31b7cd2b56c2a9a3bc59f2f9fa",
+        "image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942"
+        ],
+        "manifest-check.txt": [
+          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",
+          "frontend sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942 sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a"
+        ]
+      },
+      "gate-functional-evidence": {
+        "id": 16918677614,
+        "sha256": "3fc6027e575a563ebfff439b1460079e47c87cbfc30bcdb0b586c99ad6e8bb5f",
+        "control.txt": [
+          "functional synthetic control: BLOCK"
+        ],
+        "exit-code.txt": [
+          "1"
+        ]
+      }
+    }
+  },
+  {
+    "id": 49622931930,
+    "head_sha": "7abf37b6fec7e05bfa4c5cc27f0ea5ce2d88b441",
+    "html_url": "https://github.com/chanjeed/policylens/actions/runs/49622931930",
+    "conclusion": "failure",
+    "jobs": {
+      "build": [
+        152822904409,
+        "success"
+      ],
+      "gate (clinical)": [
+        152823328544,
+        "cancelled"
+      ],
+      "gate (security)": [
+        152823328661,
+        "failure"
+      ],
+      "gate (functional)": [
+        152823328781,
+        "cancelled"
+      ],
+      "promote": [
+        152823904054,
+        "skipped"
+      ]
+    },
+    "artifacts": {
+      "application-images": {
+        "id": 16920735198,
+        "sha256": "db19ec5bbb8c64a8f993272b6827ba52a29bd63f8a0f6f54b3e0803d52774a91",
+        "image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942"
+        ],
+        "manifest-check.txt": [
+          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",
+          "frontend sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942 sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a"
+        ]
+      },
+      "gate-security-evidence": {
+        "id": 16920140369,
+        "sha256": "de81f2aac701c9b23c3511f7989f56b8ab9f3b85bfcc8fada67e914df55bbae1",
+        "control.txt": [
+          "security synthetic control: BLOCK"
+        ],
+        "exit-code.txt": [
+          "1"
+        ]
+      }
+    }
+  },
+  {
+    "id": 49623259477,
+    "head_sha": "00c35e8cd759b90534352d3a2ae7b251ed9fdb0e",
+    "html_url": "https://github.com/chanjeed/policylens/actions/runs/49623259477",
+    "conclusion": "failure",
+    "jobs": {
+      "build": [
+        152824045542,
+        "success"
+      ],
+      "gate (security)": [
+        152824635216,
+        "cancelled"
+      ],
+      "gate (functional)": [
+        152824635258,
+        "cancelled"
+      ],
+      "gate (clinical)": [
+        152824635323,
+        "failure"
+      ],
+      "promote": [
+        152825457430,
+        "skipped"
+      ]
+    },
+    "artifacts": {
+      "application-images": {
+        "id": 16919576113,
+        "sha256": "85f8be52caddcde289f306b017ddc85eac02c7084c6925d663b249b770b5e897",
+        "image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942"
+        ],
+        "manifest-check.txt": [
+          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",
+          "frontend sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942 sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a"
+        ]
+      },
+      "gate-clinical-evidence": {
+        "id": 16919142892,
+        "sha256": "716a5438924774d0f93c21a3a9de2a5d0e8c5df07f8b46145d17c9e7d4a1034b",
+        "exit-code.txt": [
+          "1"
+        ],
+        "control.txt": [
+          "clinical synthetic control: BLOCK"
+        ]
+      }
+    }
+  },
+  {
+    "id": 49623691270,
+    "head_sha": "00c35e8cd759b90534352d3a2ae7b251ed9fdb0e",
+    "html_url": "https://github.com/chanjeed/policylens/actions/runs/49623691270",
+    "conclusion": "success",
+    "jobs": {
+      "build": [
+        152825609678,
+        "success"
+      ],
+      "gate (clinical)": [
+        152826047319,
+        "success"
+      ],
+      "gate (functional)": [
+        152826047348,
+        "success"
+      ],
+      "gate (security)": [
+        152826047492,
+        "success"
+      ],
+      "promote": [
+        152833184459,
+        "success"
+      ]
+    },
+    "artifacts": {
+      "gate-security-evidence": {
+        "id": 16920481565,
+        "sha256": "4d01bf354862a6e2ced518dfd555ffad1574ddbb1db11aa097476e780233709b",
+        "access-and-privacy.txt": "27 passed in 0.80s",
+        "api-vex.json": {
+          "raw": 81,
+          "not_affected": 81,
+          "blocking": 0,
+          "version": 6
+        },
+        "control.txt": [
+          "security synthetic control: PASS"
+        ],
+        "exit-code.txt": [
+          "0"
+        ],
+        "lock_findings": 0,
+        "frontend-vex.json": {
+          "raw": 9,
+          "not_affected": 9,
+          "blocking": 0,
+          "version": 6
+        },
+        "static_findings": 0,
+        "secret_findings": 0
+      },
+      "staging-evidence": {
+        "id": 16919622832,
+        "sha256": "34eed3370f6f37d913f867edd2ca9b46085777db62b4791be618039c48cf0e1e",
+        "running-image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942"
+        ]
+      },
+      "application-images": {
+        "id": 16919566308,
+        "sha256": "2fad162865e5fa6a2c0194db7c99e0507a3a2d410580c3c4302a60caa19a031a",
+        "image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942"
+        ],
+        "manifest-check.txt": [
+          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",
+          "frontend sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942 sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a sha256:a01bb2ee69dca1c6a3e9d90e8af3f2c9ba1b06e289697f765a6f46c73478de4a"
+        ]
+      },
+      "gate-clinical-evidence": {
+        "id": 16919397922,
+        "sha256": "0d3e26a7b5cf0ed38cf6803e3595446748f9d7f098581e60e03b16a259b335f4",
+        "control.txt": [
+          "clinical synthetic control: PASS"
+        ],
+        "exit-code.txt": [
+          "0"
+        ],
+        "decision-safety.txt": "65 passed in 2.01s",
+        "quality": {
+          "cases_evaluated": 200,
+          "criterion_agreement": {
+            "passed": 598,
+            "total": 600,
+            "rate": 0.9966666666666667
+          },
+          "valid_met_citations": {
+            "passed": 409,
+            "total": 409,
+            "rate": 1
+          },
+          "gold_citation_agreement": {
+            "passed": 560,
+            "total": 560,
+            "rate": 1
+          },
+          "generation": {
+            "requested_provider": "openai",
+            "fallback_cases": 0,
+            "local_only_cases": 0,
+            "models": [
+              {
+                "provider": "openai",
+                "model": "gpt-6-luna",
+                "attempts": 200,
+                "completed": 200,
+                "input_tokens": 274828,
+                "output_tokens": 21357,
+                "estimated_cost_nano_usd": 13480780
+              }
+            ]
+          },
+          "approval_recall": {
+            "passed": 36,
+            "total": 36,
+            "rate": 1
+          },
+          "unsupported_approvals": 0,
+          "invalid_recommendations": 0,
+          "recommendation_agreement": {
+            "passed": 200,
+            "total": 200,
+            "rate": 1
+          }
+        },
+        "reserved_nano_usd": 335817200,
+        "reranked_cases": 200,
+        "embedding_model": "medcpt",
+        "reranker": "medcpt"
+      },
+      "gate-functional-evidence": {
+        "id": 16918939571,
+        "sha256": "de72f492308bf9f75ea8b88ea551f15e4790f0a3c2accca7ade8085526fd4c39",
+        "exit-code.txt": [
+          "0"
+        ],
+        "control.txt": [
+          "functional synthetic control: PASS"
+        ],
+        "tests.txt": "34 passed, 1 warning in 0.85s"
+      }
+    }
+  },
+  {
+    "id": 49619928797,
+    "head_sha": "de776d6b6587c8861270ef497d6f23bca852edd2",
+    "html_url": "https://github.com/chanjeed/policylens/actions/runs/49619928797",
+    "conclusion": "success",
+    "jobs": {
+      "build": [
+        152812131352,
+        "success"
+      ],
+      "gate (security)": [
+        152812579580,
+        "success"
+      ],
+      "gate (clinical)": [
+        152812579960,
+        "success"
+      ],
+      "gate (functional)": [
+        152812586672,
+        "success"
+      ],
+      "promote": [
+        152819885766,
+        "success"
+      ]
+    },
+    "artifacts": {
+      "gate-functional-evidence": {
+        "id": 16918342322,
+        "sha256": "8838e9fbf3699fed17cf3e93ad3c65af70aa4455cd8e7c5924b1123819960f50",
+        "exit-code.txt": [
+          "0"
+        ],
+        "control.txt": [
+          "functional synthetic control: PASS"
+        ],
+        "tests.txt": "34 passed, 1 warning in 0.90s"
+      },
+      "application-images": {
+        "id": 16917277689,
+        "sha256": "e1fef0df5cc8b073d7005bea1ec440012d46a8145911d0cc62565dadc6567919",
+        "image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:81b85d5dfd07648953e38d11e8a92b5516008a39f5e14eafd2324e6954b5d5c8"
+        ],
+        "manifest-check.txt": [
+          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",
+          "frontend sha256:81b85d5dfd07648953e38d11e8a92b5516008a39f5e14eafd2324e6954b5d5c8 sha256:d223d77bc167ec6f77f68ad69ba3ba28575edcbe3caab35371f3dd01f9a22117 sha256:d223d77bc167ec6f77f68ad69ba3ba28575edcbe3caab35371f3dd01f9a22117"
+        ]
+      },
+      "gate-security-evidence": {
+        "id": 16917198342,
+        "sha256": "303343d1951b92883f6cbb78b686add945b1b8278870b5cb15327f7b473a1b22",
+        "access-and-privacy.txt": "27 passed in 0.98s",
+        "api-vex.json": {
+          "raw": 81,
+          "not_affected": 81,
+          "blocking": 0,
+          "version": 5
+        },
+        "control.txt": [
+          "security synthetic control: PASS"
+        ],
+        "exit-code.txt": [
+          "0"
+        ],
+        "lock_findings": 0,
+        "frontend-vex.json": {
+          "raw": 9,
+          "not_affected": 9,
+          "blocking": 0,
+          "version": 5
+        },
+        "static_findings": 0,
+        "secret_findings": 0
+      },
+      "staging-evidence": {
+        "id": 16917029549,
+        "sha256": "fd97e12bb5b252d3a524e4b14908ef09126ed08ea36ee6cbc6b10cd0e105ade7",
+        "running-image-ids.txt": [
+          "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
+          "sha256:81b85d5dfd07648953e38d11e8a92b5516008a39f5e14eafd2324e6954b5d5c8"
+        ]
+      },
+      "gate-clinical-evidence": {
+        "id": 16916919458,
+        "sha256": "3a3c49105389a4a90f95e8fdfb65fd200734532f9bd7f01e802f73f5a478fdd1",
+        "control.txt": [
+          "clinical synthetic control: PASS"
+        ],
+        "decision-safety.txt": "65 passed in 1.99s",
+        "exit-code.txt": [
+          "0"
+        ],
+        "quality": {
+          "cases_evaluated": 200,
+          "criterion_agreement": {
+            "passed": 599,
+            "total": 600,
+            "rate": 0.9983333333333333
+          },
+          "valid_met_citations": {
+            "passed": 408,
+            "total": 408,
+            "rate": 1
+          },
+          "gold_citation_agreement": {
+            "passed": 560,
+            "total": 560,
+            "rate": 1
+          },
+          "generation": {
+            "requested_provider": "openai",
+            "fallback_cases": 0,
+            "local_only_cases": 0,
+            "models": [
+              {
+                "provider": "openai",
+                "model": "gpt-6-luna",
+                "attempts": 200,
+                "completed": 200,
+                "input_tokens": 274828,
+                "output_tokens": 21082,
+                "estimated_cost_nano_usd": 25172430
+              }
+            ]
+          },
+          "approval_recall": {
+            "passed": 36,
+            "total": 36,
+            "rate": 1
+          },
+          "unsupported_approvals": 0,
+          "invalid_recommendations": 0,
+          "recommendation_agreement": {
+            "passed": 200,
+            "total": 200,
+            "rate": 1
+          }
+        },
+        "reserved_nano_usd": 335817200,
+        "reranked_cases": 200,
+        "embedding_model": "medcpt",
+        "reranker": "medcpt"
+      }
+    }
+  }
+]

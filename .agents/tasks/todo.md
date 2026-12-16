@@ -1,5 +1,56 @@
 # PolicyLens の実装
 
+## Reviewer manual refresh (2026-12-16)
+
+- [x] Capture the current frontend with synthetic cases and intercepted API responses. Keep application code unchanged.
+- [x] Replace manual illustrations, presentation images and customer page assets. Remove obsolete captures and previews.
+- [x] Inspect the PDF pages, markers, links and related browser scenarios.
+
+### Review
+
+The English guide contains 15 pages, 22 current screenshots and 32 numbered actions. Verified the frontend source snapshot, PDF contents links, slide images and customer material boundaries. Queue, clinical summary, reviewer notes, policy changes and nurse approval tests passed. The assignment test expects the unfiltered empty state after selecting Unassigned. An in-memory run with the filtered message passed. No application or test source was changed. The manual uses simulated responses, not live patient records or model calls.
+
+## Customer documentation cleanup (2026-12-16)
+
+### Purpose and plan
+
+Keep only shareable English material in `docs/customer/`. Use the v8 deck for a short live presentation, keep engineering evidence under `internal/` and consolidate private notes in `.fde/`. Preserve the build paths for the backend guide and manual sources. No changes to application code.
+
+### Progress
+
+- [x] Inspect references, visible slides, speaker notes and duplicate versions.
+- [x] Consolidate sources, check replacement files and remove superseded copies.
+- [x] Verify links, images, metadata, renderings, private exclusions and backend guide test.
+
+### Decisions and recovery
+
+Keep the presentation and manual source files until the outputs pass inspection. Check untracked originals separately before deletion. Use a local working snapshot for recovery. Run `git diff --check` and the backend guide link test from the repository. Inspect the customer folder independently before sharing.
+
+### Review
+
+Checked 495 relative references across 48 Markdown files, all 16 presentation pages, the 10-page illustrated guide and the backend guide link test. Customer slides have no presenter notes. The PowerPoint files open during cleanup and the old PDF open in Preview were moved to Trash after comparison with the local snapshot. The private notes are excluded from Git and Docker. The design remains a proposal and the release decision remains on hold.
+
+## Policy版変更の警告と手動再解析（2026-12-16）
+
+### Purpose / Context
+
+審査員が保存済みAI解析と受付日に適用される公開版の違いを識別できるようにする。既存の失敗ジョブ再試行は同じ版に解析済み結果があると409になる。ワーカーは実行時の公開カタログを参照する。
+
+### Progress / Plan of Work
+
+- [x] 案件詳細で解析時の版と現行候補を照合し、変更・候補なし・複数候補を区別する。
+- [x] 明示操作で対象版と案件版を再検証し、履歴を残して既存のワーカーへ依頼する。
+- [x] UIで新旧の版、再解析中、失敗、復旧を案内する。実案件の操作や外部モデル呼び出しは行わない。
+- [x] API・業務仕様と検証結果を記録する。
+
+### Validation / Recovery
+
+backendの隔離SQLiteとfrontendの模擬APIで版変更、受付日、権限、競合、再送、警告解除を確認する。失敗時は既存の再試行を使用し、旧解析は保持する。
+
+### Review
+
+関連pytest 61件、Bruno 4リクエスト、型検査、Chromiumの版変更と既存5シナリオが通過。隔離SQLite・FastAPI・ワーカーとChromiumの結合確認で再解析後にVersion 2が表示され警告が消えた。実案件と外部モデルは未使用。
+
 ## Phase 8（2026-12-16）
 
 一覧の更新時刻を期限と同じUTCで表示し、審査画面の共通ヘルプからキー操作を確認できるようにする。既存のキャッシュ、権限、Copilotの日時解釈を維持する。
@@ -101,6 +152,15 @@ pnpm typecheck、Playwright の nurse-approval、feedback、queue-actions、inta
 
 #### 実行計画と判断記録（2026-12-15）
 
+- [x] **08 依存関係と昇格検証（2026-12-16）**　49612119546の94行を元のTrivy報告から集計。Debian 90行とTransformers 4行を別々に評価する。HIGH・CRITICAL、スキャナー異常時の停止、対象外判定の厳密な照合条件を維持する。
+  - [x] セキュリティ成果物のSHA-256と検出数、既存の判断記録との一致範囲を確認。
+  - [x] Docker内で修正版と3モデルの互換性を確認し、候補イメージの実行権限、入出力、設定、マウントを再確認。再判定の根拠を記録し、別の版や未承認の検出が停止することを回帰試験で示す。
+  - [x] 同じイメージで全ゲートとステージングスモークを通し、実行ID・証跡・費用を照合。失敗時は昇格を停止し、旧デモを保持する。
+
+- [x] **08 デモと正式CIの同期**　合成Core 200件の生成はOpenAI gpt-6-luna、検索と再順位付けはローカルのMedCPT。承認済みの検証費用は合計5米ドル以内。
+  - **設計と手順**　APIとワーカーに同じ3モデルを読み取り専用でマウントし、索引プロファイルと動作を確認する。旧デモは復旧用に保持。正式CIは既定ブランチで明示的に課金を選択した初回のみ、臨床試験後にキーを標準入力から渡す。固定データと匿名化を確認し、送信前に予算を確保。全症例の埋め込み・再順位付け・生成完了を検証する。
+  - **検証と復旧**　backend で python -m pytest tests/evals/test_release_openai.py を実行し、改変、予算超過、接続失敗、ローカル代替が拒否されることを確認。通常の全検査、200件、承認済み範囲内の費用、代替0件が必要。失敗時は昇格を止め、自動再課金しない。再実行前に残予算を確認する。
+
 01は依頼により保留。02は標準受付で迅速の読み取りが0.82以上0.85未満の場合も人が確認できるよう、審査と期限判定で閾値を共有する。確認中の期限は業務判断を待つ。DB移行なし。下記の各項目を単位に変更と検証を分け、失敗時は当該差分だけを見直す。03以降は既存の合成データで検証し、実環境と模擬結果を区別する。
 
 - [ ] **01　評価者配布のシードパック対応を完了する**（安全性、p.2・5、未受領）
@@ -131,7 +191,9 @@ pnpm typecheck、Playwright の nurse-approval、feedback、queue-actions、inta
   - **完了条件**　画像FAXとJSONで同一申請が最終的に1案件となり、10方針以上から検索、基準別引用、不足資料、承認推奨・保留、期限順表示、最終署名と監査まで再現できる。
   - **検証方法**　[実演記録](../../docs/evidence/m28-walkthrough.md) に沿って、腰痛3週間のMRIの不足根拠と、24時間以内の迅速案件のID・停滞理由・期限順を確認。対象0件での合格を避ける。看護師の条件付き承認、医師限定の否認・部分承認、高額時の別人署名、受付編集者の署名拒否、上書き理由必須、方針版・引用の監査を照合する。
 
-- [ ] **08　CIで3種類の昇格停止と修正後の成功を証明する**（運用、p.3・5）
+- [x] **08　CIで3種類の昇格停止と修正後の成功を証明する**（運用、p.3・5）
+  - [x] 機能・セキュリティ・臨床で個別に停止し、3回とも昇格スキップを確認。
+  - [x] 00c35e8の検査済みイメージで全ゲート・ステージング成功。94行中4行解消、90行は対象構成限定の非該当。
   - **完了条件**　機能・セキュリティ・臨床安全／AI品質の各ゲートを個別に意図して失敗させた3実行で昇格停止を確認。原因解消後に全ゲートが成功し、検査済みイメージでステージングのスモークが通る。
   - **検証方法**　[CI手順](../../docs/release-evidence.md) と[ワークフロー](../../.github/workflows/release.yml) を照合。各実行のURLまたは履歴、SHA、イメージID、終了値、テストレポート、昇格ジョブの状態を保存する。環境不足や旧版ローカル試験を意図的な停止の証明に使わない。
 
@@ -168,6 +230,12 @@ pnpm typecheck、Playwright の nurse-approval、feedback、queue-actions、inta
   - **検証方法**　対応部分は引用ページ、提供者の閲覧範囲、必要書類、未充足理由、人の署名を確認。設計のみの部分はデモで実装済みと説明しない。
 
 ### Review
+
+- **2026-12-16 P0-08 完了**　[判定と94行の内訳](../../docs/evidence/p0-08-release.md)・[実行別証跡](../../docs/evidence/p0-08-runs.json)。49622616599・49622931930・49623259477は各BLOCK／終了値1／昇格スキップ。49623691270は全ゲート・ステージング成功。同一のAPI・画面IDを4実行と稼働時で確認。対象は00c35e8まで。後続のd2ba50bは別途検証が必要。
+
+- **2026-12-16 08**　デモのAPI・ワーカーでMedCPT実モデル3種と索引の一致を確認、公開方針20/20 ready。49606812764をビルド中に中止し、CPU版fd2c22cで[正式評価](../../docs/evidence/p0-08-fd2c22c.md)。200/200で再順位付けと生成が完了、基準597/600、推奨199/200、引用560/560、根拠不足承認0件。推定費用0.0377813米ドル。機能・臨床合格、依存検査失敗、昇格スキップ。一時ランナー0台、CI専用コンテナ・ボリューム残存なし。デモのワーカーは再起動時に一時認証情報を再注入する必要あり。
+
+- **08**　58c31bcの意図的な停止は機能49597014840・安全性49598311093・臨床49599297114の3件。通常49600240447は機能合格、安全性と臨床失敗、昇格スキップ。旧OpenAI版49603441647はビルド中に中止。e61ec1cの関連試験23件合格、Composeとシェルの構文を確認。[正式CI](https://github.com/chanjeed/policylens/actions/runs/49606812764)で検証。
 
 2026-12-15　49c3e7f に既存の未コミット変更と今回の差分を含む作業ツリーを使用。提出版の固定前。01は未受領のため保留。
 

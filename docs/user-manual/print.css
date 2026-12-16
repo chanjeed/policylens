@@ -44,12 +44,12 @@ aside>div {display:flex;gap:10px;padding:11px 14px;border-left:3px solid #08725e
 aside>div+div {background:#f2f3fa;border-color:#62668e}
 aside b {width:49px;flex:none;color:#075849}
 aside div+div b {color:#404774}
-nav a {display:grid;grid-template-columns:44px 1fr 36px;align-items:center;border-top:1px solid var(--line);padding:11px 0}
+nav a {display:grid;grid-template-columns:44px 1fr 36px;align-items:center;border-top:1px solid var(--line);padding:5px 0}
 nav a:last-child {border-bottom:1px solid var(--line)}
 nav a strong {font-size:13pt}
 nav a strong:last-child {text-align:right;color:var(--ink)}
-nav a b {font-size:13pt;color:var(--ink)}
-nav small {display:block;color:var(--muted);margin-top:2px;font-size:10pt}
+nav a b {font-size:11.5pt;color:var(--ink)}
+nav small {display:block;color:var(--muted);font-size:10pt}
 .key {font-size:10.5pt}
 .cover {background:linear-gradient(158deg,#f6f7ff 0%,white 55%);border-top:3.5mm solid var(--accent)}
 .covertext {padding-top:22mm}
@@ -60,8 +60,6 @@ nav small {display:block;color:var(--muted);margin-top:2px;font-size:10pt}
 .cover footer {font-size:10pt}
 
 .window {display:block;width:100%;height:100%;overflow:hidden}
-.pair {flex-direction:row;align-items:center;justify-content:center;gap:29px}
-.pair figure {flex:none;max-width:375px}
-.pair figure:last-child {max-width:233px}
 em .right {right:auto;left:calc(100% + 3px)}
-em .above {top:-4px;right:12px}
+em .above {top:-2px;right:6px}
+.photo[data-id="tabs"] {margin-top:7px}

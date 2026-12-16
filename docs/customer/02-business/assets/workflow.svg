@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">PolicyLens | Prior authorization workflow</title>
+<desc id="desc">The provider submits a request. PolicyLens extracts case details. Intake staff verify completeness and request missing records as needed. PolicyLens compares evidence with policy criteria. A nurse reviews the evidence and a physician signs the decision.</desc>
+<defs>
+<marker id="a0" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#315477"/></marker>
+<marker id="a1" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ac580c"/></marker>
+</defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#153452}.bold{font-weight:700}</style>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="white" stroke="none" stroke-width="2"/>
+<text x="40" y="42" text-anchor="start" font-size="17" style="fill:#006e68" class="bold">POLICYLENS     /     CUSTOMER WALKTHROUGH</text>
+<text x="38" y="103" text-anchor="start" font-size="48" style="fill:#133451" class="bold">Prior authorization workflow</text>
+<path d="M1110 84h50" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<text x="1174" y="90" text-anchor="start" font-size="18" style="fill:#133451" class="">Standard flow</text>
+<path d="M1320 84h50" fill="none" stroke="#ac580c" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#a1)"/>
+<text x="1384" y="90" text-anchor="start" font-size="18" style="fill:#994b09" class="">Missing records</text>
+<rect x="32" y="136" width="1536" height="56" rx="10" fill="#133451" stroke="none" stroke-width="2"/>
+<text x="120" y="171" text-anchor="middle" font-size="20" style="fill:white" class="bold">Role</text>
+<text x="420" y="171" text-anchor="middle" font-size="20" style="fill:white" class="bold">01   Submission</text>
+<text x="790" y="171" text-anchor="middle" font-size="20" style="fill:white" class="bold">02   Intake check</text>
+<text x="1090" y="171" text-anchor="middle" font-size="20" style="fill:white" class="bold">03   Clinical review</text>
+<text x="1400" y="171" text-anchor="middle" font-size="20" style="fill:white" class="bold">04   Decision</text>
+<rect x="32" y="192" width="1536" height="125" rx="0" fill="#f8fafc" stroke="none" stroke-width="2"/>
+<rect x="32" y="192" width="176" height="125" rx="0" fill="#e1ebf3" stroke="none" stroke-width="2"/>
+<text x="120" y="262" text-anchor="middle" font-size="21" style="fill:#133451" class="bold">Provider</text>
+<rect x="32" y="318" width="1536" height="125" rx="0" fill="#f0f5f9" stroke="none" stroke-width="2"/>
+<rect x="32" y="318" width="176" height="125" rx="0" fill="#006e68" stroke="none" stroke-width="2"/>
+<text x="120" y="388" text-anchor="middle" font-size="21" style="fill:white" class="bold">PolicyLens</text>
+<rect x="32" y="444" width="1536" height="125" rx="0" fill="#f8fafc" stroke="none" stroke-width="2"/>
+<rect x="32" y="444" width="176" height="125" rx="0" fill="#e1ebf3" stroke="none" stroke-width="2"/>
+<text x="120" y="514" text-anchor="middle" font-size="21" style="fill:#133451" class="bold">Intake staff</text>
+<rect x="32" y="570" width="1536" height="125" rx="0" fill="#f0f5f9" stroke="none" stroke-width="2"/>
+<rect x="32" y="570" width="176" height="125" rx="0" fill="#e1ebf3" stroke="none" stroke-width="2"/>
+<text x="120" y="640" text-anchor="middle" font-size="21" style="fill:#133451" class="bold">Nurse reviewer</text>
+<rect x="32" y="696" width="1536" height="125" rx="0" fill="#f8fafc" stroke="none" stroke-width="2"/>
+<rect x="32" y="696" width="176" height="125" rx="0" fill="#e1ebf3" stroke="none" stroke-width="2"/>
+<text x="120" y="766" text-anchor="middle" font-size="21" style="fill:#133451" class="bold">Physician</text>
+<path d="M630 192v630" stroke="#cfdae3" stroke-dasharray="5 6"/>
+<path d="M950 192v630" stroke="#cfdae3" stroke-dasharray="5 6"/>
+<path d="M1240 192v630" stroke="#cfdae3" stroke-dasharray="5 6"/>
+<path d="M345 295V381H399" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<path d="M609 381H624V507H648" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<path d="M930 507H944V381H970" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<path d="M1090 421V593" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<path d="M1210 633H1260V759H1275" fill="none" stroke="#315477" stroke-width="3"  marker-end="url(#a0)"/>
+<path d="M790 451V295" fill="none" stroke="#ac580c" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#a1)"/>
+<path d="M673 255H504V341" fill="none" stroke="#ac580c" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#a1)"/>
+<rect x="234" y="215" width="222" height="80" rx="14" fill="white" stroke="#91abc1" stroke-width="2"/>
+<text x="345" y="249" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">Submit request</text>
+<text x="345" y="275" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">and clinical records</text>
+<rect x="399" y="341" width="210" height="80" rx="14" fill="#dbf5ef" stroke="#55afa6" stroke-width="2"/>
+<text x="504" y="375" text-anchor="middle" font-size="20" style="fill:#006e68" class="bold">Extract details</text>
+<text x="504" y="401" text-anchor="middle" font-size="20" style="fill:#006e68" class="bold">and flag gaps</text>
+<rect x="673" y="215" width="234" height="80" rx="14" fill="#fff4dc" stroke="#d99942" stroke-width="2"/>
+<text x="790" y="249" text-anchor="middle" font-size="20" style="fill:#994b09" class="bold">Add missing records</text>
+<text x="790" y="275" text-anchor="middle" font-size="20" style="fill:#994b09" class="bold">to the same case</text>
+<path d="M650 507L750 452H830L930 507L830 562H750Z" fill="white" stroke="#6086a4" stroke-width="2"/>
+<text x="790" y="501" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">Are the records</text>
+<text x="790" y="527" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">complete?</text>
+<text x="807" y="344" text-anchor="start" font-size="19" style="fill:#994b09" class="bold">No</text>
+<text x="807" y="372" text-anchor="start" font-size="17" style="fill:#994b09" class="">Request missing</text>
+<text x="807" y="394" text-anchor="start" font-size="17" style="fill:#994b09" class="">records</text>
+<text x="907" y="450" text-anchor="middle" font-size="19" style="fill:#006e68" class="bold">Yes</text>
+<rect x="970" y="341" width="240" height="80" rx="14" fill="#dbf5ef" stroke="#55afa6" stroke-width="2"/>
+<text x="1090" y="375" text-anchor="middle" font-size="20" style="fill:#006e68" class="bold">Compare evidence</text>
+<text x="1090" y="401" text-anchor="middle" font-size="20" style="fill:#006e68" class="bold">with policy criteria</text>
+<rect x="970" y="593" width="240" height="80" rx="14" fill="white" stroke="#91abc1" stroke-width="2"/>
+<text x="1090" y="627" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">Verify evidence</text>
+<text x="1090" y="653" text-anchor="middle" font-size="20" style="fill:#133451" class="bold">and refer the case</text>
+<rect x="1275" y="719" width="250" height="80" rx="14" fill="#133451" stroke="#133451" stroke-width="2"/>
+<text x="1400" y="753" text-anchor="middle" font-size="20" style="fill:white" class="bold">Make and sign</text>
+<text x="1400" y="779" text-anchor="middle" font-size="20" style="fill:white" class="bold">the final decision</text>
+<text x="1110" y="494" text-anchor="start" font-size="18" style="fill:#006e68" class="bold">AI recommendation</text>
+<text x="1110" y="520" text-anchor="start" font-size="18" style="fill:#133451" class="">Approval or clinical review</text>
+<text x="40" y="871" text-anchor="start" font-size="19" style="fill:#415d76" class="">Prototype using synthetic cases. The physician makes the final decision. Notification delivery is simulated.</text>
+</svg>

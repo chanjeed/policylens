@@ -1,5 +1,9 @@
 # Lessons
 
+- Re-capture user manual screens from the active frontend before publishing. Compare controls and role-specific actions with the rendered UI. Check presentations and companion pages for reused captures, remove superseded images and label simulated responses.
+
+- Match formal CI to the active demo worker. Verify provider, embedding backend and reranker before changing models. Use GPT-6 Luna on masked synthetic Core inputs and local MedCPT for retrieval and reranking. Block CI on provider errors and check remaining authorized spend before dispatch.
+
 - Let the model select validated Copilot tools. Keep privacy masking and server-side constraints separate from question interpretation. Test both refinements and independent questions in a single conversation.
 
 - Before recommending a retry, match the visible page and record to the failing operation and verify the button's status and role requirements. Case analysis and policy extraction have distinct retry actions.

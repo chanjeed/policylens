@@ -1,28 +1,28 @@
-# AIが示した根拠をどう確認するか
+# How to verify the evidence behind an AI recommendation
 
-[`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) が全体の入口。審査基準ごとに関係する記述を探し、候補をモデルに渡して評価する。この検索を組み合わせる方式をRAGと呼ぶ。
+[`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) starts the workflow. For each criterion, it retrieves relevant passages and sends the candidates to the model for assessment. This approach is called retrieval-augmented generation (RAG).
 
-## 1. どの書類と方針を使うか
+## 1. Which documents and policy apply?
 
-[`prepare_review()`](../../backend/app/services/analysis/pipeline.py#L60) が書類の項目を抽出し、[`scrub_pages()`](../../backend/app/services/analysis/intake.py#L133) で識別情報をマスクする。[適用する方針](policy-extraction.md)を一意に選べない場合は `applicable_policy` を不足項目に加え、評価を止める。[`build_passages()`](../../backend/app/services/analysis/passages.py#L35) はページ番号と書類IDを維持して文章を分割する。
+[`prepare_review()`](../../backend/app/services/analysis/pipeline.py#L60) extracts fields from the documents and [`scrub_pages()`](../../backend/app/services/analysis/intake.py#L136) masks identifiers. If the system cannot select exactly one [applicable policy](policy-extraction.md), it adds `applicable_policy` to the missing fields and stops assessment. [`build_passages()`](../../backend/app/services/analysis/passages.py#L35) splits the text into passages while retaining page numbers and document IDs.
 
-## 2. 何をモデルに渡すか
+## 2. What does the model receive?
 
-[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) は先に患者書類を検索する。[`fuse()`](../../backend/app/services/policies/search.py#L293) は語句とベクトルの順位を合成する。通常は上位4件、MedCPTによる再ランキングが有効なときは6件から4件を選ぶ。患者側の根拠が全基準で空なら方針検索とAI評価を省く。
+[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) searches patient documents first. [`fuse()`](../../backend/app/services/policies/search.py#L293) combines lexical and vector rankings. By default, the system keeps the top four results. With MedCPT reranking enabled, it selects four of six. If no criterion has patient evidence, it skips policy retrieval and AI assessment.
 
-方針PDFのどこまでを検索し、どの文章を審査モデルに渡すかは、次の3段階で確認できる。
+Follow these three stages to see which parts of the policy PDF the system searches and which passages reach the review model.
 
-1. **検索範囲**　[`load_rules()`](../../backend/app/services/analysis/passages.py#L68) は同梱の合成方針ではPDF全体を文章に分割する。ライブラリの登録済み方針では、該当版の全審査基準が参照する引用ページと補足ページに絞る。
-2. **検索結果**　[`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) が基準ごとに候補を順位付けする。登録済み方針では保存済みインデックスを優先し、利用できない場合にその場で検索する。インデックスの検索結果が空でも再検索はしない。
-3. **審査モデルへの入力**　[`_model_input()`](../../backend/app/services/analysis/assessment.py#L114) は各基準の引用・補足ページにある候補から上位2件までを方針の抜粋として渡す。代替条件がある場合は各条件の文を使う。[`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L151) は代替条件を同じバッチにまとめ、モデルが選んだ患者書類の参照番号を原文に戻す。 同一申請の継続ページにある臨床所見と添付の有無を別々に判定する。書類名から検査種別や部位を補わない。
+1. **Search scope.** [`load_rules()`](../../backend/app/services/analysis/passages.py#L68) splits the entire PDF into passages for bundled synthetic policies. For library policies, it uses the cited and supplemental pages referenced across all criteria in the selected edition.
+2. **Search results.** [`retrieve()`](../../backend/app/services/analysis/retrieval.py#L30) ranks candidates for each criterion. For library policies it uses the saved index when available and searches on demand only when the index is unavailable. An empty result from the index does not trigger a second search.
+3. **Review model input.** [`_model_input()`](../../backend/app/services/analysis/assessment.py#L114) sends up to two top policy excerpts per criterion from its cited and supplemental pages. For alternatives, it uses each alternative’s text. [`assess_criteria()`](../../backend/app/services/analysis/assessment.py#L151) batches alternatives together and maps the model’s patient document reference numbers back to the source text. It evaluates clinical findings on continuation pages of the same submission separately from attachment presence. It does not infer test type or body site from a document name.
 
-## 3. なぜAIの「充足」がそのまま採用されないのか
+## 3. Why can validation change a model’s finding of `met`?
 
-例として「通院回数が条件に届かないが、モデルが充足と回答した」場合を追う。
+Consider a case where the visit count falls short but the model reports that the criterion is met.
 
-1. [`validate_path()`](../../backend/app/services/analysis/evidence.py#L21) は候補に存在する引用かを照合する。回答の重複・欠落、無効な引用は `unclear` になり、理由は区別して記録できる。
-2. [`evaluate_support()`](../../backend/app/services/analysis/clinical_rules.py#L16) は否定や矛盾を確認する。[`count_supported()`](../../backend/app/services/analysis/numeric_rules.py#L14) が数量の裏付けを確認できないと、判定は `unclear`、理由は `unsupported_count` になる。
-3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L29) は代替条件ごとの結果を集約する。一つでも充足すれば `met`、全て不充足なら `not_met`、残りは `unclear`。指定された場合に判定履歴へモデル回答、検証後の値、理由を追加する。
-4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) は基準が存在し、全て充足し、不足項目・確認フラグがなく、追加の臨床的裏付けも不要な場合に限り承認を推奨する。合成以外の方針には人による確認フラグが付く。
+1. [`validate_path()`](../../backend/app/services/analysis/evidence.py#L21) checks citations against the candidate passages. Duplicate answers, missing answers, and invalid citations produce `unclear`, with distinct reasons available for logging.
+2. [`evaluate_support()`](../../backend/app/services/analysis/clinical_rules.py#L16) checks for negation and contradictions. If [`count_supported()`](../../backend/app/services/analysis/numeric_rules.py#L14) cannot verify the required quantity, the result becomes `unclear` with reason `unsupported_count`.
+3. [`validate_criteria()`](../../backend/app/services/analysis/review.py#L29) combines the results for alternatives. Any satisfied alternative yields `met`, all unsatisfied yields `not_met`, and all other combinations yield `unclear`. When requested, it adds the model response, validated value, and reason to the decision trace.
+4. [`finalize_review()`](../../backend/app/services/analysis/review.py#L123) recommends approval only when there is at least one criterion, all criteria are satisfied, no fields are missing, no review flags remain, and no further clinical corroboration is required. Non-synthetic policies carry a human review flag.
 
-[審査者の署名](case-lifecycle.md) ・ [質問別のコードとテスト](client-qa.md)
+[Reviewer signatures](case-lifecycle.md) · [Client questions, code, and tests](client-qa.md)

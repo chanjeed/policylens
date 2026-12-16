@@ -19,6 +19,9 @@ test-results/
 # Reference material stays in the local workspace.
 /Weekly Report/
 /docs/fde/
+/.fde/
+/docs/~$*.pptx
+/docs/customer/**/~$*.pptx
 /AI-Powered_Prior_Authorization_Copilot.pdf
 /Prior_Authorization_Copilot_JA.pdf
 

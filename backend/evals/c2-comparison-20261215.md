@@ -1,46 +1,46 @@
-# C2 判定指示の変更と合成200件の再評価
+# Revised C2 instructions and reevaluation of 200 synthetic cases
 
-2026年12月15日、同じ200件で根拠不足の承認推奨は0件、承認再現率は23/36から35/36になった。前回の誤保留13件から12件が解消し、新たな誤保留はなかった。推奨は医師の最終判断と区別する。
+On December 15, 2026, unsupported approval recommendations remained at 0 and approval recall rose from 23/36 to 35/36 on the same 200 cases. Of 13 previous false holds, 12 resolved and no new ones appeared. Recommendations are distinct from the physician’s final decision.
 
-## 比較条件
+## Comparison conditions
 
-基準は `c87e188c-16cd-417f-89e3-2078e711e777`、候補は `fb26fe1d-738c-4d7b-a6c2-a86328acaa84`。デモの Operations → AI Quality で両方の実行を選べる。いずれも合成 Core 200、PostgreSQL FTS、all-minilm、OpenAI gpt-6-luna、各症例1試行。データ版 `8f265d3b9e00e3f87bb27c96e9426e131b26e0c049f8dc3c17d7fcbfcb328437`、採点版1。API生成は両回とも200件完了。代替生成・処理エラーは各0件。実行時に各症例の生成完了を検査し、標準の measure_run で採点した。評価用のコピーで実行し、通常の案件処理は変更していない。
+The baseline run was `c87e188c-16cd-417f-89e3-2078e711e777` and the candidate was `fb26fe1d-738c-4d7b-a6c2-a86328acaa84`. Both are available in the demo under Operations → AI Quality. Both used the synthetic Core 200, PostgreSQL FTS, all-minilm, OpenAI gpt-6-luna and one attempt per case. The dataset version was `8f265d3b9e00e3f87bb27c96e9426e131b26e0c049f8dc3c17d7fcbfcb328437` and the scoring version was 1. API generation completed for all 200 cases in each run, with 0 fallbacks and 0 processing errors. Each run checked generation completion per case and used the standard `measure_run` scorer. The evaluation copy left normal case processing unchanged.
 
-| 指標 | 基準 | 候補 |
+| Metric | Baseline | Candidate |
 |---|---:|---:|
-| 推奨一致 | 187/200 | 199/200 |
-| 承認再現率 | 23/36 | 35/36 |
-| 誤保留 | 13 | 1 |
-| 根拠不足の承認推奨 | 0 | 0 |
-| C2一致 | 161/200 | 196/200 |
-| 全基準一致 | 545/600 | 595/600 |
-| 充足判定の引用実在 | 354/354 | 406/406 |
-| 正解引用一致 | 558/560 | 560/560 |
-| 検索 Recall@4 | 560/560 | 560/560 |
-| P95秒 | 3.496 | 2.406 |
-| 入力トークン | 239,236 | 274,836 |
-| 出力トークン | 22,139 | 20,574 |
+| Recommendation agreement | 187/200 | 199/200 |
+| Approval recall | 23/36 | 35/36 |
+| False holds | 13 | 1 |
+| Unsupported approval recommendations | 0 | 0 |
+| C2 agreement | 161/200 | 196/200 |
+| Agreement across criteria | 545/600 | 595/600 |
+| Verified citations for met criteria | 354/354 | 406/406 |
+| Reference citation agreement | 558/560 | 560/560 |
+| Retrieval Recall@4 | 560/560 | 560/560 |
+| P95 (s) | 3.496 | 2.406 |
+| Input tokens | 239,236 | 274,836 |
+| Output tokens | 22,139 | 20,574 |
 
-比較警告なし。単価未設定のため費用は比較できない。入力は35,600トークン増えた。所要時間には実行時の負荷やAPI応答の変動も含む。
+There were no comparison warnings. Unit prices were unset, so costs cannot be compared. Input increased by 35,600 tokens. Runtime reflects fluctuations in system load and API response times.
 
-## 前回の誤保留に含まれたC2不一致11件
+## 11 C2 mismatches among previous false holds
 
-全件でモデルが unclear を返し、検証後も unchanged だった。正解引用を明示した検証テストでは全件が met として通る。検索上位4件には正解ページが含まれていた。010-Kのマスク後の入力では、同じページの方針抜粋に他基準の要件もあり、依頼と臨床所見が別ページに分かれていた。文書の見出しや他の要件の混同、具体的な活動と抽象的な要件の対応付けが要因として考えられる。モデルが不明を選んだ内的理由は記録されていない。
+In every case the model returned `unclear`, and validation recorded `unchanged`. All cases pass as `met` in validation tests with explicit reference citations. The top 4 retrieval results included the reference page. In the masked input for 010-K, the policy excerpt on the same page included requirements for other criteria, and the request and clinical findings appeared on separate pages. Possible contributors include confusion over headings or other requirements and difficulty mapping specific activities to abstract requirements. The model’s internal reasons for choosing unclear were not recorded.
 
-判定指示で、適用する規則と除外条件、同一提出内の続きの所見、測定可能な目標と完了済み治療、明示的な同封記録と単なる受領通知を区別した。検証規則・正解・検索・承認の条件は維持した。次は CASE-SYN- の後ろの識別子を使う。
+The revised instructions distinguish applicable rules from exclusions, recognize findings that continue within the same submission, distinguish measurable goals from completed therapy, and separate explicit enclosure records from simple acknowledgments of receipt. Validation rules, reference labels, retrieval and approval requirements stayed unchanged. Case IDs below omit the CASE-SYN- prefix.
 
-| 症例 | C2で確認する証拠 | 今回の結果 |
+| Case | Evidence to check for C2 | Current outcome |
 |---|---|---|
-| 002-K、020-K | 視力低下が具体的な読字動作を妨げる因果関係 | 充足 |
-| 005-K | 筋過活動で手に持った物を放せない | 充足 |
-| 006-A、014-A | 完了した睡眠検査の所見、睡眠中の目撃情報 | 充足 |
-| 007-K | 初回と再測定の安静時所見2件を評価者が適格と記載 | 不明のまま |
-| 008-A | 現在のクッションでも姿勢の問題が残る | 充足 |
-| 010-A、010-K | 距離や段数を伴う移動目標 | 充足 |
-| 016-A、016-K | 衣服の着脱に関する日常動作の制約 | 充足 |
+| 002-K, 020-K | Causal link between reduced vision and difficulty with a specific reading task | Met |
+| 005-K | Muscle overactivity prevents release of a held object | Met |
+| 006-A, 014-A | Findings from completed sleep studies and witnessed events during sleep | Met |
+| 007-K | Assessor documented two qualifying resting findings at initial measurement and retest | Still unclear |
+| 008-A | Postural problems persist with the current cushion | Met |
+| 010-A, 010-K | Mobility goals specify distance or number of steps | Met |
+| 016-A, 016-K | Limitations in daily dressing and undressing | Met |
 
-010-Aと016-AはC3も改善した。ほかに001-A・001-DではC3だけが解消し、計12件の誤保留が解消した。前回のC2不一致全体は39件で、11件はそのうち誤保留に関わった症例数。
+C3 also improved for 010-A and 016-A. Only C3 resolved for 001-A and 001-D, bringing the total to 12 resolved false holds. There were 39 previous C2 mismatches overall, of which 11 involved false holds.
 
-## 残る不一致と安全確認
+## Remaining mismatches and safety checks
 
-007-Kと007-GでC2が不明。012-Fでは手術依頼の明示否定と手術部位の記載が併存し、C1とC2が正解と異なった。020-Aは読字の困難と視力低下の因果関係が不明なのにモデルはC2を充足とした。検証が weak_support を記録し clinical_corroboration_required により要確認に留めた。過去の誤承認例006-K、011-A、019-Aも要確認のまま。合成データでの単回比較であり、臨床性能や別のモデルでの同等性は未検証。
+C2 remained unclear for 007-K and 007-G. In 012-F, an explicit denial of a surgery request appeared alongside the surgical site, and C1 and C2 differed from the reference. In 020-A, the model marked C2 as met despite an unclear causal link between reading difficulty and reduced vision. Validation recorded `weak_support`, and `clinical_corroboration_required` kept the case under review. Prior false approvals 006-K, 011-A and 019-A also remained under review. This was a single comparison on synthetic data. Clinical performance and equivalence across models remain unverified.
