@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.database.models import Analysis, Audit, Case, Job, PolicyVersion
+from app.database.models import Analysis, Audit, Case, Document, Job, PolicyVersion
 from app.workers.processor import process_once
 
 
@@ -32,6 +32,35 @@ def changed(user, sessions):
             "policy": {"id": "SYN-009", "version": "1", "plan_id": case.plan_id, "path": f"library/{old.id}"},
         }))
     return f"/api/cases/{case.id}", old.id, new.id
+
+
+def test_first_match_after_publication(user, sessions, changed):
+    url, _, new = changed
+    reviewer = user("nurse")
+    with sessions.begin() as db:
+        analysis = db.scalar(select(Analysis))
+        db.add(Document(case_id=analysis.case_id, filename="test.pdf", data=b"demo", sha256="a" * 64, version=1))
+        analysis.result = {"policy": None, "missing_fields": ["applicable_policy"], "pages": [{"text": "demo"}]}
+        db.get(PolicyVersion, new).status = "retired"
+    before = reviewer.get(url).json()
+    assert "policy_change" not in before
+    assert before["information_request_suggestions"][0]["label"].startswith("Verify the applicable policy")
+    with sessions.begin() as db:
+        db.get(PolicyVersion, new).status = "published"
+    after = reviewer.get(url).json()
+    assert after["information_request_suggestions"] == []
+    change = after["policy_change"]
+    assert change["reason"] == "new_match" and change["can_reanalyze"]
+    body = {"document_version": 1, "policy_record_id": new}
+    action = url + "/analysis/reanalyze"
+    with sessions.begin() as db:
+        db.get(PolicyVersion, new).status = "retired"
+    assert reviewer.post(action, json=body).status_code == 409
+    with sessions.begin() as db:
+        db.get(PolicyVersion, new).status = "published"
+    assert reviewer.post(action, json=body).status_code == 202
+    assert reviewer.post(action, json=body).status_code == 409
+    assert "policy_change" not in reviewer.get(url).json()
 
 
 def test_change_visible_only_to_reviewers(user, changed, sessions):

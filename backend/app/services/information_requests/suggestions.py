@@ -13,6 +13,8 @@ from app.services.policies.library import published_policies
 from app.services.policies.search import Criterion, Policy, policy_candidates
 from app.core.constants import FINAL_STATUSES
 
+MANUAL_POLICY_CHECK = "Verify the applicable policy and review the submitted records manually."
+
 
 def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = False,
           policy: Policy | None = None, rule: Criterion | None = None, source: str | None = None) -> dict:
@@ -53,7 +55,7 @@ def request_suggestions(db: Session, case: Case, result: dict, principal: Princi
         if flags or not result.get("pages") or "attachments" in result.get("missing_fields", []):
             return [_item("internal", "Check document readability and review flags before requesting records.")]
         if not result.get("model_calls") or not result.get("criteria"):
-            return [_item("internal", "Verify the applicable policy and review the submitted records manually.")]
+            return [_item("internal", MANUAL_POLICY_CHECK)]
     elif not items:
         return []
 

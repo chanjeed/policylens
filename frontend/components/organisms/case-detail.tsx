@@ -119,7 +119,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   const fieldPreview = useFaxPreview(entry, role === "intake");
   const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
   const fieldsToCheck = review.filter(field => field !== "applicable_policy");
-  const policyCheck = review.includes("applicable_policy");
+  const policyCheck = review.includes("applicable_policy") && entry.policy_change?.reason !== "new_match";
   const blocked = role === "intake" && !entry.information_request_fields?.length &&
     !entry.clinical_draft_pending && !entry.information_requests?.some(item => !item.sent_at);
   return (
@@ -368,12 +368,14 @@ function PolicyChangeNotice({ entry, refresh, offline }: {
   });
   const change = entry.policy_change;
   const previous = entry.applied_policy;
-  if (!change || !previous) return null;
+  if (!change) return null;
+  const firstMatch = change.reason === "new_match";
   const current = change.current;
   return (
     <section className="deadline-warning mb-3 break-words" aria-labelledby="policy-change">
-      <h2 id="policy-change">{current ? "Policy version changed" : "Policy verification required"}</h2>
-      <p className="mt-2">Analyzed with {previous.id} · Version {previous.version} ({change.previous_status}).</p>
+      <h2 id="policy-change">{firstMatch ? "Re-analysis required" : current ? "Policy version changed" : "Policy verification required"}</h2>
+      {firstMatch && <p className="mt-2">No policy matched during the previous analysis. Re-analyze this case to check the submitted records against the newly available policy.</p>}
+      {previous && <p className="mt-2">Analyzed with {previous.id} · Version {previous.version} ({change.previous_status}).</p>}
       {current ? (
         <p>The current catalog matches {current.title} · {current.id} · Version {current.version} (effective {current.effective_date}) to the receipt date.</p>
       ) : (
@@ -382,7 +384,7 @@ function PolicyChangeNotice({ entry, refresh, offline }: {
       )}
       {current && change.can_reanalyze && (
         <div className="mt-3">
-          <p>Re-analysis is optional. It uses the existing files and preserves the previous result.</p>
+          <p>{!firstMatch && "Re-analysis is optional. "}It uses the existing files and preserves the previous result.</p>
           <button type="button" className="button mt-2" disabled={offline || reanalyze.isPending || reanalyze.isSuccess}
             onClick={() => {
               if (window.confirm(`Re-analyze ${caseReference(entry)} with ${current.id} version ${current.version}? This starts a new document version. Information request drafts from this version will not carry over.`)) {
@@ -752,7 +754,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                   {entry.policy_change ? <span className="badge badge-attention">Verify policy</span>
                     : <Badge value={entry.ai_recommendation} />}
                 </div>
-                {entry.policy_change && <p>Version {entry.policy_version} · {label(entry.ai_recommendation)}</p>}
+                {entry.policy_change && <p>{entry.policy_version && `Version ${entry.policy_version} · `}{label(entry.ai_recommendation)}</p>}
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
                   <>
                     <RecommendationDetails groups={groups} onReview={() => reviewCriteria("attention")} />

@@ -264,7 +264,9 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
       className="m-auto w-[min(30rem,92vw)] rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
       <div className="stack break-words">
         <h2 id="confirm-decision">Confirm review decision</h2>
-        {entry.policy_change && <p className="deadline-warning">Verify the policy before signing. The previous analysis used version {entry.policy_version}.</p>}
+        {entry.policy_change && <p className="deadline-warning">Verify the policy before signing. {entry.policy_change.reason === "new_match"
+          ? "The previous analysis did not evaluate the newly available policy."
+          : `The previous analysis used version ${entry.policy_version}.`}</p>}
         <dl className="decision-summary">
           <dt>Case ID</dt><dd>{caseId(entry)}</dd>
           <dt>Service</dt><dd>{caseService(entry)}</dd>

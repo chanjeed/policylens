@@ -61,6 +61,15 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await page.getByRole("heading", { name: "AI recommendation" }).waitFor();
   assert.equal(await button("Re-analyze case").count(), 0);
+  Object.assign(entry, { applied_policy: null, policy_version: null, status: "needs_review",
+    policy_change: { reason: "new_match", previous_status: null, current, can_reanalyze: true } });
+  await page.reload();
+  const first = page.getByRole("region", { name: "Re-analysis required" });
+  await first.getByText(/No policy matched/).waitFor();
+  await button("Re-analyze case").click();
+  await page.getByText(/AI analysis is queued/).waitFor();
+  assert.deepEqual(posts.at(-1)[1], { document_version: 2, policy_record_id: "new" });
+  assert.equal(await first.count(), 0);
   console.log("PASS optional policy re-analysis, cancel, conflict, queued and completed");
 } finally {
   await browser.close();

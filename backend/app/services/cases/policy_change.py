@@ -17,7 +17,8 @@ from app.services.policies.search import effective_policies
 
 def policy_change(db: Session, case: Case, result: dict) -> dict | None:
     previous = applied_edition(db, result)
-    if not previous:
+    missing = not result.get("policy") and "applicable_policy" in result.get("missing_fields", [])
+    if not previous and not missing:
         return None
     effective = effective_policies(
         published_policies(db), case.plan_id or DEFAULT_PLAN, utc(case.received_at).isoformat(),
@@ -26,11 +27,13 @@ def policy_change(db: Session, case: Case, result: dict) -> dict | None:
         tuple(effective), service_code=service_code_for_match(case.service_code, result.get("extracted") or {}),
         policy_id=case.policy_id,
     )
-    if current and current.record_id == previous.id:
+    if missing and not current:
+        return None
+    if previous and current and current.record_id == previous.id:
         return None
     return {
-        "reason": "edition_changed" if current else code,
-        "previous_status": previous.status,
+        "reason": "new_match" if missing else ("edition_changed" if current else code),
+        "previous_status": previous.status if previous else None,
         "current": {
             "record_id": current.record_id, "id": current.id, "version": current.version,
             "title": current.title, "effective_date": current.effective_date.isoformat(),

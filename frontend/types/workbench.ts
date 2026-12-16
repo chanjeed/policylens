@@ -115,7 +115,7 @@ export interface ReviewCase {
   policy_change?: {
     can_reanalyze: boolean;
     reason: string;
-    previous_status: string;
+    previous_status: string | null;
     current: { record_id: string; id: string; version: string; title: string; effective_date: string } | null;
   };
   applied_policy?: {

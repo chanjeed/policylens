@@ -13,7 +13,7 @@ from app.services.patient_context import patient_context
 from app.services.auth import Principal, demo_fax_preview_enabled
 from app.database.models import Case, Document, Job
 from ..privacy import known_identifiers
-from app.services.information_requests.suggestions import request_suggestions
+from app.services.information_requests.suggestions import MANUAL_POLICY_CHECK, request_suggestions
 from .common import FINAL_STATUSES, redact, utc
 from .fields import DOCUMENT_FIELDS, VISIBLE_GAPS, field_projection, urgency_review
 from .information_requests import exchanges
@@ -142,9 +142,14 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     summary.update(review_projection(db, case, result))
     change = policy_change(db, case, result)
     if change:
-        summary["policy_change"] = {
-            **change, "can_reanalyze": principal.permits("retry_analysis") and can_reanalyze(db, case, change),
-        }
+        allowed = principal.permits("retry_analysis") and can_reanalyze(db, case, change)
+        if change["reason"] != "new_match" or allowed:
+            summary["policy_change"] = {**change, "can_reanalyze": allowed}
+        if change["reason"] == "new_match" and allowed:
+            summary["information_request_suggestions"] = [
+                item for item in summary["information_request_suggestions"]
+                if item["label"] != MANUAL_POLICY_CHECK
+            ]
     if principal.role == "nurse" and principal.permits("approve_clear"):
         summary["nurse_approval_blocker"] = nurse_approval_blocker(db, case, principal.account, result)
     context = patient_context(db, case, principal)

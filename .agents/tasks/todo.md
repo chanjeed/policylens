@@ -1,5 +1,14 @@
 # PolicyLens の実装
 
+## First matching policy (2026-12-16)
+
+- [x] Extend the existing edition check and case notice for a saved applicable_policy gap with one current match. Keep authorization and queue checks.
+- [x] Verify publication, withdrawal, duplicate requests and the browser action with synthetic cases.
+
+### Review
+
+22 backend tests passed (test_policy_change and test_request_suggestions). pnpm typecheck and the mocked policy-change.mjs browser test passed on localhost port 3127.
+
 ## Reviewer manual refresh (2026-12-16)
 
 - [x] Capture the current frontend with synthetic cases and intercepted API responses. Keep application code unchanged.
