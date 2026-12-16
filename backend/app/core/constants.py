@@ -1,5 +1,5 @@
 """Case review outcomes and deadlines."""
 
-FINAL_STATUSES = frozenset({"approved", "denied", "partially_approved"})
-REVIEW_OUTCOMES = FINAL_STATUSES
+REVIEW_OUTCOMES = frozenset({"approved", "denied", "partially_approved"})
+FINAL_STATUSES = REVIEW_OUTCOMES | {"partial", "withdrawn"}
 URGENCY_HOURS = {"standard": 168, "expedited": 72}

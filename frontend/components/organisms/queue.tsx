@@ -84,6 +84,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
       sortDescFirst: false,
       cell: ({ row }) => {
         const entry = row.original;
+        if (entry.status === "withdrawn") return "—";
         return (
           <>
             <strong className={isOpen(entry) && deadline(entry.due_at) <= now + 24 * hour ? "deadline-risk" : ""}>
@@ -109,7 +110,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
               {action?.label ?? "View"}
             </Link>
             {item.reason && <small>{item.reason}</small>}
-            {item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
+            {isOpen(item) && item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
               Response due · {timestamp(item.response_due_at)}
             </small>}
           </>

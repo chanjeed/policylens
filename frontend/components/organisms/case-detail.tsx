@@ -23,6 +23,7 @@ import CasePolicyPreview, { type PolicySelection } from "./case-policy-preview";
 import RequestPanel, { RequestHistory } from "./information-request";
 import ReviewerNotes from "./reviewer-notes";
 import CaseAssignment from "./case-assignment";
+import CaseWithdrawal from "./case-withdrawal";
 import EvaluationCandidate from "./evaluation-candidate";
 import "./review-panels.css";
 
@@ -130,7 +131,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   const ids = canViewIds && identifiers.isSuccess ? identifiers.data : null;
   const { role } = session;
   const fieldPreview = useFaxPreview(entry, role === "intake");
-  const review = role === "provider" ? [] : entry.intake_review_fields ?? [];
+  const review = role === "provider" || entry.status === "withdrawn" ? [] : entry.intake_review_fields ?? [];
   const fieldsToCheck = review.filter(field => field !== "applicable_policy");
   const policyCheck = review.includes("applicable_policy") && entry.policy_change?.reason !== "new_match";
   const blocked = role === "intake" && !entry.information_request_fields?.length &&
@@ -174,7 +175,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
         </section>
       )}
       {isReviewer(session) && entry.patient_context && <PatientContext context={entry.patient_context} />}
-      <RequestPanel key={`${role}-${entry.id}-${entry.document_version}-${entry.information_requests?.[0]?.revision ?? 0}`} entry={entry} />
+      {entry.status !== "withdrawn" && <RequestPanel key={`${role}-${entry.id}-${entry.document_version}-${entry.information_requests?.[0]?.revision ?? 0}`} entry={entry} />}
       {(onCorrect || fields.length > 0) && (
         <section className={onCorrect ? "panel detail-panel correction @container" : "panel detail-panel"}>
           <div className="section-heading"><h2 id="submission-fields" tabIndex={-1}>Extracted submission fields</h2></div>
@@ -583,7 +584,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   // Recheck the queue shortcut against the latest details before opening evidence.
   const tab = selectedTab ?? (panel === "evidence" && action?.tab === "evidence" ? "evidence" : "overview");
   const canAsk = session.capabilities.includes("copilot");
-  const showRecommendation = canReview && Boolean(entry.ai_recommendation);
+  const withdrawn = entry.status === "withdrawn";
+  const showRecommendation = !withdrawn && canReview && Boolean(entry.ai_recommendation);
   const groups = groupCriteria(entry.criteria ?? []);
   const canJump = canDecide && (!nurse || entry.nurse_approval_blocker === null);
   const overdue = !closed && Date.parse(entry.due_at ?? "") <= Date.now();
@@ -640,7 +642,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               ? <span className="badge badge-attention">Verify policy</span>
               : <Badge value={entry.final_decision || entry.status} />}
           </div>
-          <span className={overdue ? "deadline-risk" : undefined}><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>
+          {!withdrawn && <span className={overdue ? "deadline-risk" : undefined}><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>}
+          {!closed && (session.role === "provider" || session.role === "intake") &&
+            <CaseWithdrawal key={`${session.account}-${entry.id}`} entry={entry} offline={refreshFailed} />}
           {canJump && (
             <button type="button" className="citation-link" onClick={() => {
               const heading = document.getElementById("decision-heading");
@@ -653,14 +657,14 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       {entry.assigned_to !== undefined && ["intake", "nurse", "physician"].includes(session.role) && (
         <CaseAssignment key={`${session.account}-${entry.id}-${entry.assigned_to}`} entry={entry} closed={closed} />
       )}
-      <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />
+      {!withdrawn && <AnalysisNotice key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry} refresh={() => query.refetch()} />}
       {canReview && entry.local_fallback && (
         <div role="status" className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <strong>Local analysis requires review.</strong> OpenAI was unavailable. The analysis used local Ollama.
           {" "}Verify the findings against the source documents.
         </div>
       )}
-      {canReview && entry.policy_change && <PolicyChangeNotice
+      {!withdrawn && canReview && entry.policy_change && <PolicyChangeNotice
         key={`${entry.id}-${entry.document_version}-${entry.policy_change.current?.record_id}`}
         entry={entry} refresh={() => query.refetch()} offline={refreshFailed} />}
       {(!entry.analysis_status || entry.analysis_status === "completed") && (guidance || action) && (

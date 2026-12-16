@@ -2,12 +2,10 @@
 
 from datetime import UTC, datetime
 
+from app.core.constants import FINAL_STATUSES as FINAL_STATUSES
 from app.database.models import Case
 from app.services.policies.search import demo_titles
 from ..privacy import known_identifiers, sanitize_text
-
-
-FINAL_STATUSES = {"approved", "denied", "partial", "partially_approved", "withdrawn"}
 
 
 def utc(value: datetime) -> datetime:

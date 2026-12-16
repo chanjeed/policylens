@@ -32,6 +32,50 @@ def intake(client, *, external_id=None, urgency="standard"):
     return response.json()
 
 
+@pytest.mark.parametrize("role,state", [("provider", "pended_info"), ("intake", "awaiting_second_review")])
+def test_withdraw_open_case(user, sessions, role, state):
+    case_id = intake(user("intake"))["id"]
+    path = f"/api/cases/{case_id}"
+    with sessions.begin() as db:
+        db.get(Case, case_id).status = state
+    client = user(role)
+    body = {"reason": "  duplicate request SYN-MEMBER-004 ", "requester_confirmed": role == "intake"}
+    assert client.post(path + "/withdraw", json=body).json() == {"status": "withdrawn"}
+    assert client.post(path + "/withdraw", json=body).status_code == 409
+    detail = user("provider").get(path).json()
+    assert detail["status"] == "withdrawn" and "history" not in detail
+    with sessions() as db:
+        event = db.scalars(select(Audit).where(
+            Audit.case_id == case_id, Audit.action == "withdraw", Audit.outcome == "allowed",
+        )).one()
+        assert event.actor_id == role and event.created_at
+        assert event.details["previous_status"] == state
+        assert "duplicate request" in event.details["reason"]
+        assert "SYN-MEMBER-004" not in event.details["reason"]
+        if role == "intake":
+            assert event.details["requester_confirmed"]
+    assert any(e["event"] == "withdraw" for e in user("nurse").get(path).json()["history"])
+
+
+def test_withdraw_guardrails(user, sessions):
+    case_id = intake(user("intake"))["id"]
+    path = f"/api/cases/{case_id}/withdraw"
+    body = {"reason": "duplicate"}
+    for role, code in [("other-provider", 404), ("physician", 403), ("nurse", 403), ("intake", 422)]:
+        assert user(role).post(path, json=body).status_code == code
+    provider = user("provider")
+    for invalid in [{}, {"reason": "   "}, {"reason": "x" * 2001}]:
+        assert provider.post(path, json=invalid).status_code == 422
+    with sessions() as db:
+        assert db.get(Case, case_id).status != "withdrawn"
+    for state in ["approved", "denied", "partially_approved", "partial"]:
+        with sessions.begin() as db:
+            db.get(Case, case_id).status = state
+        assert provider.post(path, json=body).status_code == 409
+        with sessions() as db:
+            assert db.get(Case, case_id).status == state
+
+
 def denial_count(sessions, *, actor=None, case_id=None):
     query = select(Audit.id).where(Audit.outcome == "denied")
     if actor is not None:

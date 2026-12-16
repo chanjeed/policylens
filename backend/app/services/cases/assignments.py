@@ -30,7 +30,7 @@ def assign(db: Session, actor: Principal, case_id: str, target: str | None, expe
     # Compare and change in one statement so concurrent claims cannot silently overwrite one another.
     changed = db.execute(update(Case).where(
         Case.id == case_id, Case.merged_into.is_(None), Case.assigned_to == expected,
-        Case.status.not_in(FINAL_STATUSES | {"partial", "withdrawn"}),
+        Case.status.not_in(FINAL_STATUSES),
     ).values(assigned_to=target))
     if changed.rowcount != 1:
         raise WorkflowError(409, "assignment_conflict")

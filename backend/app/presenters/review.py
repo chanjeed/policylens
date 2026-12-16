@@ -61,9 +61,9 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
         "information_request", "information_response", "analysis", "clinical_analysis",
         "decision", "decision_recorded", "decision_finalized",
     }
-    note_added = (Audit.action == "reviewer_note_add") & (Audit.outcome == "allowed")
+    allowed_event = Audit.action.in_(["reviewer_note_add", "withdraw"]) & (Audit.outcome == "allowed")
     records = db.scalars(select(Audit).where(
-        Audit.case_id == case.id, Audit.action.in_(workflow_events) | note_added,
+        Audit.case_id == case.id, Audit.action.in_(workflow_events) | allowed_event,
     ).order_by(Audit.created_at.desc()).limit(20)).all()
     decisions = db.scalars(select(Decision).where(Decision.case_id == case.id).order_by(
         Decision.created_at.desc(), Decision.id,
@@ -78,6 +78,8 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
             decision = decisions_by_id.get(record.details.get("decision_id"))
             if decision and decision.reason:
                 event["reason"] = redact(case, decision.reason, review_text=True)
+        if record.action == "withdraw":
+            event["reason"] = record.details["reason"]
         history.append(event)
     policy = result.get("policy") or {}
     edition = applied_edition(db, result)

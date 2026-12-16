@@ -22,6 +22,8 @@ from .review import active_analysis, review_projection
 
 
 def _reason(case: Case, result: dict[str, Any]) -> str:
+    if case.status == "withdrawn":
+        return "Request withdrawn. No further action is needed."
     if case.status in FINAL_STATUSES:
         return "Review complete."
     if case.status == "awaiting_second_review":

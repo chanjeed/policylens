@@ -1,0 +1,19 @@
+meta {
+  name: Reject repeated withdrawal
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/withdraw
+  body: json
+  auth: none
+}
+
+body:json {
+  {"reason":"Service no longer needed"}
+}
+
+assert {
+  res.status: eq 409
+}

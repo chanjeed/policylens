@@ -88,7 +88,7 @@ def snapshot(db: Session) -> Operations:
     end = now()
     day = timedelta(days=1)
     start = end - day
-    open_case = Case.status.not_in(FINAL_STATUSES | {"withdrawn", "partial"})
+    open_case = Case.status.not_in(FINAL_STATUSES)
     received, overdue, due, review = db.execute(
         select(
             func.count().filter(Case.received_at.between(start, end)),

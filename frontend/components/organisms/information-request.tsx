@@ -9,15 +9,16 @@ import { ApiError, casePath, post } from "@/services/api";
 import type { InformationRequest, RequestSuggestion, ReviewCase } from "@/types/workbench";
 import { useWorkbenchSession } from "./workbench";
 
-function Exchange({ item }: { item: InformationRequest }) {
+function Exchange({ item, withdrawn = false }: { item: InformationRequest; withdrawn?: boolean }) {
   return (
     <div className="space-y-2">
       <p className="muted">Sent {timestamp(item.sent_at)}{item.sent_by && ` by ${item.sent_by}`}</p>
       {item.message ? <p className="whitespace-pre-wrap">{item.message}</p>
         : <p className="muted">Message content is hidden from intake staff.</p>}
+      {withdrawn && !item.answered_at ? <p>Request withdrawn. No response needed.</p> :
       <p className={!item.answered_at && Date.parse(item.due_at) < Date.now() ? "deadline-risk" : ""}>
         <strong>Response due</strong> · {timestamp(item.due_at)} · {item.requires_pdf ? "PDF required" : "PDF optional"}
-      </p>
+      </p>}
       {item.answered_at && (
         <div className="mt-3 rounded-lg bg-slate-50 p-3">
           <strong>Response received</strong> · {timestamp(item.answered_at)}
@@ -36,7 +37,7 @@ export function RequestHistory({ entry }: { entry: ReviewCase }) {
     <section className="panel detail-panel" aria-label="Request history">
       <div className="section-heading"><h2>Request history</h2></div>
       <ol className="divide-y divide-slate-200">
-        {sent.map(item => <li key={item.id} className="py-3"><Exchange item={item} /></li>)}
+        {sent.map(item => <li key={item.id} className="py-3"><Exchange item={item} withdrawn={entry.status === "withdrawn"} /></li>)}
       </ol>
     </section>
   );

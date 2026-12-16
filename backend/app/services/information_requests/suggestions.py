@@ -32,7 +32,7 @@ def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = Fals
 
 def request_suggestions(db: Session, case: Case, result: dict, principal: Principal) -> list[dict]:
     """Use only the current document version's analysis supplied by the presenter."""
-    if case.status in FINAL_STATUSES | {"partial", "withdrawn", "pended_info", "awaiting_second_review"}:
+    if case.status in FINAL_STATUSES | {"pended_info", "awaiting_second_review"}:
         return []
     clinical = principal.role in {"nurse", "physician"} and principal.permits("review_documents")
     if not clinical and principal.role != "intake":

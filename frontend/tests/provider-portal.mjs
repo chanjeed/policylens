@@ -95,6 +95,10 @@ try {
   assert.equal(await receipt.getAttribute("href"), "/cases/" + original.id);
   await receipt.click();
   await page.getByRole("heading", { name: original.id, exact: true }).waitFor();
+  await button("Withdraw request").click();
+  await field("Reason for withdrawal").fill("   ");
+  assert(await button("Confirm withdrawal").isDisabled());
+  await button("Cancel").click();
   console.log("PASS form, validation, mobile layout, PDF transfer, receipt and deadline");
 
   await page.goto("/");
@@ -200,6 +204,7 @@ try {
   console.log("PASS prefilled fields, masks, discard, save failure, one multi-field edit and reload");
   await role("other-provider");
   await page.getByText("This case is unavailable for the current account.", { exact: true }).waitFor();
+  assert.equal(await button("Withdraw request").count(), 0);
   assert.equal((await page.request.get(path)).status(), 404);
   assert.deepEqual(errors, []);
   console.log("PASS JSON import retry, one stored attachment, provider isolation");
@@ -223,6 +228,38 @@ try {
   assert.deepEqual(submitted.documents, []);
   assert.equal((await page.request.get("/api/cases/" + standard.id)).status(), 200);
   console.log("PASS standard request with optional fields and PDFs omitted");
+  await receipt.click();
+  for (const [id, intake] of [[standard.id, false], [original.id, true]]) {
+    if (intake) {
+      await role("intake");
+      await page.goto("/cases/" + id);
+    }
+    await button("Withdraw request").click();
+    const reason = field("Reason for withdrawal");
+    const confirm = button("Confirm withdrawal");
+    const checkbox = page.getByRole("dialog").getByRole("checkbox");
+    assert(await confirm.isDisabled());
+    await reason.fill("  Duplicate submission  ");
+    if (intake) {
+      assert(await confirm.isDisabled());
+      await checkbox.check();
+    } else {
+      assert.equal(await checkbox.count(), 0);
+    }
+    const withdrawal = page.waitForResponse(r => new URL(r.url()).pathname === "/api/cases/" + id + "/withdraw");
+    await confirm.click();
+    const result = await withdrawal;
+    assert(result.ok());
+    assert.deepEqual(result.request().postDataJSON(), { reason: "Duplicate submission", requester_confirmed: intake });
+    const badge = page.locator(".case-timing").getByText("Withdrawn", { exact: true });
+    await badge.waitFor();
+    await page.reload();
+    await badge.waitFor();
+    assert.equal(await button("Withdraw request").count(), 0);
+    assert.equal(await button("Submit response").count(), 0);
+  }
+  assert.deepEqual(errors, []);
+  console.log("PASS provider and intake withdrawal, confirmation and terminal status");
 } finally {
   await browser.close();
 }

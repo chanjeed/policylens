@@ -9,7 +9,7 @@ This demo assumes synthetic data. Masking tests cannot guarantee anonymity for a
 
 ## Who can see what?
 
-[`authenticate()`](../../backend/app/services/auth.py#L111) checks session signature, expiration and revocation. After case access checks, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L50) requires `view_case_ids` for Member ID and Provider ID. Nurses and physicians have this permission. [`download_original()`](../../backend/app/routers/documents.py#L133) separately requires `unmask`, granted only to physicians.
+[`authenticate()`](../../backend/app/services/auth.py#L111) checks session signature, expiration and revocation. After case access checks, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L80) requires `view_case_ids` for Member ID and Provider ID. Nurses and physicians have this permission. [`download_original()`](../../backend/app/routers/documents.py#L133) separately requires `unmask`, granted only to physicians.
 
 ## Tracing a final decision
 

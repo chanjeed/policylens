@@ -8,6 +8,7 @@ from app.services.analysis.pipeline import analyze_case
 from app.database.session import Base, build_engine
 from app.database.models import Analysis, Audit, Case, Decision, Document, Job, Submission, now
 from app.workers.processor import claim_job, finish_job, process_once, requeue_failed_jobs
+from app.workers.retries import fail_job
 from app.core.errors import WorkflowError
 from app.core.time import utc
 from app.services.cases.decisions import decide
@@ -95,6 +96,38 @@ def test_worker_selects_deadline_priority_and_rejects_expired_lease_writer(sessi
         finish_job(db, job_id, second_token, {"recommendation": "manual_review"})
         assert db.scalar(select(Analysis)).result["recommendation"] == "manual_review"
         assert db.scalar(select(Job.status).where(Job.case_id == normal.id)) == "queued"
+
+
+def test_reviewers_cannot_withdraw_or_decide_a_withdrawn_case(sessions):
+    with sessions.begin() as db:
+        case = intake_json(db, provider_id="plan-a", actor_id="intake-account", payload={"case_id": "review"})
+        payload = dict(case_id=case.id, reviewer_id="doctor", reviewer_role="physician",
+                       reason="Review complete.", document_version=1)
+        with pytest.raises(WorkflowError, match="invalid_decision"):
+            decide(db, outcome="withdrawn", **payload)
+        case.status = "withdrawn"
+        db.flush()
+        with pytest.raises(WorkflowError, match="case_already_decided"):
+            decide(db, outcome="approved", **payload)
+        assert db.scalar(select(Decision.id).where(Decision.case_id == case.id)) is None
+
+
+@pytest.mark.parametrize("success", [True, False])
+def test_withdrawal_supersedes_in_flight_analysis(sessions, success):
+    with sessions.begin() as db:
+        case = intake_json(db, provider_id="plan-a", actor_id="intake-account", payload={"case_id": "withdraw"})
+        job_id, token = claim_job(db)
+    with sessions.begin() as db:
+        db.get(Case, case.id).status = "withdrawn"
+    with sessions.begin() as db:
+        if success:
+            finish_job(db, job_id, token, {"recommendation": "approve"})
+        else:
+            fail_job(db, job_id, token)
+    with sessions() as db:
+        assert db.get(Case, case.id).status == "withdrawn"
+        assert db.get(Job, job_id).status == "superseded"
+        assert db.scalar(select(Analysis.id).where(Analysis.case_id == case.id)) is None
 
 
 def test_new_document_supersedes_worker_job_and_analysis_uses_latest_version(sessions):

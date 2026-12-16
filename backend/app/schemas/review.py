@@ -9,6 +9,12 @@ FeedbackCode = Literal[
 ]
 
 
+class CaseWithdrawal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    requester_confirmed: bool = Field(default=False, strict=True)
+
+
 class CaseAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     assigned_to: str | None = Field(max_length=64)
