@@ -1,34 +1,26 @@
-"""Only synthetic names in isolated in-memory case records."""
+"""Only synthetic names in isolated in-memory records."""
 
-from app.database.models import Case, now
+from datetime import date
+
+from app.database.models import Case, Patient, now
 from app.privacy.db_names import load_names, mask_names
 
 
-def test_load_names_reads_only_explicit_name_fields_without_flushing(sessions):
+def test_load_names_reads_only_patient_directory_without_flushing(sessions):
     with sessions() as db:
         db.add(Case(provider_id="demo", deadline_at=now(), extracted={
-            "member_id": {"value": "SYN-MEMBER-123"},
-            "service": {"name": "Lumbar MRI"},
-            "notes": "Synthetic free text",
+            "patient_name": {"value": "Other Person"}, "provider": {"name": "Other Clinic"},
         }))
         db.flush()
+        patient = Patient(id="p", first_name="花子", last_name="田中",
+                          birth_date=date(1980, 1, 1), gender="F")
+        db.add(patient)
         assert load_names(db) == ()
-
-        case = Case(provider_id="demo", deadline_at=now(), extracted={
-            "patient_name": {"value": "  Ｃasey Example ", "source": "portal"},
-            "memberName": "Casey Example",
-            "provider": {"name": "試験　太郎", "id": "SYN-PROVIDER-123"},
-            "first_name": {"value": None},
-            "last_name": "  ",
-        })
-        db.add(case)
-        assert load_names(db) == ()
-        assert case in db.new
+        assert patient in db.new
         db.flush()
-        assert load_names(db) == ("Casey Example", "試験 太郎")
-        case.extracted = {}
-        db.flush()
-        assert load_names(db) == ()
+        names = load_names(db)
+        assert mask_names("田中花子の案件", names) == "[redacted]の案件"
+        assert mask_names("Other Person at Other Clinic", names) == "Other Person at Other Clinic"
 
 
 def test_mask_names_preserves_boundaries_and_masks_overlapping_names():

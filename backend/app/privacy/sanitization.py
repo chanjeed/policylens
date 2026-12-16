@@ -8,7 +8,19 @@ from typing import Any
 
 from app.privacy.identifiers import corpus_name_pattern, known_identifiers
 
+_JP_DASH = r"[-‐‑–—―−ー]"
+_JP_PHONE = re.compile(
+    rf"(?<![a-zA-Z0-9])0(?:[5789]0{_JP_DASH}\d{{4}}{_JP_DASH}\d{{4}}"
+    rf"|[1-9]{_JP_DASH}\d{{4}}{_JP_DASH}\d{{4}}"
+    rf"|[1-9]\d{_JP_DASH}\d{{3}}{_JP_DASH}\d{{4}}"
+    rf"|[1-9]\d{{2}}{_JP_DASH}\d{{2}}{_JP_DASH}\d{{4}}"
+    rf"|[1-9]\d{{3}}{_JP_DASH}\d{_JP_DASH}\d{{4}}"
+    rf"|(?:120|570|990){_JP_DASH}\d{{3}}{_JP_DASH}\d{{3}}"
+    rf"|800{_JP_DASH}\d{{3}}{_JP_DASH}\d{{4}})(?![a-zA-Z0-9])"
+)
+
 STRUCTURED_CONTACTS = (
+    _JP_PHONE,
     re.compile(r"\b[^\W_][\w.+%-]*@[\w.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b[0-9a-f]{8}[-– ][0-9a-f]{4}[-– ][0-9a-f]{4}[-– ][0-9a-f]{4}[-– ][0-9a-f]{12}\b", re.I),
     re.compile(r"\b\d{3}[- .]\d{2}[- .]\d{4}\b"),
@@ -146,19 +158,15 @@ def mask_copilot_text(
     text: str, names: tuple[str, ...], identifiers: Iterable[str] = (),
     reference_date: str | date | None = None,
 ) -> str:
-    """Mask directory names first. Nonblank text must pass local entity detection."""
+    """Match patient directory names and retain structured privacy controls."""
     from app.libs.ai.model_client import AnalysisUnavailable
     from app.privacy.db_names import mask_names
-    from app.privacy.local_ner import mask_entities
 
     masked = mask_names(text, names)
     clean = _mask_fields(masked, identifiers, reference_date, None, STRUCTURED_CONTACTS)
-    if not clean.strip():
-        return clean
-    protected = mask_entities(clean)
-    if not isinstance(protected, str) or not protected.strip():
-        raise AnalysisUnavailable("Copilot entity check failed.")
-    return protected
+    if len(clean.encode()) > 6000 or "<|" in clean or "\x00" in clean:
+        raise AnalysisUnavailable("Invalid Copilot input.")
+    return clean
 
 
 def sanitize_text(

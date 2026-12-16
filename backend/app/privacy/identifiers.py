@@ -22,7 +22,7 @@ def dataset_root() -> Path:
     return Path(os.environ.get("POLICYLENS_DATASET_ROOT", str(ROOT / "dataset")))
 
 
-def known_identifiers(*values: Any) -> tuple[str, ...]:
+def known_identifiers(*values: Any, include_names: bool = True) -> tuple[str, ...]:
     """Mask longer identifiers first so a partial match cannot expose the suffix."""
     output = set()
 
@@ -30,6 +30,8 @@ def known_identifiers(*values: Any) -> tuple[str, ...]:
         if isinstance(value, Mapping):
             for key, item in value.items():
                 token = re.sub(r"[^a-z]", "", str(key).lower())
+                if not include_names and token.endswith("name"):
+                    continue
                 matched = token in IDENTIFIER_KEYS or (direct and token in {"value", "id", "name"})
                 collect(item, direct=matched)
         elif isinstance(value, (list, tuple, set)):

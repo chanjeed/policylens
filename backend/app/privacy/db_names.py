@@ -1,17 +1,11 @@
-"""Request-local masking of directory names and explicit case intake fields."""
+"""Request-local masking of patient directory names."""
 
 import unicodedata
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.database.models import Case, Patient
-
-
-_NAME_FIELDS = (
-    "patient_name", "member_name", "provider_name", "full_name", "first_name", "last_name",
-    "patientName", "memberName", "providerName", "fullName", "firstName", "lastName",
-)
+from app.database.models import Patient
 
 
 def _normalize(value: str) -> str:
@@ -21,22 +15,15 @@ def _normalize(value: str) -> str:
 
 def load_names(db: Session) -> tuple[str, ...]:
     """Read only name fields. Normal ID-only intake may yield no names."""
-    fields = [Case.extracted[key] for key in _NAME_FIELDS]
-    fields.extend(Case.extracted[key]["name"] for key in ("patient", "member", "provider"))
-    statement = select(*fields).execution_options(autoflush=False, yield_per=256)
     names = set()
     directory = select(Patient.first_name, Patient.last_name).execution_options(autoflush=False)
     for first, last in db.execute(directory):
+        first, last = _normalize(first).strip(), _normalize(last).strip()
         # Synthea adds numeric suffixes to names. Match both spellings, but
         # avoid treating every isolated first name as a known identity.
         for given, family in ((first, last), (first.rstrip("0123456789"), last.rstrip("0123456789"))):
             if given and family:
-                names.update((f"{given} {family}", f"{family}, {given}"))
-    for row in db.execute(statement):
-        for field in row:
-            value = field.get("value") if isinstance(field, dict) else field
-            if isinstance(value, str) and (name := _normalize(value).strip()):
-                names.add(name)
+                names.update((f"{given} {family}", f"{family}, {given}", f"{family} {given}"))
     return tuple(sorted(names, key=lambda name: (-len(name), name)))
 
 
