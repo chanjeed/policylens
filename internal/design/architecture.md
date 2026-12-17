@@ -6,7 +6,7 @@ See the [business design](business.md#policylens-business-design) for workflows,
 
 The [multi-agent proposal](ai-design.md#proposed-multi-agent-design-for-policylens) addresses assignment requirement 2. Python coordinates five roles and asks the policy and clinical agents to revisit only unknown criteria. The current prototype uses a single analysis workflow.
 
-This proposal covers prior authorization for US health insurers. The queue and case details take users from receipt to reviewer signature. **The UI uses Next.js and TypeScript. FastAPI, a separate worker and PostgreSQL jobs handle asynchronous processing. Tesseract is a replaceable OCR engine. Production policy search depends on a comparison of PostgreSQL and BM25.** The AI workflow, model environment and deployment scope remain under consideration. Confirm approval authority, deadline exceptions and production model hosting with the customer. Performance figures below are assignment targets or design estimates. [Assignment](../../AI-Powered_Prior_Authorization_Copilot.pdf)
+This proposal covers prior authorization for US health insurers. The queue and case details take users from receipt to reviewer signature. **The UI uses Next.js and TypeScript. FastAPI, a separate worker and PostgreSQL jobs handle asynchronous processing. Tesseract is a replaceable OCR engine. For production we propose OpenSearch hybrid search, durable Python workflows and a private model endpoint. Confirm approval authority, deadline exceptions and production model hosting with the customer. Performance figures below are assignment targets or design estimates. [Assignment](../../AI-Powered_Prior_Authorization_Copilot.pdf)
 
 ## 1. Recommended architecture
 
@@ -25,7 +25,7 @@ flowchart LR
     end
     subgraph M["Masked data processing"]
       AI["Worker analysis and Copilot"]
-      SEARCH["Policy search adapter<br/>Compare PostgreSQL and BM25"]
+      SEARCH["Policy search adapter<br/>Python BM25 and pgvector"]
       MODEL["Restricted model endpoint<br/>Proposed dedicated production environment"]
     end
     IN --> API
@@ -75,17 +75,7 @@ The API exposes intake, case listing and status, criteria analysis, chat and fin
 
 ## 3. Key architecture decisions and options
 
-| ADR | Decision and rationale | Trade-offs and reasons to revisit |
-| --- | --- | --- |
-| 1. Deployment boundaries | Start with a modular monolith and separate worker after considering microservices. Keep case finalization and auditing in one transaction while scaling OCR and AI independently of the API. | Use each module's public operations to limit coupling through the shared schema. Consider splitting services when team ownership or measured bottlenecks become distinct. |
-| 2. Job delivery | Adopted. A worker process separate from FastAPI runs durable PostgreSQL jobs. Commit receipt and scheduling together, use leases and bounded retries, and make result writes idempotent by case, job type and document version. | Polling and review queries share a database. Measure queue time, lock waits and pool utilization. If moving to an external queue, use a transactional outbox between database updates and delivery. |
-| 3. Search | Select through comparison. Share service code, line of business and applicability filters and test native PostgreSQL lexical ranking against BM25. | PostgreSQL consolidates storage and updates. BM25 adjusts ranking for rare terms and document length. OpenSearch adds a service and index synchronization. Use the common evaluation criteria below to choose a production approach. |
-| 4. AI workflow | Specify the sequence of intake, matching and signature in Python. Start with a single analysis workflow and authorized read tools. Check output types, enumerated values and citation references. | Trial multiple agents using LangGraph or A2A within the analysis module when a hypothesis and comparative test address resolution of deferred decisions. Keep state transitions and authorization independent of the model. |
-| 5. Model connectivity | Centralize model calls in one adapter and record model, prompt and embedding versions. A private model environment is the leading production proposal. | Compare criteria agreement, citations, P95, cost and operational ownership. External services under a BAA require payer review of contracts and configuration. Restrict even LiteLLM routing to approved endpoints. |
-| 6. Frontend | Adopt Next.js and TypeScript. Align React, App Router and types with local conventions. | React with Vite offers a lightweight two-screen prototype. Test Next.js server and browser caching and exclude patient data responses from shared caches. |
-| 7. OCR | Use Tesseract in Docker for the prototype. Normalize page numbers, recognized text and OCR confidence metrics. | Degraded images and handwriting affect accuracy. Measure key field extraction on fax samples and refer low-confidence fields for human review. Recalibrate thresholds when changing engines because confidence metrics vary by engine. |
-| 8. Clinical evidence ranking | [MedCPT and reranking evaluation](../adr/0008-clinical-evidence.md). Make this selectable for synthetic case review. | Compare top-four coverage, rank and memory consumption. Evaluate independently before changing defaults. |
-| 9. Conditional nurse approval | [Signature conditions and future automated approval](../adr/0009-nurse-approval.md). Nurses may verify and approve standard-cost cases with evidence for every criterion and no outstanding issues. | Final decisions require human signature. System approval remains a future proposal. |
+See the [nine architecture decisions](../adr/README.md) for prototype scope, production recommendations, validation and migration plans.
 
 Next.js App Router provides built-in conventions for the queue, case details by ID, shared layouts and loading and error states. React with Vite requires assembling these with a router and other components. FastAPI owns authorization and business rules. The two-screen scope assumes no benefit from server-side rendering in the selection decision.
 
@@ -95,9 +85,9 @@ For either AI approach, verify matching from OCR output, insufficient evidence h
 
 **The UI uses Next.js and TypeScript.** Use consistent routes, shared layouts, loading states and error handling even if payer and provider views diverge. The workbench uses FastAPI's OpenAPI contract. FastAPI handles case-level access, signatures and auditing. Keep personal data responses out of shared caches and clear browser case data on sign-out or account switching.
 
-**Select the search engine through measurement.** The application scores BM25 in Python and uses pgvector for cosine similarity. If search shares the case database, measure its impact on concurrent intake and review. OpenSearch with BM25 and vector search makes medical vocabulary tuning and search load isolation easier. It adds work for policy synchronization, reindexing, version switching and continuity during outages. Verify the version and record count before publishing an index. Record the version used in each analysis. With either design, continue intake and deadline tracking during search outages and show analysis suspension and manual handling status in the workbench.
+**We propose OpenSearch hybrid search for production.** The application scores BM25 in Python and uses pgvector for cosine similarity. If search shares the case database, measure its impact on concurrent intake and review. OpenSearch with BM25 and vector search makes medical vocabulary tuning and search load isolation easier. It adds work for policy synchronization, reindexing, version switching and continuity during outages. Verify the version and record count before publishing an index. Record the version used in each analysis. With either design, continue intake and deadline tracking during search outages and show analysis suspension and manual handling status in the workbench.
 
-Hold policy and attachment versions, page segmentation, evaluation cases, metadata filters, embedding model, retrieval count and rank fusion method constant. Compare evidence-page Recall@k, citation faithfulness and criteria agreement. Measure search P95 under concurrent intake and review. Check indexing lag, rollback and intake continuity during outages. If both options meet the predefined quality and performance criteria, prefer the lower operational burden. Choose BM25 for production if quality gains or load isolation justify its overhead.
+Hold policy and attachment versions, page segmentation, evaluation cases, metadata filters, embedding model, retrieval count and rank fusion method constant. Compare evidence-page Recall@k, citation faithfulness and criteria agreement. Measure search P95 under concurrent intake and review. Check indexing lag, rollback and intake continuity during outages. If both options meet the predefined quality and performance criteria, prefer the lower operational burden. Revisit OpenSearch if quality gains or load isolation do not justify its overhead.
 
 Prototype candidates include the OpenAI API and a local model. The OpenAI API simplifies structured output experiments and setup but adds external traffic, usage charges and rate limits. A local model keeps inputs on the device but requires additional hardware and quality testing. Local Docker Compose is the preferred prototype environment. Consider a trial Azure Container Apps deployment based on available time and the value of testing cloud authentication and scaling.
 

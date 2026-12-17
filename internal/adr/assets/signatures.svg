@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 390" width="940" height="390" role="img" aria-labelledby="title desc">
+<title id="title">Who can sign a decision?</title><desc id="desc">Prototype  /  Every final decision requires a human signature.</desc>
+<rect width="940" height="390" rx="16" fill="#f4f7fc"/>
+<g font-family="Arial, sans-serif" fill="#142543" font-size="18">
+<text x="34" y="49" font-weight="bold" font-size="30">Who can sign a decision?</text>
+<text x="34" y="83" fill="#415575">Prototype  /  Every final decision requires a human signature.</text>
+<g transform="translate(34 152)"><rect width="870" height="43" fill="white"/>
+<text x="14" y="28">Full approval with all nurse checks satisfied</text><text x="580" y="28" text-anchor="middle" fill="#007368">Yes</text><text x="770" y="28" text-anchor="middle" fill="#007368">Yes</text></g>
+<g transform="translate(34 198)"><rect width="870" height="43" fill="#e8eef8"/>
+<text x="14" y="28">Partial approval or denial</text><text x="580" y="28" text-anchor="middle" fill="#75502b">No</text><text x="770" y="28" text-anchor="middle" fill="#007368">Yes</text></g>
+<g transform="translate(34 244)"><rect width="870" height="43" fill="white"/>
+<text x="14" y="28">Override of the AI recommendation</text><text x="580" y="28" text-anchor="middle" fill="#75502b">No</text><text x="770" y="28" text-anchor="middle" fill="#007368">Yes</text></g>
+<g transform="translate(34 290)"><rect width="870" height="43" fill="#e8eef8"/>
+<text x="14" y="28">High-cost case</text><text x="580" y="28" text-anchor="middle" fill="#75502b">No</text><text x="770" y="28" text-anchor="middle" fill="#007368">Yes</text></g>
+<g font-weight="bold"><text x="48" y="135">Decision</text><text x="614" y="135" text-anchor="middle">Nurse</text><text x="804" y="135" text-anchor="middle">Physician</text></g>
+<text x="34" y="366">Role eligibility alone is insufficient. The API checks the current case again at signature time.</text>
+</g></svg>

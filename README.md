@@ -6,7 +6,7 @@ PolicyLens helps health plan reviewers manage prior authorization deadlines and 
 - Review masked evidence and ask Copilot about missing records or cases at risk.
 - Record a signed decision and audit trail. Nurses can approve eligible cases. Denials, partial approvals and overrides require a physician.
 
-**Local prototype only.** Use synthetic cases and public or synthetic policies. Demo accounts are passwordless, eligibility and notice delivery are simulated, and fax intake uses files. Production identity and scaling are [design proposals](internal/design/production-plan.md).
+**Local prototype only.** Use synthetic cases and public or synthetic policies. Demo users select a username without a password. Eligibility and notice delivery are simulated, and fax intake uses files. Production identity and scaling are [design proposals](internal/design/production-plan.md).
 
 ## 1. Architecture
 
@@ -15,7 +15,7 @@ PolicyLens helps health plan reviewers manage prior authorization deadlines and 
 | Workbench | Next.js 16, React 19 and TypeScript, built with Node 22 |
 | API and worker | Python 3.12, FastAPI, Alembic, Poppler and Tesseract OCR |
 | Storage | PostgreSQL 16 with pgvector for published policy embeddings |
-| Local inference | Ollama for chat and embeddings |
+| Local inference | Ollama for chat, MedCPT for embeddings and clinical evidence reranking |
 
 The workbench proxies requests to the API. The API persists submissions in PostgreSQL. A worker processes documents, retrieves patient evidence for registered criteria and stores recommendations for human review.
 
@@ -25,6 +25,8 @@ See the [current architecture](docs/customer/03-architecture/architecture.md), [
 
 Use Docker with Compose v2, Make, Bash, OpenSSL and Python 3. Run commands from the repository root in the same shell unless indicated. Allow network access for image, package and model downloads. A previous local run used 12 GB allocated to Docker with one 7B model.
 
+With `POLICYLENS_DEMO_ACCOUNTS=1`, select a username and click **Sign in**. Anyone with access can choose any enabled account, including `systemadmin`. Keep the UI and API bound to loopback. Sign out to switch users. Disabling the flag disables demo login. Stored password hashes are preserved.
+
 For a **new database volume only**, generate a password and retain it securely for subsequent sessions. For an existing volume, export the original value from your secret manager instead. No environment file is needed.
 
 ~~~sh
@@ -32,7 +34,11 @@ export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 24)"
 make setup
 ~~~
 
-Setup builds the API, worker and web images using the [backend](backend/Dockerfile) and [frontend](frontend/Dockerfile) build definitions, starts Ollama and downloads both default models. The demo uses bundled synthetic fixtures. Full dataset generation is optional.
+Setup downloads three pinned NCBI MedCPT checkpoints from Hugging Face (about 1.3 GB total), verifies weight SHA-256 checksums, builds the backend with the retrieval extra and builds the frontend. It starts Ollama and pulls the chat model. Run `make start` and then `make models` to check the running configuration. Choosing OpenAI changes generation only.
+
+Both plain Compose and Make use [MedCPT](ops/medcpt.compose.yaml) for API and worker. For offline model provisioning, copy the three verified directories (`medcpt-query`, `medcpt-article`, `medcpt-cross`, including each `revision` file) from an existing installation and run `python3 -B scripts/setup_medcpt.py --check`. See the [checkpoint list](internal/design/ai-design.md). Inference uses read-only mounts and never downloads checkpoints.
+
+For an existing Ollama-only installation, retain the database password and volume. Run `make medcpt` then `make restart` to rebuild. Allow published policies to reach ready on the new embedding profile before testing search. Setup reuses verified copies and stops on incompatible files. Set a fresh model directory to keep old copies intact.
 
 ## 3. Configuration
 
@@ -42,7 +48,7 @@ Setup builds the API, worker and web images using the [backend](backend/Dockerfi
 | `POLICYLENS_UI_PORT` | No | `3000` | Loopback workbench port |
 | `POLICYLENS_API_PORT` | No | `8000` | Loopback API port |
 | `POLICYLENS_CHAT_MODEL` | No | `qwen2.5:7b` | Ollama chat model |
-| `POLICYLENS_EMBED_MODEL` | No | `all-minilm` | Local embeddings |
+| `POLICYLENS_MODEL_DIR` | No | `.artifacts/retrieval-models` | Host parent of the three MedCPT directories. Export an absolute path for a custom location. |
 | `OPENAI_API_KEY` | Paid mode only | None | Supply through a secret manager |
 
 See [Compose settings](compose.yaml) for overrides. Provision custom models separately.
@@ -86,11 +92,15 @@ With the local stack running and the synthetic **SYN-001** policy published, cho
 | Command | When to use it |
 | --- | --- |
 | `make demo-seed-all` | Add any missing MRI cases and the TR-MRI training draft. Keep decisions, edits and publication status. |
-| `make demo-reset-all` | Start a fresh walkthrough. Recreate the four MRI cases with new deadlines and return TR-MRI to draft, including any missing items. |
+| `make demo-reset-all` | **Replaces ALL cases and deletes ALL policy editions except the eleven published DEMO-HEALTH synthetic policies SYN-001 through SYN-011.** This includes manually created, retired and other published editions. The four MRI cases use the current SYN-001 edition. |
 
-Both commands update the cases and training policy in one transaction. If either step fails, neither change is saved. Other cases and policy editions stay intact. After a reset, refresh the [workbench](http://localhost:3000/) and reopen the records from their lists because their internal IDs change.
+Full replacement resets the PA counter. The four cases receive `PA-0001042` through `PA-0001045`. The next new case receives `PA-0001046` regardless of channel. A retry or submission associated with an existing case keeps its number. The scoped `make demo-reset` preserves the counter and issues new numbers. Use `make demo-status` to check the current references. External IDs remain available for matching.
 
-As **Nurse reviewer** or **Physician reviewer**, open **MRI-1042** and find **Patient context** in the case overview. Check the age at receipt, gender and two prior decisions. Compare the previous MRI denial reason with the missing document in the current case. Review the current evidence independently. Run `make demo-seed` to add missing synthetic profiles and history to existing demo cases without resetting them.
+Use this reset only on the disposable demo stack. It verifies a backup of cases, policies and search chunks under `.artifacts/demo-backups/review.*/cases-and-policies.dump`. Restore only into an isolated database with the same schema and empty target tables. The reset stops on changes during backup, unfinished analysis or extraction, missing or ambiguous retained editions, and PDF or criteria mismatches. Cases and policies change in one transaction. Refresh the workbench after reset. Use `make demo-reset` to keep other cases and all policies.
+
+For a separate publication demo, upload [SYN-012_v1_Spinal_Fusion.pdf](docs/customer/05-demo/Live-5min/SYN-012_v1_Spinal_Fusion.pdf) as Synthetic. Verify the draft against the PDF, save, confirm and publish. The next full reset removes SYN-012 again. PA-0001044 has no retired edition to compare after this reset.
+
+As **Nurse reviewer** or **Physician reviewer**, open **PA-0001042** and find **Patient context** in the case overview. Check the age at receipt, gender and two prior decisions. Compare the previous MRI denial reason with the missing document in the current case. Review the current evidence independently. Run `make demo-seed` to add missing synthetic profiles and history to existing demo cases without resetting them.
 
 ### Reset only the review queue
 
@@ -98,12 +108,12 @@ With the local stack running and the synthetic **SYN-001** policy published, run
 
 | Reference | Demo account | What to show |
 | --- | --- | --- |
-| MRI-1042 | Nurse reviewer | Check the two-hour deadline and two met criteria. Draft a request for the missing conservative care summary. |
-| MRI-1043 | Second physician | Review the evidence and the first physician's approval. Sign independently. |
-| MRI-1044 | Physician reviewer | Inspect the applied policy. Compare the retired edition with the current one when available. |
-| MRI-1045 | Nurse reviewer | Check all three citations before approving. On older versions, switch to Physician reviewer to approve. |
+| PA-0001042 | Nurse reviewer | Check the two-hour deadline and two met criteria. Draft a request for the missing conservative care summary. |
+| PA-0001043 | Second physician | Review the evidence and the first physician's approval. Sign independently. |
+| PA-0001044 | Physician reviewer | Inspect the applied policy. Compare the retired edition with the current one when available. |
+| PA-0001045 | Nurse reviewer | Check all three citations before approving. On older versions, switch to Physician reviewer to approve. |
 
-The examples use synthetic PDFs and scripted findings. Setup starts no model calls or worker jobs. When an older edition has different criteria, its findings stay unclear. Without a retired version 1, MRI-1044 uses the published edition. Older API images may lack policy change alerts and re-analysis.
+The examples use synthetic PDFs and scripted findings. Setup starts no model calls or worker jobs. When an older edition has different criteria, its findings stay unclear. Without a retired version 1, PA-0001044 uses the published edition. Older API images may lack policy change alerts and re-analysis.
 
 - `make demo-status` shows the total case count, scenario states and feature limitations.
 - `make demo-seed` adds missing scenarios and keeps work in progress.
@@ -232,7 +242,7 @@ Compared with the assignment `AI-Powered_Prior_Authorization_Copilot.pdf` (pp. 4
 | `policy_chunks` | Edition/profile/ordinal key, page, body and embedding | Retrieve passages |
 | `jobs`, `analyses` | Each unique per case/document version. Job status, attempts, availability, lease expiry/token and error code. Results add extracted fields, gaps, flags, pages, model calls and policy snapshot. Internal `manual_review` maps to `pend_for_review`. | Retry processing and preserve evidence |
 | `decisions` | One per case/version/reviewer. `reviewer_id`, `reviewer_role`, `outcome`, `reason`, `created_at`, `confirmed`, `feedback_code`, optional `analysis_id`, `signed_recommendation` | Separate signatures from recommendations |
-| `reviewer_notes`, `audit_events`, `api_auth_state` | Case notes by account/role, actor ID/role, action, case, outcome, details, account generation and disabled flag | Trace activity and revoke sessions |
+| `reviewer_notes`, `audit_events`, `users`, `api_auth_state` | Case notes by account/role, actor ID/role, action, case, outcome, details, account generation and disabled flag | Trace activity and revoke sessions |
 | `patients`, `historical_decisions` | First/last name, birth date, gender and patient-linked service code/name, decision, reason and date | Display history |
 | `quality_runs`, `feedback_candidates` | Evaluation time, summary, baseline run and comparison. One candidate per decision, selected/dismissed/accepted status, unique synthetic ID and fixture digest required on acceptance. | Track evaluation changes |
 
@@ -242,7 +252,7 @@ Share only [customer materials](docs/customer/) externally. The remaining engine
 
 | Document | Description |
 | --- | --- |
-| [Presentation](docs/customer/01-presentation/PolicyLens_Presentation.pdf) · [Business case](docs/customer/02-business/business.md) · [User guide](docs/customer/04-user-guide/PolicyLens_User_Manual.pdf) | Walkthrough and illustrated workflows |
+| [Presentation](docs/customer/01-presentation/PolicyLens_EN.pdf) · [Business case](docs/customer/02-business/business.md) · [User guide](docs/customer/04-user-guide/PolicyLens_User_Manual.pdf) | Walkthrough and illustrated workflows |
 | [AI design](docs/customer/03-architecture/ai-design.md) · [Security](docs/customer/03-architecture/security.md) · [Production proposal](docs/customer/03-architecture/production.md) | Evidence review, privacy and proposed deployment |
 | [Architecture and ADRs](internal/design/architecture.md) · [Clinical evidence ADR](internal/adr/0008-clinical-evidence.md) | Design choices and trade-offs |
 | [Backend](docs/backend/README.md) · [API reference](internal/engineering/api-endpoints.md) | Implementation and interfaces |

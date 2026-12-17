@@ -140,6 +140,8 @@ Edition details include `index_status` (inactive / queued / building / retrying 
 
 All endpoints require authentication. `{case_id}` is the intake response `id` and `{document_id}` is the document `id`. Both are UUIDs. Bodies use JSON unless otherwise specified.
 
+Case summaries, details and JSON/FAX receipts return a read-only `case_number` such as `PA-0001046`. FHIR ClaimResponse carries it in `identifier[0].value`. Links and API paths still use the case UUID. Provider references stay in `external_id`. Intake details include `duplicate_case_numbers`, keyed by the UUIDs in `duplicate_candidates`.
+
 | Method | Path | Success | Provider | Intake | Nurse | Physician | Purpose |
 |---|---|---|:---:|:---:|:---:|:---:|---|
 | POST | `/api/document-requirements` | 200 | ○ | ○ | × | × | Look up required document types by plan and service before submission |
@@ -255,6 +257,7 @@ The following `POST /api/intakes/json` body tests intake without attachments. To
 - `urgency` is `standard` (default, 168 hours) or `expedited` (72 hours). Deadlines run from first receipt.
 - `diagnosis_codes` accepts up to 30 entries. `documents` accepts up to four objects with `filename` and a Base64-encoded PDF in `content_base64`. The decoded limit is 40 MiB per file.
 - `estimated_cost` is an integer from 0 to 10,000,000 used to determine whether a second review is required. See [request definitions](../../backend/app/schemas/__init__.py) for other constraints.
+- Case detail returns the submitted USD estimate to the provider and the higher of the submitted and configured amounts to staff. Unknown estimates are null. For open cases requiring two signatures, staff also receive `second_review.threshold` in USD and `second_review.reason` (`high_cost` or `first_signature`).
 
 ### Fax submissions
 
@@ -300,7 +303,7 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 Use `document_version` and `applied_policy.record_id` from case details to fetch the policy PDF. If the edition used in analysis cannot be verified, `applied_policy` is null. Each criterion's `policy_page` and `supporting_policy_pages` refer to the policy PDF. See `citation.page` for the clinical document page.
 
 - **Review and requests.** Suggest `attachments` only if attachments are missing and no documents have been submitted. Review unreadable submissions, unverified intake fields and applicable policies internally. Both suggestion lists clear after finalization or withdrawal. Viewing drafts sends no notifications.
-- **Corrections.** Intake can send `{"urgency":"expedited"}` to `PATCH /api/cases/{case_id}/intake-fields`. Other editable fields are `member_id`, `provider_npi`, `service_code`, `service_date` and `diagnosis_codes`. The response includes updated case details. Expedited requests cannot revert to standard.
+- **Corrections.** Intake can send `{"plan_id":"DEMO-HEALTH"}` to `PATCH /api/cases/{case_id}/intake-fields`. A changed plan (1–64 characters after trimming) clears the previous policy ID, queues analysis with the new plan and records the field name and document version in the audit log. Other editable fields are `member_id`, `provider_npi`, `service_code`, `service_date`, `urgency` and `diagnosis_codes`. The response includes updated case details. Expedited requests cannot revert to standard.
 - **Additional documents.** Send one PDF as `file` in `multipart/form-data` to `POST /api/cases/{case_id}/documents`. The response `id` identifies the document. Identical content returns the existing document ID and version.
 - **Reanalysis.** Intake changes or new documents increment the case `document_version` and queue another analysis. Earlier results do not apply to the current version. Retrieve the latest version from case details before submitting a decision.
 - **Intake fax verification.** Off by default. With `POLICYLENS_DEMO_ACCOUNTS=1` and `POLICYLENS_DEMO_FAX_PREVIEW=1` in a synthetic demo, intake staff see `documents[].fax_preview=true` for faxes on open cases. Supported fields are `service_code`, `diagnosis_codes` (single) and `urgency`. The server returns only an image of the value after verifying the current extraction source and OCR label, value, location and confidence. Page previews have been retired. Unauthorized access or unsupported fields return 403, unrelated cases or attachments 404, version changes during processing 409, unsafe previews 422 and unavailable conversion 503. The audit event is `intake_fax_field`. Disable this feature wherever real data is present.

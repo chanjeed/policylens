@@ -9,7 +9,9 @@ This demo assumes synthetic data. Masking tests cannot guarantee anonymity for a
 
 ## Who can see what?
 
-[`authenticate()`](../../backend/app/services/auth.py#L111) checks session signature, expiration and revocation. After case access checks, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L80) requires `view_case_ids` for Member ID and Provider ID. Nurses and physicians have this permission. [`download_original()`](../../backend/app/routers/documents.py#L133) separately requires `unmask`, granted only to physicians.
+With `POLICYLENS_DEMO_ACCOUNTS=1`, `GET /api/demo-usernames` lists enabled usernames and `POST /api/session` accepts a username alone. Anyone with access can assume any active role, including system administrator. Keep both services on loopback with synthetic data only. Explicitly supplied passwords are verified. Disabling demo mode hides the list and rejects demo sessions. The [user directory](er-diagram.md) supplies roles and provider scope on each request.
+
+[`authenticate()`](../../backend/app/services/auth.py#L160) checks session signature, expiration and revocation. After case access checks, [`case_identifiers()`](../../backend/app/routers/case_intake.py#L80) requires `view_case_ids` for Member ID and Provider ID. Nurses and physicians have this permission. [`download_original()`](../../backend/app/routers/documents.py#L133) separately requires `unmask`, granted only to physicians.
 
 ## Tracing a final decision
 

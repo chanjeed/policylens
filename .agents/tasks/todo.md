@@ -1,5 +1,345 @@
 # PolicyLens の実装
 
+## Overview estimated cost
+
+判定ルールと同じ金額を詳細APIから表示する。未確認金額を区別し、二次審査の閾値と理由は該当時のみ示す。判定自体やDBは変更しない。
+
+- [x] 閾値境界、未設定、役割、型検査、画面、英語ガイドとPDFを確認。
+
+### Review
+
+pytest 661件成功、OllamaとMedicare資料に依存する2件をスキップ。型検査と差分検査成功。API・画面の更新後、Second physicianで4件の金額と1043のみ閾値表示、Providerで1043の申請額のみを確認。英語PDFは3ページ。DB初期化・AI呼び出しなし。
+
+## PA-0001043 History
+
+監査イベントの状態を保持し、同じ案件の判定IDから初回の判定結果を審査担当者に表示する。既存DB・最終判定は変更しない。
+
+- [x] 初回判定と未確定状態の両立、権限、型検査、画面と英語手順書を検証する。
+
+### Review
+
+関連18件、型検査、差分検査成功。APIと画面を再起動し、Second physicianでPA-0001043のHistoryにFirst decision · Approvedを確認。英語PDFは3ページ。リセット・判定変更なし。
+
+## AI draft demo
+
+デモ有効時に初版の合成解析とシステム監査記録を照合し、既存の規程・根拠判定と生成時の再検証を維持する。実DBのリセット、外部推論は行わない。
+
+- [x] 隔離環境で全置換後の候補、生成API、通常案件の除外を確認。
+- [x] 英語ガイドとPDF、型検査、再ビルド後の画面で生成ボタンまで確認。
+
+### Review
+
+全置換2回と生成API（モデル応答のみ代替）を含む37件成功。型検査・差分検査成功。英語PDFは3ページ。APIと画面のみ再起動し、NurseのPA-0001042で候補選択後に生成ボタンが有効になることを確認。実DBリセット、実モデル生成、保存、送信は未実施。
+
+## PA 案件番号 (2026-12-17)
+
+### Purpose and decisions
+
+受付経路を問わず案件を PA- と7桁で識別する。外部番号・UUID・既存リンクは維持する。backend/app/database/models/cases.py に採番用の1行と一意な数値列を追加。新規INSERTと同じ取引で原子的に採番してロールバックや再送による消費を避ける。0018で既存デモを監査記録から特定し1042〜1045、残りは受付順で移行する。
+
+### Progress
+
+- [x] 既存DBは0017、監査記録のある4件。バックアップ後の移行と再起動のみ承認済み。実DBの全リセットはしない。
+- [x] API・画面・Copilot・デモ初期化・英語手順書を更新し、全置換時のみ採番も先頭に戻す。
+- [x] 隔離DBで移行、競合、再送、再初期化を検証。frontendでpnpm typecheckとブラウザ確認を行う。
+- [x] バックアップ後にデモ環境の移行・再起動を行い既存UUIDと4番号を照合する。
+
+### Review
+
+バックアップ復元先で移行と全置換を検証。隔離PostgreSQLで20件の並行採番、全置換後の1046を確認。稼働DBは0018、4件のUUIDと外部番号は移行前と一致。demo-status、画面検索と詳細、型検査、ブラウザテスト5本、Compose振り分け、差分チェック成功。pytest 656件成功、OllamaとMedicare資料が必要な2件はスキップ。稼働DBでは全置換なし。
+
+### Recovery
+
+移行はトランザクション単位。移行前にDBをバックアップし、必要時は別DBに復元して旧イメージで検証する。発行番号を破棄するダウングレードは行わない。
+
+## SYN-012 公開実演とデモ初期化 (2026-12-17)
+
+### Purpose and plan
+
+公開済みSYN-001〜011を保持し、SYN-012を新規公開できるようにする。scripts/review_demo.sh で案件と規程を退避し、scripts/review_demo.py で更新競合を検出。scripts/policy_demo.py で11件のPDFと審査条件を照合後、残りの版を削除し同じトランザクションで4案件を作る。
+
+### Progress and validation
+
+- [x] SYN-012の既存案件・解析との紐づきは0件。隔離APIで配布PDFの受付、手動保存と公開を検証した。
+- [x] 初期化とバックアップを実装。backend で .venv/bin/python -m pytest -q tests/test_review_demo.py tests/test_policy_demo.py を実施。繰り返しとロールバックを確認した。
+- [x] 5案件・30規程を再確認し、承認済みの make demo-reset-all を実行した。
+
+### Review
+
+14テスト、シェル構文・経路、差分、手順書の2ページ構成とFAXページ一致を確認。実DBは公開済み11件、全4案件がSYN-001を参照、SYN-012の残存0件。review.5sP6CXVL/cases-and-policies.dump の11テーブルを確認。復元と外部AI抽出は未実施。
+
+### Recovery
+
+失敗時はDB変更をロールバックする。実行後の復元には .artifacts/demo-backups/ のアーカイブを同一スキーマの隔離DBで検証して使用する。
+
+## FAX Plan ID 自動反映 (2026-12-17)
+
+### Purpose and plan
+
+FAXのPlan IDを初回から検索と保存に使う。backend/app/services/analysis/intake.py で明記された値を集め、pipeline.py で対象規程を絞る前に評価する。backend/app/workers/case_analysis.py の既存の確定処理で案件に保存する。手入力済みは保持し、判読が不確かな場合は確定せず受付担当者の確認に回す。DB移行は不要。
+
+### Progress and validation
+
+- [x] 非既定プラン・手入力優先・信頼度・矛盾を実装し、表示と手順を更新。
+- [x] 隔離環境で pytest と実PDFのOCRを実行し、抽出・初回検索・保存を確認。
+
+### Review
+
+関連413件、型検査、Playwright、差分検査、英語手順書2ページの検証に成功。隔離APIで fax-light.pdf を処理し、DEMO-HEALTH（0.905）、SYN-001、案件保存とAPI表示を確認した。待機ジョブなしを確認後、承認済みのAPI・worker・frontendを再構築し、稼働中のOCRとモック画面を再検証した。既存案件の再処理と有料AIの呼び出しは行っていない。
+
+## Intake の Plan ID 修正 (2026-12-17)
+
+### Purpose and plan
+
+Intake Coordinator が既存案件の Correct intake fields で確認済みのプランを保存できるようにする。frontend/components/organisms/case-actions.tsx の編集対象に追加し、backend/app/presenters/fields.py で登録済みの値を既存のマスキング経由で表示する。backend/app/schemas/intakes.py と services/cases/intake_records.py で PATCH /api/cases/{case_id}/intake-fields に plan_id を許可。実変更時だけ旧 policy_id を解除し、既存の版更新・再審査・監査を利用する。DB移行は不要。
+
+### Progress and decisions
+
+- [x] 既定プランは検索専用。未登録時の入力欄は空欄とする。同値の送信では再審査しない。
+- [x] UI・API・利用者ガイドと契約テストを更新した。
+- [x] backend で .venv/bin/python -m pytest -q tests/services/policies/test_policy_diagnostic.py、frontend で pnpm typecheck とローカルの node tests/review-assistance.mjs を実施。別プランでの再検索、権限、監査、画面再表示を検証した。
+
+### Review
+
+対象13件成功。ホストにTesseractがなく実OCRテストが失敗したため、ネットワークを無効にしたDockerで関連230件の成功を確認。型チェック、Playwright、差分検査成功。Bruno CLIは未導入のため未実行。承認後にAPIとフロントエンドだけを再構築・再起動し、両サービスの正常性とAPIスキーマ、配信中の画面をモックデータで確認した。実案件は未変更。
+
+### Recovery
+
+テストは隔離DBとモック画面で反復する。実案件の変更は行わない。誤入力は正しい値で再修正し、監査履歴を保持する。
+
+## 5分デモの初期状態 (2026-12-17)
+
+- [x] 全ケース置換と同時に未公開の管理対象TR-MRIと配布PDFの登録だけを削除し、下書きを作らない。
+- [x] 保持対象・処理中・ロールバックを隔離テストで確認し、手順書の5分間の進行とPDFを確認する。
+
+### Review
+
+関連pytest 14件、シェル構文・ルーティング、差分検査、配布PDFのハッシュ一致、英語版手順書の1ページ出力を確認。実DBでのリセットと通し実演は未実施。
+
+## demo-reset-all (2026-12-17)
+
+- [x] 既存のバックアップ検証を共有し、件数指定なしで全ケースをデモ4件に置換する。TR-MRI初期化も同一トランザクションで行う。
+- [x] 実DBを変更せず、追加ケース削除、失敗時のロールバック、シェルの分岐を確認する。
+
+### Review
+
+pytest 9件、シェル構文、Composeルーティング、模擬Dockerでの0件・13件とバックアップ検証失敗時の停止を確認。実DBでの置換は未実施。
+
+## DeepEval threshold diagnostics (2026-12-17)
+
+Goal: show pass rates and counts per criterion without changing the release gate.
+Means cannot recover counts. Persist only aggregate score distributions alongside
+the existing means. A nullable JSON column preserves existing history.
+
+- [x] Check migration on isolated data, child scoring and aggregate persistence.
+- [x] Verify boundaries, old history, types and UI with offline fixtures.
+
+Review: job/release tests (13), offline runner (9), then jobs and quality history
+including SQLite migration (12, overlapping) passed. Typecheck and operations.mjs
+passed with mock responses. No live DB migration or paid calls. Older code ignores
+the added column. The user selected adjustable thresholds starting at 50%.
+
+## DeepEval contextual relevancy (2026-12-17)
+
+Use the installed DeepEval metric and existing JSON means. Preserve the release
+gate and old history. No migration or paid requests are needed for tests.
+
+- [x] Verify five metrics through the offline scorer and weighted job storage.
+- [x] Check new results and N/A for legacy history in the browser and typecheck.
+
+Review: 13 job/release tests and 9 offline runner tests passed with separate
+API and DeepEval 3.9.9 environments. Typecheck and operations.mjs passed with
+mocked responses. No paid evaluation was run.
+
+## Retrieval comparison (2026-12-17)
+
+Compare four methods on the same top-five synthetic questions. Keep model
+inference offline so the API needs no torch installation or model downloads.
+
+- [x] Generate a dated snapshot with warmed median latency and model revisions.
+- [x] Verify the admin response, score consistency, typecheck and browser table.
+
+Review: 60 questions measured locally. 31 backend tests, pnpm typecheck and
+operations.mjs with mock API passed. From the repo root, run
+`PYTHONPATH=backend HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 .artifacts/retrieval-env/bin/python -B -m evals.compare_retrieval`
+after ranking changes. Review the JSON for backend/evals/retrieval_comparison.json
+and restart the API to refresh the cached snapshot.
+
+## Retrieval Quality (2026-12-17)
+
+Goal and decision: show five BM25 top-five metrics in Operations → AI Quality.
+The CLI uses four pages. Keep its output unchanged and use the fixed synthetic
+chart questions independently of run history. Skip questions without gold pages.
+
+- [x] Score ranked pages and expose aggregate means via an admin-only GET.
+- [x] Render counts and scores. Verify rank cutoffs, access, UI and types.
+
+Review: 31 tests passed in tests/retrieval and tests/test_quality_history.py.
+Local BM25 scored 60 questions and excluded 12. pnpm typecheck and the
+operations.mjs browser test with mocked API responses passed.
+Repeated reads require no migration, model call or stored data.
+
+## DeepEval first-batch failure (2026-12-17)
+
+The 05:50 UTC run failed in the scorer. Child stderr was discarded, so the
+original provider error is unknown. Align Luna with the Core Responses API
+and log only error type and HTTP status. Exercise all metrics against a mocked
+HTTP transport, check the rebuilt API and preserve the failed run without replay.
+
+### Review
+Both pip checks passed. Twelve API tests and three isolated scorer tests passed,
+including the four real metrics using mocked HTTP. Recreated only the API.
+Healthy with gpt-6-luna, no local blocker, original failed 0/200 history retained.
+No live evaluation or retry. Provider compatibility remains unverified.
+
+## Isolate DeepEval (2026-12-17)
+
+### Purpose and decision
+Keep retrieval and evaluation on their pinned versions despite incompatible Click requirements.
+Build a separate scoring venv in the evaluation image. Pass batches as JSON via stdin and
+return validated scores via stdout. Keep provider confirmation and progress in the API.
+
+### Progress and validation
+- [x] Build the opt-in API, check both environments with pip check and test offline scoring.
+- [x] Recreate only the API, check readiness and retrieve model metadata without generation.
+
+### Review
+Both pip checks passed. Offline API and runner tests passed 11 checks. The two metric
+tests skipped in the API interpreter passed in the scorer venv with mocked measurements.
+OpenAI returned 404 for gpt-4.1-mini and confirmed gpt-6-luna. The user approved
+gpt-6-luna for both roles. The API is healthy with no blocker and zero runs.
+Use DEEPEVAL=1 for the local Make opt-in. Paid scoring remains untested.
+
+Rollback by rebuilding with the retrieval overlay alone and recreating the API. No schema changes.
+
+## DeepEval in System Admin (2026-12-16)
+
+### Purpose and context
+
+System Admin users need to start a paid Core review and revisit its scores on AI Quality.
+The existing backend/evals/medcpt_review.py CLI changes process settings and returns results only at completion.
+
+### Progress
+
+- [x] Isolate scoring, persist per-case progress and restrict the API to systemadmin.
+- [x] Add the panel, confirm both models and check history, errors and concurrency.
+
+### Decision log and plan
+
+On 2026-12-16 the user selected a dedicated Alembic table and server models with per-run confirmation.
+Add DeepEvalRun in backend/app/database/models/quality.py. In backend/app/services/deepeval_jobs.py
+launch a separate process and save only numeric aggregates. Expose GET and POST at
+/api/operations/quality/deepeval in backend/app/routers/operations.py. Poll it from
+frontend/components/organisms/deepeval-panel.tsx within ai-quality.tsx.
+
+### Validation and recovery
+
+Run python -m pytest tests/test_deepeval_jobs.py in backend with mocked paid calls.
+Expect 403 for other roles, 409 on duplicate or stale confirmation, and four scores after completion.
+Run pnpm typecheck in frontend. Check migration on disposable SQLite only.
+The single-process demo must mark interrupted runs failed and never automatically replay paid calls.
+Roll back code with the table retained to preserve history. Leave live DB and credentials untouched.
+
+### Review
+
+The only extra hashed file since the original release was Training-MRI.pdf.
+The user approved retaining the original digest and adding a second exact collection digest.
+Both collections passed and a changed PDF failed verification as expected.
+221 targeted tests passed. Full host tests had 778 passes, one Ollama skip and three
+OCR failures without Tesseract. All three passed in the offline Docker rerun (24 passed).
+Typecheck, production build, mocked operations browser flow, Compose validation and
+SQLite migration round trip passed. No provider calls or live migration.
+
+## MedCPT review evaluation
+
+- [x] Run the existing synthetic review workflow from the evaluation CLI only.
+- [x] Verify ranked masked evidence and validated criterion answers with offline generation.
+- [x] Check release verification before paid execution and preserve the chart QA baseline.
+
+### Review
+
+Local MedCPT processed 20 Core PDFs and 60 criteria with empty selections.
+70 targeted tests passed including mocked inference and release rejection.
+The existing release digest mismatch still blocks paid evaluation.
+
+## DeepEval synthetic RAG MVP
+
+- [x] Verify ranked context, reference evidence and four scores offline without paid calls.
+
+### Review
+
+60 eligible questions. Four real metric constructors with mocked scoring.
+34 tests passed. The release fixture digest mismatch also reproduced without
+DeepEval. No release pin changes or paid calls.
+
+## Username selection for the local demo (2026-12-16)
+
+The approved demo permits anyone with access to choose any active role. Keep the loopback-only bindings. Add a username-only directory and login under POLICYLENS_DEMO_ACCOUNTS=1. Preserve hashes and authenticated directory access. Update selectors and demo clients.
+
+- [x] Test enabled, disabled, revoked and unknown users, then build offline.
+- [x] Update the running API and frontend and verify all seven identities in isolated browser sessions.
+
+### Review
+
+All 19 targeted Docker tests passed. Frontend typecheck, build and mocked login and assignment checks passed. Each of seven live Chromium sessions showed all seven usernames, no password field, a username-only POST and a matching session ID and role. Updated the existing API container in place and recreated the frontend using the offline image. Database revision 0015 is unchanged.
+
+Recovery uses the credential-login images and matching API sources. No database migration or password reset is required.
+
+## Username and password login (2026-12-16)
+
+### Plan and acceptance
+
+Replace account-only sign-in with username and Argon2id verification in backend/app/services/auth.py. Keep account stable for domain references. Update frontend sign-in, API clients, schema and English ER diagram. Test valid and invalid requests, old cookies, disabled users, and migration from 0014. Deploy only to the local PolicyLens project and check all seven sessions without logging credentials.
+
+### Progress
+
+- [x] Identify the active project, existing hashing library and session consumers.
+- [x] Run isolated tests, typecheck, build and check the ER diagram.
+- [x] Apply 0015, verify seven accounts and reject legacy login.
+
+### Review
+
+Live local PostgreSQL is at 0015. Seven independent Chromium sessions verified matching identities and roles via the running UI. Legacy POST returned 422, invalid credentials and anonymous directory requests returned 401. ORM comparison covered 17 tables and 140 columns. Frontend build and typecheck passed. Host pytest had 767 passes, one skip and four failures. Docker reruns resolved three OCR failures. The release fixture digest mismatch remains. The offline deployment used a locally compiled Next.js bundle over the existing Linux runtime and an in-place API update preserving the Compose secret mount. Rebuilt image tags are available for subsequent starts.
+
+### Recovery
+
+Keep the site offline on failed credential checks. A schema downgrade removes password hashes and restores insecure behavior with the old app. Require separate approval before downgrading.
+
+## Database-backed demo users (2026-12-16)
+
+### Purpose and plan
+
+Replace the account constants in backend/app/services/auth.py and frontend/types/workbench.ts with one directory. The approved design keeps authorization rules in Python and revocation in api_auth_state. Alembic 0014 seeds seven synthetic users once. GET /api/demo-accounts exposes only enabled IDs and labels in demo mode. Update assignment, provider routing and the English ER diagram.
+
+### Progress and validation
+
+- [x] Trace the account lookups and confirm the security boundary.
+- [x] Implement the migration, API, selectors and diagram. Preserve existing session generations and disabled flags.
+- [x] Verify upgrade from 0013 on isolated SQLite, test database edits and disabled accounts, run backend pytest and frontend pnpm typecheck and pnpm build.
+
+### Review
+
+SQLite upgrade, downgrade and re-upgrade retained the disabled flag and generation. All 43 targeted backend checks passed including the added migration regression. The earlier full run had 764 passes, one skip and four failures (dataset digest and three fax checks with Tesseract unavailable). Frontend typecheck, build and mocked browser checks passed. Verified 17 tables and 138 columns against ORM metadata. PostgreSQL and a live browser-to-database run remain unverified.
+
+### Recovery
+
+Back up the directory before rollback. Revert the app and downgrade to 0013_decision_feedback only with approval. Downgrade drops users and preserves auth state.
+
+## MedCPT by default
+
+Reuse the reviewed Compose services for API and worker. Provision pinned models
+at setup and verify local reuse, missing files, and merged Compose settings
+with and without the installed Mac overlay. Keep generation independent.
+
+### Review
+
+Compose config verified the retrieval build argument, both MedCPT settings
+and three read-only mounts for base, explicit MedCPT and OpenAI configurations.
+Local weights passed make medcpt. Offline simulated downloads passed first
+install, reuse, missing model and corrupt weight checks. git diff --check passed.
+Live downloads, clean image builds and end-to-end inference remain untested.
+Release VEX decisions tied to the previous Compose digest need separate review.
+
 ## Clinical-only automatic retrieval (2026-12-16)
 
 ### Purpose and progress

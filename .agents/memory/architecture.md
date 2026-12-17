@@ -1,5 +1,20 @@
 # PolicyLens architecture
 
+Migration 0018_case_numbers assigns cases.number on insertion using the transactional case_number_counter row shared by all providers and channels. The UI uses case_number (PA- plus seven digits). URLs and relationships use UUIDs. Provider retry keys and external IDs are independent. Full replacement backs up and resets the counter, while scoped demo resets preserve it.
+
+System Admin > AI Quality polls GET /api/operations/quality/deepeval. POST requires
+confirmation of both server models for a paid Core run. Migration 0016_deepeval_runs
+stores job progress and criterion-weighted means separately from quality_runs.
+Migration 0017_deepeval_counts adds nullable per-metric counts in 101 integer
+percentage bins. The UI sums bins at or above each local threshold (default 50%).
+Older runs retain means only. No criterion text or identifiers are stored in counts.
+One API process supervises one spawned evaluation at a time. Startup marks interrupted
+jobs failed without replay. ops/deepeval.compose.yaml enables the optional API runtime.
+The combined image keeps retrieval in the API interpreter and runs each scoring
+batch via JSON pipes in /opt/deepeval to isolate incompatible Click versions.
+
+Migration 0014_users seeds seven demo accounts. The API reads roles and provider scope from users on each authenticated request. api_auth_state.account references users.account and retains generation and revocation. Migration 0015_user_credentials adds unique usernames and Argon2id password hashes. With POLICYLENS_DEMO_ACCOUNTS=1, GET /api/demo-usernames lists enabled usernames and POST /api/session accepts a username alone. This permits any local visitor to assume any active role. Explicit passwords are still checked. GET /api/demo-accounts requires an authenticated demo session. Role capabilities stay in backend/app/services/auth.py.
+
 The installed Mac demo uses one Docker Compose project. Make loads optional .artifacts/compose.mk with existing volume and network mappings, Phoenix, and offline MedCPT. scripts/local_compose.py reuses the existing local DB container credentials in memory. Restart rebuilds API and frontend, then recreates API, worker and frontend. Start and restart use an exported OpenAI key or prompt privately before building. Empty input and unattended runs without a key select Ollama. Legacy demo containers remain stopped for rollback.
 
 ADR 9 allows nurses to sign only eligible full approvals on the current document version. The server rechecks eligibility when signing. Physicians retain overrides, denials, partial approvals and high-cost reviews. System approval is a future option only.
@@ -42,9 +57,9 @@ Copilot uses local Ollama by default. The separate ops/openai-copilot.compose.ya
 
 Revision 0008_content_match stores receipt aliases, separate-case decisions and per-submission external references. Portal/FHIR match at intake, FAX after OCR. Provider-scoped matching is serialized on PostgreSQL. Use the canonical receipt for active work and keep merged rows for history.
 
-POLICYLENS_EMBED_BACKEND defaults to ollama. Optional local minilm, bge and medcpt use revision-specific v2 index profiles. API and worker must use identical immutable checkpoints. POLICYLENS_RERANKER=medcpt enables clinical-only cross-encoding in the worker, using the same scorer as the benchmark. Default off. See internal/design/ai-design.md.
+Compose extends ops/medcpt.compose.yaml for API and worker. make setup provisions pinned checkpoints with scripts/setup_medcpt.py. Both services use the same revision-specific MedCPT index profile and the worker reranks clinical evidence. Outside Compose the Python defaults remain Ollama and reranking off. See internal/design/ai-design.md.
 
-The MedCPT demo and release profile uses ops/medcpt.compose.yaml with the retrieval extra and three read-only checkpoints under POLICYLENS_MODEL_DIR. Release evaluation requires completed embedding, reranking and GPT-6 Luna generation on each of 200 synthetic cases. The self-hosted runner supplies the model directory outside the checkout. The base Compose defaults are unchanged.
+The release profile uses the same retrieval extra and three read-only checkpoints under POLICYLENS_MODEL_DIR. Release evaluation requires completed embedding, reranking and GPT-6 Luna generation on each of 200 synthetic cases. The self-hosted runner supplies the model directory outside the checkout.
 
 Revision 0007_clinical_drafts protects clinical drafts. Intake drafts are optional. Nurses and physicians can issue directly with explicit confirmation. Suggestions use published requirements and current evidence analysis.
 
