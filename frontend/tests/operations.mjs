@@ -116,7 +116,7 @@ try {
     if (path === "/api/operations/usage") {
       const days = Number(new URL(route.request().url()).searchParams.get("days"));
       const current = { inputs: 100 * days, outputs: 21, cached: 4, measured: 1, records: 1, priced: 1, cost: 12000000 };
-      return route.fulfill({ json: { current, previous: current, buckets: [current], per_job: null } });
+      return route.fulfill({ json: { current, previous: current, buckets: [current], per_job: 12000000, priced_jobs: 1, total_jobs: 2 } });
     }
     if (path === "/api/copilot/stream") {
       const respond = result => route.fulfill({
@@ -159,6 +159,8 @@ try {
   await operations.click();
   await page.locator("#copilot-drawer").waitFor({ state: "hidden" });
   await page.getByText("121", { exact: true }).first().waitFor();
+  await page.getByText("1 of 2 analyses fully priced").waitFor();
+  await page.getByText("Cost per analysis").locator("..").getByText("$0.012", { exact: true }).waitFor();
   await page.getByLabel("AI usage period").selectOption("7");
   await page.getByText("721", { exact: true }).first().waitFor();
   await page.getByLabel("AI usage period").selectOption("30");

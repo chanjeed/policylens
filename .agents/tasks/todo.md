@@ -10,6 +10,14 @@
 - [x] 2026-12-17 実モデルで変更後25/25回答成功。APIのP95は1.027秒。詳細は [検証記録](../../internal/evidence/copilot-stream.md) を参照。
 - [x] 関連バックエンド150件成功、ローカルモデル1件スキップ。フロントの受信2件と模擬APIの中継成功。ブラウザから実モデルまでの一貫検証は対象外。
 
+## Overview API cost
+
+- [x] 公式 Standard 単価で未記録の Luna 料金を集計時に補い、全呼び出しを算定できた分析の平均と件数を表示する。監査記録と課金設定は変更しない。
+
+### Review
+
+- [x] tests/test_operations.py 7件（単価境界、再試行、欠損を含む）、pnpm typecheck、合成データの tests/operations.mjs が成功。
+
 ## Overview estimated cost
 
 判定ルールと同じ金額を詳細APIから表示する。未確認金額を区別し、二次審査の閾値と理由は該当時のみ示す。判定自体やDBは変更しない。

@@ -87,6 +87,27 @@ def test_quality_import_incomplete_run_cannot_be_a_baseline(sessions):
         assert db.query(QualityRun).one().summary["error_count"] == 1
 
 
+def test_analysis_cost_uses_complete_jobs_only(user, sessions):
+    admin = user("systemadmin")
+    url = "/api/operations/usage?days=1"
+    assert admin.get(url).json()["per_job"] is None
+    with sessions.begin() as db:
+        for job, extra in [
+            ("a", {}),
+            ("a", {"estimated_cost_nano_usd": 10}),
+            ("b", {"prompt_eval_count": 272001}),
+            ("c", {}),
+            ("c", {"cached_input_tokens": None}),
+            ("d", {"model": "unknown"}),
+        ]:
+            db.add(Audit(action="model_call", outcome="recorded", actor_id="worker", actor_role="system",
+                         details={"job_id": job, "provider": "openai", "model": "gpt-6-luna",
+                                  "prompt_eval_count": 272000, "eval_count": 2, "cached_input_tokens": 1, **extra}))
+    data = admin.get(url).json()
+    assert (data["priced_jobs"], data["total_jobs"]) == (2, 4)
+    assert data["per_job"] == (27_200_920 + 54_401_520) / 2
+
+
 def test_generation_usage(user, sessions, monkeypatch):
     instant = now()
     monkeypatch.setattr("app.services.ai_usage.now", lambda: instant)

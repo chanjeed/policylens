@@ -8,7 +8,10 @@ type Totals = {
   inputs: number; outputs: number; cached: number | null;
   measured: number; records: number; priced: number; cost: number;
 };
-type Usage = { current: Totals; previous: Totals; buckets: Totals[]; per_job: number | null };
+type Usage = {
+  current: Totals; previous: Totals; buckets: Totals[];
+  per_job: number | null; priced_jobs: number; total_jobs: number;
+};
 const number = (n: number | null) => n == null ? "N/A" : n.toLocaleString("en-US");
 const money = (n: number | null) => n == null ? "N/A" : n > 0 && n < 1000 ? "<$0.000001" :
   (n / 1e9).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
@@ -30,7 +33,7 @@ function Summary({ data, days }: { data: Usage; days: string }) {
     ["Input", number(c.measured ? c.inputs : null)],
     ["Output", number(c.measured ? c.outputs : null)],
     ["Cached input", number(c.cached)],
-    ["Cost per analysis", money(data.per_job)],
+    ["Cost per analysis", money(data.per_job), `${data.priced_jobs} of ${data.total_jobs} analyses fully priced`],
   ];
   return <>
     <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -42,7 +45,7 @@ function Summary({ data, days }: { data: Usage; days: string }) {
     </dl>
     <p className="muted text-sm">{!c.records ? "No recorded generation usage." :
       "Recorded generation only · Tokens " + c.measured + "/" + c.records + " records · Cost " + c.priced + "/" + c.records +
-      " records. Missing values excluded. Cached tokens are part of input. Average includes only analysis jobs, including retries."}</p>
+      " records. Cached tokens are part of input. The average includes only analyses with costs for every recorded call, including retries. Missing GPT-6 Luna costs use OpenAI Standard rates when usage is available."}</p>
     <div className="grid gap-5 md:grid-cols-2">
       {[tokens, cost].map(read => {
         const peak = Math.max(1, ...buckets.map(row => read(row) ?? 0));
