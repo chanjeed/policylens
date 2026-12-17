@@ -1,3 +1,4 @@
+import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -5,6 +6,8 @@ const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
 assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
 const cases = Array.from({ length: 30 }, (_, i) => ({
   id: `MRI-${100 + i}`, status: i ? "needs_review" : "analyzing", urgency: "expedited",
+  case_number: `PA-${String(1042 + i).padStart(7, "0")}`,
+  external_id: i ? `EXT-${100 + i}` : null,
   reason: i ? "Clinical review required" : "Processing",
   due_at: new Date(Date.now() + i * 60000).toISOString(),
 }));
@@ -15,6 +18,9 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
   page.on("console", message => {
+    // The signed-out session probe returns 401 while switching mock accounts.
+    if (message.location().url === new URL("/api/session", base).href &&
+        message.text().startsWith("Failed to load resource: the server responded with a status of 401")) return;
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource: the server responded with a status of 503")) {
       errors.push(message.text());
     }
@@ -28,13 +34,14 @@ try {
     if (path === failPath) return route.fulfill({ status: 503, json: {} });
     if (request.url().endsWith("?assignment=mine")) return route.fulfill({ json: { cases: [] } });
     if (path === "/api/session") {
-      if (request.method() === "POST") role = request.postDataJSON().account;
+      if (request.method() === "POST") role = request.postDataJSON().username;
       const capabilities = role === "physician" ? ["review_documents", "decide"] : role === "nurse" ? ["review_documents"] : [];
       return route.fulfill({ json: { account: role, role, capabilities } });
     }
     if (path === "/api/cases") return route.fulfill({ json: { cases } });
     return route.fulfill({ json: cases.find(item => path === `/api/cases/${item.id}`) ?? {} });
   });
+  await mockAccounts(page);
   await page.goto("/");
   await page.getByText(/Could not load the queue/).waitFor();
   failPath = "";
@@ -45,6 +52,15 @@ try {
   const last = page.getByRole("link", { name: "Review criteria" }).last();
   await page.getByText("Processing", { exact: true }).waitFor();
   await page.getByText(/Last updated/).waitFor();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await search.fill("pa-0001042");
+  const numberLink = page.getByRole("link", { name: "PA-0001042", exact: true });
+  assert.equal(await numberLink.getAttribute("href"), "/cases/MRI-100");
+  await page.getByRole("button", { name: "Copy case ID PA-0001042" }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "PA-0001042");
+  await search.fill("EXT-101");
+  assert.equal(await page.locator(".queue-id a").innerText(), "PA-0001043");
+  await search.clear();
   const updated = page.locator(".queue-context time");
   assert(await updated.evaluate(time => time.innerText === new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
@@ -92,7 +108,7 @@ try {
   await page.getByRole("button", { name: /Remove status/ }).click();
   assert.equal(await page.locator("tbody tr").count(), 30);
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("deadline:desc");
-  await page.locator("tbody tr").first().getByRole("link", { name: "MRI-129" }).click();
+  await page.locator("tbody tr").first().getByRole("link", { name: "PA-0001071" }).click();
   const panels = page.getByRole("group", { name: "Case panels" });
   await panels.waitFor();
   assert(await panels.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -135,9 +151,9 @@ try {
   await page.getByText(/Could not load this case/).waitFor();
   failPath = "";
   await page.getByRole("button", { name: "Retry loading case" }).click();
-  await page.getByRole("heading", { name: "MRI-128" }).waitFor();
+  await page.getByRole("heading", { name: "PA-0001070" }).waitFor();
   await next.click();
-  await page.getByRole("heading", { name: "MRI-129" }).waitFor();
+  await page.getByRole("heading", { name: "PA-0001071" }).waitFor();
   await page.getByRole("navigation").getByRole("link", { name: "Review queue" }).click();
   await page.waitForFunction(y => Math.abs(scrollY - y) < 5, offset);
   assert.equal(await available.getAttribute("aria-pressed"), "true");
@@ -149,7 +165,7 @@ try {
   await page.keyboard.press("/");
   assert(await search.evaluate(input => input === document.activeElement));
   assert.equal(await sort.getAttribute("aria-sort"), "ascending");
-  await page.getByLabel("Demo account").selectOption("provider");
+  await switchMockAccount(page, "provider");
   await page.getByRole("button", { name: "Provider inbox" }).waitFor();
   await helpButton.click();
   assert.equal(await guide.getByText("Reviewing evidence").count(), 0);
@@ -163,7 +179,7 @@ try {
   assert.equal(await page.getByRole("combobox", { name: "Assignment" }).count(), 0);
   assert.equal(await page.locator('.queue-sort option[value="assignment:asc"]').count(), 0);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByLabel("Demo account").selectOption("physician");
+  await switchMockAccount(page, "physician");
   await last.click();
   const reason = page.getByLabel("Reason", { exact: true });
   await reason.fill("Synthetic draft");
@@ -175,7 +191,7 @@ try {
   assert.equal(await reason.inputValue(), "Synthetic draft");
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("link", { name: "Previous case" }).click();
-  await page.getByRole("heading", { name: "MRI-128" }).waitFor();
+  await page.getByRole("heading", { name: "PA-0001070" }).waitFor();
   assert.equal(await reason.inputValue(), "");
   assert.deepEqual(errors, []);
   console.log("PASS queue actions, return position, search, sorting and account isolation");

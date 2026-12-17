@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.services.auth import ACCOUNTS
+from app.services.auth import get_principal
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.database.models import Case, Document, now
 from app.services.policies.search import load_policies
@@ -28,7 +28,7 @@ def packet(monkeypatch, sessions):
 
 def test_selected_records_compose_one_request(packet, monkeypatch):
     db, case, policy = packet
-    items = request_suggestions(db, case, {}, ACCOUNTS["nurse"])
+    items = request_suggestions(db, case, {}, get_principal(db, "nurse"))
     events = []
 
     def generate(client, schema, *, payload, **kwargs):
@@ -70,7 +70,7 @@ def test_analysis_only_uses_unclear_uncited_criteria_and_no_evidence(packet, mon
             {"criterion_id": "SYN-001-C3", "result": "unclear", "citation": {"excerpt": "private-citation"}},
         ],
     }
-    items = [item for item in request_suggestions(db, case, result, ACCOUNTS["nurse"]) if item["message"]]
+    items = [item for item in request_suggestions(db, case, result, get_principal(db, "nurse")) if item["message"]]
 
     def generate(client, schema, *, payload, **kwargs):
         assert "private-" not in str(payload)
@@ -91,7 +91,7 @@ def test_analysis_only_uses_unclear_uncited_criteria_and_no_evidence(packet, mon
 @pytest.mark.parametrize("error", ["missing", "repeated", "extra"])
 def test_unverified_generation_falls_back_to_complete_selection(packet, monkeypatch, error):
     db, case, _ = packet
-    items = request_suggestions(db, case, {}, ACCOUNTS["physician"])
+    items = request_suggestions(db, case, {}, get_principal(db, "physician"))
 
     def generate(client, schema, *, payload, **kwargs):
         note = {"record_number": 1, "wording_number": 1}
@@ -108,7 +108,7 @@ def test_unverified_generation_falls_back_to_complete_selection(packet, monkeypa
 
 def test_single_selected_summary_does_not_add_a_different_criterion(packet, monkeypatch):
     db, case, _ = packet
-    summary = request_suggestions(db, case, {}, ACCOUNTS["nurse"])[-1]
+    summary = request_suggestions(db, case, {}, get_principal(db, "nurse"))[-1]
 
     def generate(client, schema, *, payload, **kwargs):
         record, = payload["records"]
@@ -123,7 +123,7 @@ def test_single_selected_summary_does_not_add_a_different_criterion(packet, monk
 
 def test_stale_or_oversize_selection_stops_before_inference(packet, monkeypatch):
     db, case, policy = packet
-    items = request_suggestions(db, case, {}, ACCOUNTS["nurse"])
+    items = request_suggestions(db, case, {}, get_principal(db, "nurse"))
     monkeypatch.setattr(OllamaClient, "generate", lambda *a, **kw: pytest.fail("Unexpected inference"))
     monkeypatch.setattr("app.services.information_requests.draft.published_policies", lambda db: ())
     with pytest.raises(WorkflowError, match="stale_suggestions"):

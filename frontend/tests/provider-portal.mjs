@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Run against a disposable synthetic demo with the provider accounts enabled.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -24,7 +25,7 @@ try {
     }
   });
   const button = name => page.getByRole("button", { name, exact: true });
-  const role = name => page.getByRole("combobox", { name: "Demo account" }).selectOption(name);
+  const role = name => signIn(page, name);
   const field = label => page.getByLabel(label, { exact: true });
   const submit = () => button("Submit request").click();
   const open = () => button("New Authorization Request").click();
@@ -36,7 +37,6 @@ try {
 
   await page.goto("/");
   await role("provider");
-  await button("Open workbench").click();
   await open();
   assert.equal(await button("Request form").getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#provider-id, #portal-json, #portal-file").count(), 0);
@@ -94,7 +94,8 @@ try {
   await receipt.waitFor();
   assert.equal(await receipt.getAttribute("href"), "/cases/" + original.id);
   await receipt.click();
-  await page.getByRole("heading", { name: original.id, exact: true }).waitFor();
+  assert.match(original.case_number, /^PA-\d{7}$/);
+  await page.getByRole("heading", { name: original.case_number, exact: true }).waitFor();
   await button("Withdraw request").click();
   await field("Reason for withdrawal").fill("   ");
   assert(await button("Confirm withdrawal").isDisabled());

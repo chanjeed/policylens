@@ -1,4 +1,5 @@
 // Synthetic case and session responses only. No live API or database required.
+import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -29,7 +30,7 @@ try {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/session" && request.method() === "POST") {
-      account = request.postDataJSON().account;
+      account = request.postDataJSON().username;
       return route.fulfill({ status: 204 });
     }
     const role = account === "second-physician" ? "physician" : account;
@@ -56,6 +57,7 @@ try {
     return route.fulfill({ status: 201, json: note });
   });
 
+  await mockAccounts(page);
   await page.goto("/cases/synthetic");
   await notesTab.click();
   await panel.getByRole("alert").waitFor();
@@ -84,7 +86,7 @@ try {
   await page.getByText(/Reviewer note added/).waitFor();
   await notesTab.click();
   await draft.fill("Private unsaved draft");
-  const switchAccount = next => page.getByLabel("Demo account").selectOption(next);
+  const switchAccount = next => switchMockAccount(page, next);
   await switchAccount("second-physician");
   await button("Record decision").waitFor();
   await notesTab.click();

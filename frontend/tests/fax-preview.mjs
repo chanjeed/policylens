@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Run only on a disposable local demo with POLICYLENS_DEMO_FAX_PREVIEW=1 and an OCR worker.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -27,7 +28,6 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
   const click = name => page.getByRole("button", { name, exact: true }).click();
-  const account = page.getByRole("combobox", { name: "Demo account" });
   const requests = [];
   page.on("request", request => {
     const path = new URL(request.url()).pathname;
@@ -54,8 +54,7 @@ try {
   };
 
   await page.goto(base.href);
-  await account.selectOption("intake");
-  await click("Open workbench");
+  await signIn(page, "intake");
   await click("New intake");
   assert.equal(await page.locator("#external-id").count(), 0);
   await page.locator("#provider-id").fill("provider-demo");
@@ -128,13 +127,13 @@ try {
   await evidence("fax-corrected");
   assert.equal(await review.getByText("Service code", { exact: true }).count(), 0);
   assert.equal(await draft.count(), 0);
-  await account.selectOption("nurse");
+  await signIn(page, "nurse");
   await page.getByRole("button", { name: "Policy & evidence" }).waitFor();
   assert.equal(await controls.count(), 0);
   await click("Documents");
   await page.getByRole("link", { name: /Open masked PDF/ }).first().waitFor();
   assert.equal(await page.getByRole("button", { name: "Preview FAX" }).count(), 0);
-  await account.selectOption("provider");
+  await signIn(page, "provider");
   await click("Overview");
   await page.locator(".case-heading").getByText("SYN-SVC-001").waitFor();
   await page.getByRole("heading", { name: "Case overview" }).waitFor();

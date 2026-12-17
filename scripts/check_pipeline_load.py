@@ -55,7 +55,7 @@ def run_one(index, timings=None):
         page.save(path, save_all=True, append_images=extra)
         document = base64.b64encode(path.read_bytes()).decode()
     with httpx.Client(base_url="http://127.0.0.1:8000/api/", trust_env=False) as client:
-        client.post("session", json={"account": "provider"}).raise_for_status()
+        client.post("session", json={"username": "provider"}).raise_for_status()
         started = monotonic()
         intake = client.post("intakes/json", json={
             "external_id": ref, "member_id": "SYN-LOAD-" + ref, "plan_id": "DEMO-HEALTH",
@@ -89,7 +89,7 @@ def run_one(index, timings=None):
             raise TimeoutError("Worker did not complete")
         assert claimed is not None
         first_model = calls[0].created_at - timedelta(milliseconds=calls[0].details["elapsed_ms"])
-        client.post("session", json={"account": "nurse"}).raise_for_status()
+        client.post("session", json={"username": "nurse"}).raise_for_status()
         started = monotonic()
         answer = client.post(f"cases/{case_id}/copilot", json={"question": "What evidence is missing?"})
         copilot = monotonic() - started

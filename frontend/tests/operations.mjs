@@ -1,6 +1,7 @@
 // Run against a local Next.js server. All API traffic uses synthetic responses.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { mockAccounts } from "./mock-accounts.mjs";
 
 const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
 assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
@@ -9,6 +10,10 @@ try {
   const page = await browser.newPage({ baseURL: base.href });
   page.setDefaultTimeout(15000);
   let account = "systemadmin";
+  const deepRun = { id: "first", started_at: "2026-12-15T10:00:00Z", state: "failed",
+    completed: 0, total: 1, criteria: 0, generator: "review", judge: "judge", means: {}, error: "Fixture error." };
+  const deepHistory = [deepRun, { ...deepRun, id: "legacy", state: "saved", error: null,
+    means: { faithfulness: .9, contextual_precision: .8, contextual_recall: .7, answer_relevancy: .6 } }];
   let unavailable = false;
   let copilotOffline = true;
   const outage = "Copilot is unavailable. Please try again.";
@@ -55,6 +60,25 @@ try {
   };
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/operations/quality/retrieval") {
+      const scores = { hit: .88333, recall: .85, precision: .20333, mrr: .65472, ndcg: .69534 };
+      return route.fulfill({ json: { questions: 60, excluded: 12, ...scores, comparison: {
+        measured_at: "2026-12-17T06:13:20Z", methods: {
+          bm25: { ...scores, median_ms: .053 }, medcpt: { ...scores, recall: .96667, median_ms: 56 },
+          hybrid: { ...scores, median_ms: 57 }, reranked: { ...scores, mrr: .77833, median_ms: 84.05 },
+        },
+      } } });
+    }
+    if (path === "/api/operations/quality/deepeval") {
+      if (account !== "systemadmin") unauthorizedRequests++;
+      if (route.request().method() === "POST") {
+        assert.deepEqual(route.request().postDataJSON(),
+          { case_limit: 2, confirmed_generator: "review", confirmed_judge: "judge" });
+        deepHistory.unshift({ ...deepRun, id: "second", total: 2, completed: 1, criteria: 3, state: "running", error: null });
+        return route.fulfill({ status: 202, json: deepHistory[0] });
+      }
+      return route.fulfill({ json: { generator: "review", judge: "judge", history: deepHistory, blocked: null } });
+    }
     if (path === "/api/operations/quality/job/test-job/stop") {
       assert.equal(route.request().method(), "POST");
       jobState = "stopping";
@@ -120,6 +144,7 @@ try {
     if (account !== "systemadmin") unauthorizedRequests++;
     return unavailable ? route.fulfill({ status: 503 }) : route.fulfill({ json: snapshot });
   });
+  await mockAccounts(page);
   await page.goto("/policies");
   const nav = page.getByRole("navigation", { name: "Workbench" });
   const policies = nav.getByRole("link", { name: "Policy library" });
@@ -173,9 +198,63 @@ try {
   await button("AI Quality").click();
   await page.getByText("No evaluations imported yet.").waitFor();
   await page.getByText("No final signatures recorded.").waitFor();
+  const retrieval = page.getByRole("region", { name: "Retrieval Quality" });
+  await retrieval.getByText(/60 questions scored · 12 excluded/).waitFor();
+  for (const value of ["88.3%", "85.0%", "20.3%", "0.655", "0.695"]) {
+    await retrieval.locator("dl").getByText(value, { exact: true }).waitFor();
+  }
+  const table = retrieval.getByRole("table", { name: "Search method comparison" });
+  assert.equal(await table.getByRole("row").count(), 5);
+  await table.getByRole("row", { name: /MedCPT.*96.7%/ }).waitFor();
+  await table.getByRole("row", { name: /Hybrid \+ Reranker.*0.778.*84.05/ }).waitFor();
+  const panel = page.getByRole("region", { name: "DeepEval" });
+  await panel.getByRole("spinbutton").fill("2");
+  await button("Run DeepEval").click();
+  await panel.getByText(/Send masked synthetic data/).waitFor();
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  assert.deepEqual(deepHistory.map(run => run.id), ["first", "legacy"]);
+  await button("Run DeepEval").click();
+  await button("Accept charges and run").click();
+  await panel.getByText(/1 \/ 2 cases/).waitFor();
+  function distribution(...scores) {
+    const bins = Array(101).fill(0);
+    for (const score of scores) bins[score]++;
+    return bins;
+  }
+  Object.assign(deepRun, { completed: 9, total: 10, criteria: 27, means: { contextual_relevancy: .5204 },
+    score_counts: { contextual_relevancy: distribution(...Array(14).fill(40), ...Array(13).fill(65)) } });
+  Object.assign(deepHistory[0], { state: "saved", completed: 2, criteria: 6,
+    score_counts: { faithfulness: distribution(40, 50, 50, 90, 90, 90),
+      contextual_precision: distribution(88, 88, 88, 88, 88, 88),
+      contextual_recall: distribution(83, 83, 83, 83, 83, 83),
+      answer_relevancy: distribution(91, 91, 91, 91, 91, 91),
+      contextual_relevancy: distribution(87, 87, 87, 88, 88, 88) },
+    means: { faithfulness: 4.1 / 6, contextual_precision: 0.88, contextual_recall: 0.83,
+      answer_relevancy: 0.91, contextual_relevancy: 0.875 } });
+  for (const value of ["68.3%", "88.0%", "83.0%", "91.0%", "87.5%"]) await panel.getByText(value).waitFor();
+  const faith = panel.getByRole("row", { name: /Faithfulness/ });
+  const cutoff = faith.getByRole("spinbutton");
+  await faith.getByText("83.3%", { exact: true }).waitFor();
+  await cutoff.fill("90");
+  await faith.getByText("50.0%", { exact: true }).waitFor();
+  assert.deepEqual((await faith.locator("td").allTextContents()).slice(-2), ["3", "3"]);
+  await cutoff.fill("101");
+  await faith.getByRole("alert").waitFor();
+  await cutoff.fill("0");
+  await faith.getByText("100.0%", { exact: true }).waitFor();
+  await panel.getByLabel("DeepEval history").selectOption("legacy");
+  await panel.getByText(/This run saved averages only/).waitFor();
+  await panel.getByText("Contextual relevancy", { exact: true }).waitFor();
+  await panel.getByText("N/A", { exact: true }).waitFor();
+  await panel.getByText("90.0%", { exact: true }).waitFor();
+  await panel.getByLabel("DeepEval history").selectOption("first");
+  await panel.getByText(/Fixture error/).waitFor();
+  await panel.getByText(/Partial results.*9 completed cases/).waitFor();
+  await panel.getByText("48.1%", { exact: true }).waitFor();
+  await panel.getByLabel("DeepEval history").selectOption("");
   await page.getByRole("combobox", { name: "Dataset" }).selectOption("edge");
   await page.getByText(/BM25 · OpenAI fixture/).waitFor();
-  const limit = page.getByRole("spinbutton");
+  const limit = page.getByRole("region", { name: "Evaluation settings" }).getByRole("spinbutton");
   assert.equal(await limit.inputValue(), "50");
   await limit.fill("51");
   assert(await button("Run evaluation").isDisabled());

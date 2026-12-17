@@ -79,7 +79,7 @@ def main() -> int:
 
     client = api_client()
     wait_for_health(client)
-    client.api("POST", "/api/session", {"account": "provider"})
+    client.login_provider()
     document = base64.b64encode(FIXTURE.read_bytes()).decode()
     started = time.monotonic()
     case_ids = []

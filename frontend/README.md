@@ -26,6 +26,8 @@ From the frontend directory, with the API and worker running on an isolated demo
 
 Next.js App Router and TypeScript. Reviewers use the queue and case workspace. System Admin opens the policy library at `/policies`. The workbench uses server-side demo accounts from FastAPI and does not use browser persistent storage for case data.
 
+Choose a username and click **Sign in**. To change accounts, sign out first. Anyone with access to the demo can select an enabled account. Use only synthetic data in a trusted environment. Run `node tests/demo-login.mjs` against a local UI to exercise the username list, unavailable accounts and account changes with mock responses.
+
 Run `POLICYLENS_UI_URL=http://127.0.0.1:3000 node tests/policy-library.mjs` with a seeded local test database and a worker. It tests policy search, PDF viewing, upload and switching back to the queue. It leaves one synthetic draft.
 
 For public and CMS drafts, filter **Source excerpts** by category or keyword. Choose **View page** to check the excerpt against the extracted text and **Open PDF** to inspect the original page. Check unclassified passages and missing requirements manually. Add relevant excerpts, edit or remove the selected criteria, and complete the policy details. **Save draft** keeps only the reviewed fields and selected criteria. Verify the saved version and check the confirmation box before publishing.
@@ -67,4 +69,4 @@ Manual checks:
 
    Service code, urgency and diagnosis codes show the current values. Enter multiple diagnosis codes separated by commas. **On file** means a value is stored but masked. Leave the input blank to keep it, or enter a verified replacement. **Discard changes** restores the current values. A single save sends only the changed fields and queues one new analysis.
 3. Open Copilot in the header and try the suggested questions, then switch to the physician to record a decision. For high-cost cases, switch to the second physician account to complete review.
-4. Sign out or switch to the second provider and reopen the prior case. Verify that the workbench presents the API's authorization result without rendering the prior case.
+4. Sign out, sign in as the second provider and reopen the prior case. Verify that the workbench presents the API's authorization result without rendering the prior case.

@@ -1,3 +1,4 @@
+import { mockAccounts } from "./mock-accounts.mjs";
 // Synthetic fixtures and intercepted API requests only.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -62,6 +63,7 @@ try {
     await button("Record decision").click();
     await button("Confirm approval").click();
   };
+  await mockAccounts(page);
   await page.goto("/cases/synthetic");
   await button("Go to decision").click();
   await page.locator("#decision-heading:focus").waitFor();

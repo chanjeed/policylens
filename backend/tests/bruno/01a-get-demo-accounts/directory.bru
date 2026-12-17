@@ -1,0 +1,25 @@
+meta {
+  name: List available demo accounts after login
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/demo-accounts
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Only public account fields are returned", function () {
+    const accounts = res.getBody();
+    expect(accounts).to.be.an("array").that.is.not.empty;
+    for (const account of accounts) {
+      expect(account).to.have.all.keys("id", "label");
+    }
+  });
+}

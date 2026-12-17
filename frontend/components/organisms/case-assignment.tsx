@@ -14,7 +14,7 @@ interface Directory {
 }
 
 export default function CaseAssignment({ entry, closed }: { entry: ReviewCase; closed: boolean }) {
-  const { account, role } = useWorkbenchSession();
+  const { account, role, accounts } = useWorkbenchSession();
   const client = useQueryClient();
   const current = entry.assigned_to ?? null;
   const [target, setTarget] = useState("");
@@ -45,7 +45,7 @@ export default function CaseAssignment({ entry, closed }: { entry: ReviewCase; c
 
   return (
     <section aria-label="Case assignment" className="panel mb-3 flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
-      <span className="mr-auto">Assigned to <strong>{assigneeLabel(current)}</strong></span>
+      <span className="mr-auto">Assigned to <strong>{assigneeLabel(accounts, current)}</strong></span>
       {!closed && (
         <>
           {canDelegate && directory.isError && (
@@ -57,7 +57,7 @@ export default function CaseAssignment({ entry, closed }: { entry: ReviewCase; c
                 onChange={event => setTarget(event.target.value)}>
                 <option value="">Choose reviewer</option>
                 {choices.map(item => (
-                  <option key={item.account} value={item.account}>{assigneeLabel(item.account)}</option>
+                  <option key={item.account} value={item.account}>{assigneeLabel(accounts, item.account)}</option>
                 ))}
               </select>
               <button type="button" className="button" disabled={!target || assign.isPending}

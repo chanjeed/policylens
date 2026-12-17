@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -10,12 +11,10 @@ const browser = await chromium.launch();
 
 try {
   const page = await browser.newPage();
-  const account = page.getByRole("combobox", { name: "Demo account" });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const heading = (name) => page.getByRole("heading", { name, exact: true });
   await page.goto(base.href);
-  await account.selectOption("systemadmin");
-  await button("Open workbench").click();
+  await signIn(page, "systemadmin");
   await heading("Policy library").waitFor();
   assert.equal(await page.getByRole("link", { name: "Review queue" }).count(), 0);
   await page.getByLabel("Filter by source").selectOption("synthetic");
@@ -52,7 +51,7 @@ try {
   console.log(await page.locator(".error-panel").count() ? "Manual input available" : "AI draft ready");
   await button("History").click();
   await page.getByText("Policy upload", { exact: true }).waitFor();
-  await account.selectOption("nurse");
+  await signIn(page, "nurse");
   await heading("Review queue").waitFor();
   assert.equal(await page.getByRole("link", { name: "Policy library" }).count(), 0);
   console.log("Library preview, upload and role switching passed.");

@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
@@ -17,12 +18,10 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ deviceScaleFactor: evidence ? 2 : 1 });
   const waitForHeading = (name) => page.getByRole("heading", { name, exact: true }).waitFor();
-  const account = () => page.getByRole("combobox", { name: "Demo account" });
   const capture = (name) => evidence && page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true });
 
   await page.goto(base.href);
-  await account().selectOption("intake");
-  await page.getByRole("button", { name: "Open workbench" }).click();
+  await signIn(page, "intake");
   await waitForHeading("Review queue");
   await page.getByRole("button", { name: "New intake" }).click();
   await page.getByRole("button", { name: "Portal JSON" }).click();
@@ -35,8 +34,11 @@ try {
     urgency: "expedited",
     diagnosis_codes: ["M54.50"],
   }));
+  const submitted = page.waitForResponse(r => new URL(r.url()).pathname === "/api/intakes/json");
   await page.getByRole("button", { name: "Submit request" }).click();
-  const queuedCase = page.getByRole("link", { name: externalId, exact: true });
+  const { case_number: caseNumber } = await (await submitted).json();
+  assert.match(caseNumber, /^PA-\d{7}$/);
+  const queuedCase = page.getByRole("link", { name: caseNumber, exact: true });
   await queuedCase.waitFor();
   const receipt = page.getByRole("link", { name: "View case", exact: true });
   await receipt.waitFor();
@@ -57,7 +59,7 @@ try {
   await capture("review-queue");
 
   await queuedCase.click();
-  await waitForHeading(externalId);
+  await waitForHeading(caseNumber);
   await waitForHeading("Information request draft");
   await page.getByRole("region", { name: "Information request draft" }).getByText("Attachments", { exact: true }).waitFor();
   await waitForHeading("Extracted submission fields");
@@ -98,7 +100,7 @@ try {
   assert.equal(after.information_request_suggestions.some(item => item.kind === "administrative"), false);
   console.log("PASS: attachment request, upload, version increment and unchanged case, receipt and deadline.");
 
-  await account().selectOption("nurse");
+  await signIn(page, "nurse");
   await page.getByRole("button", { name: "Policy & evidence" }).waitFor();
   assert.equal(await page.getByRole("form", { name: "Intake corrections" }).count(), 0);
   await page.getByRole("button", { name: "Policy & evidence" }).click();
@@ -111,7 +113,7 @@ try {
 
   await waitForHeading("Nurse approval");
   assert.equal(await page.getByLabel("Outcome", { exact: true }).count(), 0);
-  await account().selectOption("physician");
+  await signIn(page, "physician");
   await waitForHeading("Reviewer decision");
   const divider = page.getByRole("separator", { name: "Resize case panels" });
   await divider.waitFor();
@@ -124,10 +126,10 @@ try {
   assert.equal(await page.getByRole("button", { name: "Reveal", exact: true }).count(), 0);
   await page.getByText("SYN-MEMBER-UI-01", { exact: true }).waitFor();
 
-  await account().selectOption("other-provider");
+  await signIn(page, "other-provider");
   await page.getByRole("alert").getByText("This case is unavailable for the current account.").waitFor();
   assert.equal(await page.getByText("SYN-MEMBER-UI-01", { exact: true }).count(), 0);
-  assert.equal(await page.getByRole("heading", { name: externalId, exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: caseNumber, exact: true }).count(), 0);
   console.log("PASS: JSON intake, prioritized queue, case detail, reviewer roles, inline identifiers, and provider access boundary.");
 } finally {
   await browser.close();

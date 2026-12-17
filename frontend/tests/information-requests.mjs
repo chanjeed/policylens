@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Run on a disposable loopback demo with a live analysis worker.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -16,7 +17,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
   const click = name => page.getByRole("button", { name, exact: true }).click();
-  const account = name => page.getByRole("combobox", { name: "Demo account" }).selectOption(name);
+  const account = name => signIn(page, name);
   const region = name => page.getByRole("region", { name, exact: true });
   const capture = async (name, target) => {
     if (!evidence) return;
@@ -30,12 +31,11 @@ try {
     if (role === "provider") await capture("provider-inbox", page.locator(".page-heading"));
     await click(name);
     await page.getByRole("heading", { name, exact: true }).waitFor();
-    await page.getByRole("link", { name: ref, exact: true }).click();
+    await page.getByRole("link", { name: caseNumber, exact: true }).click();
   };
 
   await page.goto(base.href);
   await account("intake");
-  await click("Open workbench");
   await click("New intake");
   await click("Portal JSON");
   await page.getByRole("textbox", { name: "Or paste a JSON submission" }).fill(JSON.stringify({
@@ -44,6 +44,7 @@ try {
   }));
   await click("Submit request");
   await page.getByRole("link", { name: "View case" }).click();
+  const caseNumber = await page.getByRole("heading", { name: /^PA-\d{7}$/ }).innerText();
   const suggested = region("Suggested message");
   await suggested.getByText(/Example wording/).waitFor();
   await page.getByLabel("No supporting PDF attached").check();

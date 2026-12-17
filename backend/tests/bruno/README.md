@@ -4,6 +4,8 @@ Use a disposable local API with demo accounts, its worker and the two local Olla
 
 Run from `backend/tests/bruno` in order, with the CLI or the collection runner. Stop on the first failure. Override `baseUrl` for a different loopback port.
 
+The collections use username-only login with `POLICYLENS_DEMO_ACCOUNTS=1`. The username list is available before login. The account directory requires a session.
+
     bru run --env local --bail --env-var account=nurse
     bru run --env local --bail
 

@@ -22,7 +22,7 @@ def submit(sequence: int) -> tuple[bool, float, str | None]:
     try:
         if not hasattr(sessions, "client"):
             client = api_client()
-            client.api("POST", "/api/session", {"account": "provider"})
+            client.login_provider()
             sessions.client = client
         started = time.perf_counter()
         received = sessions.client.api(

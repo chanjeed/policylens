@@ -40,6 +40,9 @@ class Client:
         with self.opener.open(request, timeout=10) as response:
             return response.status, response.read(8 * 1024 * 1024)
 
+    def login_provider(self) -> None:
+        self.api("POST", "/api/session", {"username": "provider"})
+
     def api(self, method: str, path: str, body: dict | None = None) -> dict:
         status, raw = self.request(method, path, body)
         if status not in {200, 201, 202}:
@@ -86,7 +89,7 @@ def portal_payload(urgency: str, document: str | None = None) -> dict:
 
 
 def verify_intake(client: Client) -> None:
-    client.api("POST", "/api/session", {"account": "provider"})
+    client.login_provider()
     payload = portal_payload("expedited")
     first = client.api("POST", "/api/intakes/json", payload)
     second = client.api("POST", "/api/intakes/json", payload)

@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Use a disposable local demo with the synthetic policy catalog.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -55,8 +56,7 @@ try {
   }
 
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Demo account" }).selectOption("provider");
-  await button("Open workbench").click();
+  await signIn(page, "provider");
   await start();
   await checklist.getByText("0 of 2 selected").waitFor();
   assert.equal(await selects.count(), 2);

@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Exercise all intake hints without submitting a request.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -41,8 +42,7 @@ async function open(account, mobile = false) {
   }
   await page.goto("/");
   if (process.env.POLICYLENS_MOCK_SESSION !== "1") {
-    await page.getByRole("combobox", { name: "Demo account" }).selectOption(account);
-    await button("Open workbench").click();
+    await signIn(page, account);
   }
   await button(account === "provider" ? "New Authorization Request" : "New intake").click();
   return { page, button, help, tip, check };

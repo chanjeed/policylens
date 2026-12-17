@@ -24,17 +24,17 @@ def test_known_identifiers_take_priority_over_recognized_titles():
     assert sanitize_text("Clinical Notes") == "Clinical Notes"
 
 
-def test_session_expiry_and_sign_out_are_independent(sessions, monkeypatch):
+def test_session_expiry_and_sign_out_are_independent(sessions, monkeypatch, demo_password):
     with sessions.begin() as db:
         monkeypatch.setattr(auth.time, "time", lambda: 1000)
-        principal, cookie = auth.start_session(db, "nurse")
+        principal, cookie = auth.start_session(db, "nurse", demo_password)
         assert principal.permits("review_documents")
         assert not principal.permits("unmask")
         monkeypatch.setattr(auth.time, "time", lambda: 1000 + auth.SESSION_SECONDS - 1)
         assert auth.authenticate(db, cookie) == principal
         monkeypatch.setattr(auth.time, "time", lambda: 1000 + auth.SESSION_SECONDS)
         assert auth.authenticate(db, cookie) is None
-        _, current = auth.start_session(db, "nurse")
+        _, current = auth.start_session(db, "nurse", demo_password)
         auth.end_sessions(db, "nurse")
         assert auth.authenticate(db, current) is None
 

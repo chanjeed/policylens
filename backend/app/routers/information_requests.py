@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.errors import WorkflowError
 from app.services.information_requests.commands import respond_to_request, save_request
 from app.dependencies.access import Authenticated, Database, deny, record
-from app.services.auth import ACCOUNTS
+from app.services.auth import active_users
 from ..presenters import active_analysis, case_detail, redact
 from app.schemas import ComposeRequest, InformationRequestInput
 from app.database.models import InformationRequest
@@ -77,7 +77,7 @@ def information_request(
     reference = case.id
     if principal.role == "provider":
         deny(db, principal, action, "permission_required", case_id=reference)
-    if not any(account.provider_id == case.provider_id for account in ACCOUNTS.values()):
+    if not any(account.role == "provider" and account.provider_id == case.provider_id for account in active_users(db)):
         deny(db, principal, action, "provider_inbox_unavailable", status=409, case_id=reference)
     try:
         item = save_request(

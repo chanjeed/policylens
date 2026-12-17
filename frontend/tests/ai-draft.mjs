@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Use a synthetic lumbar MRI case with both clinical records unresolved. No save or release.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -13,9 +14,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ baseURL: base.href, viewport: {width: 1360, height: 1020}, deviceScaleFactor: 2 });
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Demo account" }).selectOption("nurse");
+  await signIn(page, "nurse");
   const button = name => page.getByRole("button", { name, exact: true });
-  await button("Open workbench").click();
   await button("Request drafts").waitFor();
   await page.goto("/cases/" + id);
   const panel = page.getByRole("region", { name: "Information request draft" });

@@ -30,14 +30,19 @@ try {
     return route.fulfill({ json: {
       id, status: "received", urgency: "standard", document_version: 1,
       received_at: "2026-11-15T12:00:00Z", duplicate_candidates: candidates,
+      duplicate_case_numbers: { first: "PA-0001042", second: "PA-0001043" },
     } });
   });
   const review = page.getByRole("region", { name: "Possible duplicate" });
   await page.goto("/cases/new");
   await review.getByRole("button", { name: "Keep separate" }).first().click();
-  await review.getByText(/Compare case first/).waitFor({ state: "detached" });
+  await review.getByText(/Compare case PA-0001042/).waitFor({ state: "detached" });
+  await review.getByText(/Compare case PA-0001043/).waitFor();
   assert.equal(await review.getByRole("link").getAttribute("href"), "/cases/second");
-  page.once("dialog", dialog => dialog.dismiss());
+  page.once("dialog", dialog => {
+    assert.match(dialog.message(), /PA-0001043/);
+    return dialog.dismiss();
+  });
   await review.getByText("Merge cases").click();
   page.once("dialog", dialog => dialog.accept());
   await review.getByText("Merge cases").click();

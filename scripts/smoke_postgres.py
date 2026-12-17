@@ -32,7 +32,7 @@ def verify(demo: Path) -> None:
         raise RuntimeError("This smoke check requires a migrated PostgreSQL database")
     client = TestClient(app)
     client.get("/api/health").raise_for_status()
-    client.post("/api/session", json={"account": "provider"}).raise_for_status()
+    client.post("/api/session", json={"username": "provider"}).raise_for_status()
     request = json.loads((demo / "portal.json").read_text())
     request["external_id"] = uuid4().hex
     request["submission_id"] = uuid4().hex

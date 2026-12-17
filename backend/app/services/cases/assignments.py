@@ -1,20 +1,19 @@
 """Optional work distribution, independent of clinical authorization."""
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.constants import FINAL_STATUSES
 from app.core.errors import WorkflowError
-from app.database.models import APIAuthState, Case
-from app.services.auth import ACCOUNTS, Principal
+from app.database.models import Case
+from app.services.auth import Principal, active_users
 
 
 def assignees(db: Session, actor: Principal) -> list[dict[str, str]]:
-    disabled = set(db.scalars(select(APIAuthState.account).where(APIAuthState.disabled)))
     return [
         {"account": reviewer.account, "role": reviewer.role}
-        for reviewer in ACCOUNTS.values()
-        if reviewer.role in {"nurse", "physician"} and reviewer.account not in disabled
+        for reviewer in active_users(db)
+        if reviewer.role in {"nurse", "physician"}
         and (actor.role == "intake" or actor.account == reviewer.account
              or (actor.role == "nurse" and reviewer.role == "physician"))
     ]

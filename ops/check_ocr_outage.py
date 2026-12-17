@@ -51,7 +51,7 @@ def outage():
     with TemporaryDirectory() as directory, httpx.Client(
         base_url="http://127.0.0.1:8000/api/", trust_env=False, timeout=30
     ) as client:
-        client.post("session", json={"account": "provider"}).raise_for_status()
+        client.post("session", json={"username": "provider"}).raise_for_status()
         # Only this short-lived worker process loses Tesseract. No system files change.
         Path(directory, "pdftoppm").symlink_to(poppler)
         os.environ["PATH"] = directory

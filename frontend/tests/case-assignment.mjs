@@ -1,3 +1,4 @@
+import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -14,7 +15,7 @@ try {
     const { pathname, searchParams } = new URL(request.url());
     const json = data => route.fulfill({ json: data });
     if (pathname === "/api/session") {
-      if (request.method() === "POST") role = request.postDataJSON().account;
+      if (request.method() === "POST") role = request.postDataJSON().username;
       return json({ account: role, role, capabilities: ["nurse", "physician"].includes(role) ? ["review_documents"] : [] });
     }
     if (pathname === "/api/cases") {
@@ -39,10 +40,11 @@ try {
     }
     return json({});
   });
+  await mockAccounts(page);
   await page.goto("/");
   const detail = page.getByRole("region", { name: "Case assignment" });
   const button = name => detail.getByRole("button", { name, exact: true });
-  const switchAccount = account => page.getByLabel("Demo account").selectOption(account);
+  const switchAccount = account => switchMockAccount(page, account);
   const filter = page.getByRole("combobox", { name: "Assignment", exact: true });
   const open = () => page.getByRole("link", { name: entry.id }).click();
   const assign = async account => {
@@ -55,7 +57,7 @@ try {
   await assign("nurse");
   await assigned("Nurse reviewer");
   await page.getByRole("navigation").getByRole("link", { name: "Review queue" }).click();
-  await page.getByText("No requests in this queue yet.").waitFor();
+  await page.getByText("No cases match these filters.").waitFor();
   await switchAccount("nurse");
   await filter.selectOption("mine");
   await page.getByRole("cell", { name: "Nurse reviewer" }).waitFor();

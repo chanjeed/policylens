@@ -1,3 +1,4 @@
+import { mockAccounts } from "./mock-accounts.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -20,6 +21,7 @@ try {
     return route.fulfill({ json: entry });
   });
   const approve = page.getByRole("button", { name: "Approve", exact: true });
+  await mockAccounts(page);
   await page.goto("/cases/synthetic");
   await page.getByRole("heading", { name: "Case overview" }).waitFor();
   assert.equal(await approve.count(), 0);

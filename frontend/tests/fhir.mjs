@@ -1,3 +1,4 @@
+import { signIn } from "./sign-in.mjs";
 // Run with synthetic data on a disposable PolicyLens demo.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -19,7 +20,7 @@ try {
   const errors = [];
   page.on("pageerror", e => errors.push(e.name));
   const button = name => page.getByRole("button", { name, exact: true });
-  const role = name => page.getByRole("combobox", { name: "Demo account" }).selectOption(name);
+  const role = name => signIn(page, name);
   const fhir = button("Import FHIR Bundle (test)");
   const paste = page.getByLabel("Or paste a FHIR Bundle");
   const submit = button("Submit request");
@@ -39,7 +40,6 @@ try {
 
   await page.goto("/");
   await role("provider");
-  await button("Open workbench").click();
   await button("New Authorization Request").click();
   await button("Import JSON (test)").click();
   await page.locator("#portal-json").fill(JSON.stringify(bundle));
@@ -71,8 +71,9 @@ try {
   }
   const id = await send();
   await receipt.click();
-  await page.getByRole("heading", { name: ref, exact: true }).waitFor();
   const detail = await (await page.request.get("/api/cases/" + id)).json();
+  assert.match(detail.case_number, /^PA-\d{7}$/);
+  await page.getByRole("heading", { name: detail.case_number, exact: true }).waitFor();
   assert.equal(detail.service_code, "SYN-SVC-001");
   assert.equal(detail.urgency, "expedited");
   assert.equal(Date.parse(detail.due_at) - Date.parse(detail.received_at), 72 * 3600000);
@@ -85,7 +86,7 @@ try {
   await paste.fill(JSON.stringify(bundle));
   assert.equal(await send(), id);
   await role("nurse");
-  await page.getByText(ref, { exact: true }).first().waitFor();
+  await page.getByText(detail.case_number, { exact: true }).first().waitFor();
   assert.equal(await fhir.count(), 0);
   assert.deepEqual(errors, []);
   console.log("PASS coordinator paste, replay, nurse review queue");

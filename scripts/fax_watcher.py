@@ -41,7 +41,11 @@ def _submit(api_url: str, provider_id: str, data: bytes) -> str:
         if delay:
             time.sleep(delay)
         client = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor())
-        login = Request(api_url + "/api/session", b'{"account":"intake"}', {"Content-Type": "application/json"})
+        login = Request(
+            api_url + "/api/session",
+            json.dumps({"username": "intake"}).encode(),
+            {"Content-Type": "application/json"},
+        )
         upload = Request(api_url + "/api/intakes/fax", body, {
             "Content-Type": f"multipart/form-data; boundary={boundary}",
         })

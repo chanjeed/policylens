@@ -1,3 +1,4 @@
+import { mockAccounts } from "./mock-accounts.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -35,6 +36,7 @@ try {
     await action();
     assert.equal(prompts, before + 1);
   }
+  await mockAccounts(page);
   await page.goto("/");
   await open.click();
   await page.locator(".deadline-warning").filter({ hasText: "missing or invalid decision deadline" }).waitFor();
@@ -52,7 +54,7 @@ try {
   assert.equal(await reason.inputValue(), "Synthetic draft");
   await cancel(() => page.locator(".back-link").click());
   await cancel(() => page.locator("header nav a").first().click());
-  await cancel(() => page.getByLabel("Demo account").selectOption("intake"));
+  await cancel(() => page.getByRole("button", { name: "Sign out" }).click());
   assert.equal(await reason.inputValue(), "Synthetic draft");
   const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   sessionOffline = true;

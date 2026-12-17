@@ -1,0 +1,25 @@
+meta {
+  name: List demo usernames before login
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/demo-usernames
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The selected username is available and no profile fields are exposed", function () {
+    const usernames = res.getBody();
+    expect(usernames).to.be.an("array").that.includes(bru.getEnvVar("account"));
+    for (const username of usernames) {
+      expect(username).to.be.a("string");
+    }
+  });
+}

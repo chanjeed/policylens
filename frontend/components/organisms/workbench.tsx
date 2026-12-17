@@ -18,10 +18,10 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import Icon from "@/components/atoms/icon";
 import { errorText } from "@/lib/presentation";
 import { api, ApiError, post } from "@/services/api";
-import { accounts, type Account, type Session } from "@/types/workbench";
+import type { DemoAccount, Session } from "@/types/workbench";
 
 const Helix = dynamic(() => import("@/components/atoms/helix"), { ssr: false });
-const SessionContext = createContext<Session | null>(null);
+const SessionContext = createContext<(Session & { accounts: DemoAccount[] }) | null>(null);
 const sessionKey = ["session"] as const;
 export const CaseChatTarget = createContext<HTMLDivElement | null>(null);
 export type LeaveGuard = { canDiscard: () => boolean; hasChanges: () => boolean };
@@ -112,7 +112,6 @@ export default function Workbench({ children, library = false }: { children: Rea
   const drawer = useRef<HTMLElement>(null);
   const isCase = pathname.startsWith("/cases/");
   const queryClient = useQueryClient();
-  const [account, setAccount] = useState<Account>("intake");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const sessionQuery = useQuery({
@@ -127,6 +126,18 @@ export default function Workbench({ children, library = false }: { children: Rea
     },
   });
   const session = sessionQuery.data;
+  const usernames = useQuery({
+    queryKey: ["demo-usernames"],
+    enabled: session === null && !busy && !sessionQuery.isError,
+    queryFn: ({ signal }) => api<string[]>("/api/demo-usernames", { signal }),
+  });
+  const choices = usernames.isSuccess ? usernames.data : [];
+  const directory = useQuery({
+    queryKey: ["demo-accounts", session?.account],
+    enabled: !!session && !busy && !sessionQuery.isError && ["intake", "nurse", "physician"].includes(session.role),
+    queryFn: ({ signal }) => api<DemoAccount[]>("/api/demo-accounts", { signal }),
+  });
+  const accounts = Array.isArray(directory.data) ? directory.data : [];
   const paused = !!session && sessionQuery.isError && (sessionQuery.error instanceof TypeError ||
     (sessionQuery.error instanceof ApiError && sessionQuery.error.status >= 500));
   useEffect(() => {
@@ -166,7 +177,7 @@ export default function Workbench({ children, library = false }: { children: Rea
     if (switching && !busy) router.replace(home);
   }, [switching, busy, router, home]);
 
-  async function change(nextAccount: Account | null) {
+  async function change(username: string | null) {
     if (guard.current && !guard.current.canDiscard()) return;
     setOpen(false);
     setBusy(true);
@@ -174,24 +185,25 @@ export default function Workbench({ children, library = false }: { children: Rea
     await queryClient.cancelQueries();
     queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
     try {
-      if (nextAccount) {
-        await post("/api/session", { account: nextAccount });
+      if (username) {
+        await post("/api/session", { username });
       } else {
         await api("/api/session", { method: "DELETE" });
       }
       queryClient.setQueryData(sessionKey, null);
-      await sessionQuery.refetch();
     } catch (error) {
-      setNotice(errorText(error));
-      await sessionQuery.refetch();
+      setNotice(username && error instanceof ApiError && error.status === 401
+        ? "This demo account is unavailable." : errorText(error));
     } finally {
+      await sessionQuery.refetch();
       setBusy(false);
     }
   }
 
-  function signIn(event: FormEvent) {
+  function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void change(account);
+    const username = new FormData(event.currentTarget).get("username");
+    if (typeof username === "string" && choices.includes(username)) void change(username);
   }
 
   return (
@@ -221,9 +233,7 @@ export default function Workbench({ children, library = false }: { children: Rea
                   aria-label="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
                   <Icon name="spark" /><span>Copilot</span>
                 </button>}
-                <select aria-label="Demo account" value={session.account} onChange={(event) => void change(event.target.value as Account)}>
-                  {accounts.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </select>
+                <span className="session-user" title={session.account}>{session.account}</span>
                 <Tooltip.Provider>
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
@@ -258,7 +268,7 @@ export default function Workbench({ children, library = false }: { children: Rea
             <button className="button" onClick={() => void sessionQuery.refetch()}>Retry</button>
           </section>
         ) : session ? (
-          <SessionContext.Provider value={session}>
+          <SessionContext.Provider value={{ ...session, accounts }}>
             <CaseChatTarget.Provider value={target}>
               <LeaveContext.Provider value={guard}>
                 <div key={session.account} className="workbench-content" hidden={paused} inert={paused}>{children}</div>
@@ -288,13 +298,16 @@ export default function Workbench({ children, library = false }: { children: Rea
             <div className="welcome-form">
             <span className="role-icon"><UserRound size={23} /></span>
             <h1>Review workbench</h1>
-            <p>Choose a demo account to explore the review process.</p>
-            <form className="stack" onSubmit={signIn}>
-              <label htmlFor="account">Demo account</label>
-              <select id="account" value={account} onChange={(event) => setAccount(event.target.value as Account)}>
-                {accounts.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            <p>Choose a username to sign in to the demo.</p>
+            <form className="stack" method="post" onSubmit={signIn}>
+              <label htmlFor="username">Username</label>
+              <select id="username" name="username" disabled={!choices.length} required>
+                {choices.map(name => <option key={name} value={name}>{name}</option>)}
+                {!choices.length && <option value="">{usernames.isPending ? "Loading usernames…" :
+                  usernames.isError ? "Could not load usernames" : "No demo accounts available"}</option>}
               </select>
-              <Button type="submit">Open workbench <Icon name="arrow" /></Button>
+              {usernames.isError && <Button type="button" onClick={() => void usernames.refetch()}>Retry</Button>}
+              <Button type="submit" disabled={!choices.length}>Sign in <Icon name="arrow" /></Button>
             </form>
             <small><ShieldCheck size={16} /> Demo environment · Synthetic cases only</small>
             </div>

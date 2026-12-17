@@ -19,7 +19,7 @@ def main():
     elapsed = []
     hits = 0
     with httpx.Client(base_url="http://127.0.0.1:8000/api/", trust_env=False) as client, ThreadPoolExecutor(2) as pool:
-        client.post("session", json={"account": "provider"}).raise_for_status()
+        client.post("session", json={"username": "provider"}).raise_for_status()
         for policy in load_policies():
             queries = [f"{policy.title}. {c.text} {' '.join(c.required_documents)}" for c in policy.criteria]
             passages = list(bundled_policy_passages(dataset_root(), policy))

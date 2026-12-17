@@ -10,11 +10,13 @@ import secrets
 import time
 from dataclasses import dataclass
 
+from cryptography.exceptions import InvalidKey
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
-from app.database.models import APIAuthState
+from app.database.models import APIAuthState, User
 
 COOKIE_NAME = "policylens_session"
 SESSION_SECONDS = 8 * 60 * 60
@@ -35,15 +37,33 @@ class Principal:
 
 _REVIEW = ("upload", "review_documents", "view_case_ids", "copilot", "retry_analysis")
 _PHYSICIAN = (*_REVIEW, "unmask", "decide")
-ACCOUNTS = {
-    "systemadmin": Principal("systemadmin", "systemadmin", ("manage_policies",)),
-    "intake": Principal("intake", "intake", ("intake", "upload", "retry_analysis")),
-    "nurse": Principal("nurse", "nurse", (*_REVIEW, "approve_clear")),
-    "physician": Principal("physician", "physician", _PHYSICIAN),
-    "second-physician": Principal("second-physician", "physician", _PHYSICIAN),
-    "provider": Principal("provider", "provider", ("intake", "upload"), "provider-demo"),
-    "other-provider": Principal("other-provider", "provider", ("intake", "upload"), "provider-other"),
+_CAPABILITIES = {
+    "systemadmin": ("manage_policies",),
+    "intake": ("intake", "upload", "retry_analysis"),
+    "nurse": (*_REVIEW, "approve_clear"),
+    "physician": _PHYSICIAN,
+    "provider": ("intake", "upload"),
 }
+
+
+def _principal(user: User) -> Principal | None:
+    capabilities = _CAPABILITIES.get(user.role)
+    if not capabilities or (user.role == "provider" and not (user.provider_id or "").strip()):
+        return None
+    provider_id = user.provider_id if user.role == "provider" else None
+    return Principal(user.account, user.role, capabilities, provider_id)
+
+
+def get_principal(db: Session, account: str) -> Principal | None:
+    user = db.get(User, account, populate_existing=True)
+    return _principal(user) if user else None
+
+
+def active_users(db: Session) -> list[User]:
+    query = select(User).outerjoin(APIAuthState).where(
+        APIAuthState.disabled.is_not(True)
+    ).order_by(User.display_order, User.account)
+    return [user for user in db.scalars(query) if _principal(user) is not None]
 
 
 def demo_accounts_enabled() -> bool:
@@ -81,14 +101,43 @@ def _state(db: Session, account: str) -> APIAuthState:
     return row
 
 
-def start_session(db: Session, account: str) -> tuple[Principal, str] | None:
-    principal = ACCOUNTS.get(account)
-    if not demo_accounts_enabled() or principal is None:
+def hash_password(password: str) -> str:
+    return Argon2id(
+        salt=secrets.token_bytes(16), length=32, iterations=2, lanes=1, memory_cost=19456,
+    ).derive_phc_encoded(password.encode("utf-8"))
+
+
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
+
+
+def start_session(db: Session, username: str, password: str | None = None) -> tuple[Principal, str] | None:
+    """Allow username selection only for the explicitly enabled synthetic demo."""
+    if not demo_accounts_enabled() or "\0" in username:
         return None
+    query = select(User).where(User.username == username)
+    if password is not None:
+        query = query.options(undefer(User.password_hash))
+    user = db.scalar(query)
+    # Older clients that send credentials must still pass verification.
+    if password is not None:
+        encoded_hash = user.password_hash if user and user.password_hash.startswith("$argon2id$") else _DUMMY_HASH
+        try:
+            Argon2id.verify_phc_encoded(password.encode("utf-8"), encoded_hash)
+        except (InvalidKey, ValueError):
+            return None
+        if encoded_hash == _DUMMY_HASH:
+            return None
+    if user is None:
+        return None
+    principal = _principal(user)
+    if principal is None:
+        return None
+    account = user.account
     state = _state(db, account)
     if state.disabled:
         return None
     payload = {
+        "auth_version": 2,
         "account": account,
         "generation": state.generation,
         "exp": int(time.time()) + SESSION_SECONDS,
@@ -114,10 +163,9 @@ def authenticate(db: Session, cookie: str | None) -> Principal | None:
         return None
     try:
         claims = _verified_claims(cookie)
-        if claims is None:
+        if not isinstance(claims, dict) or claims.get("auth_version") != 2:
             return None
         account = claims["account"]
-        principal = ACCOUNTS[account]
         if type(claims["exp"]) is not int or claims["exp"] <= int(time.time()):
             return None
         # Signing out changes the account generation even before the cookie expires.
@@ -126,7 +174,7 @@ def authenticate(db: Session, cookie: str | None) -> Principal | None:
             return None
     except (binascii.Error, UnicodeError, ValueError, KeyError, TypeError):
         return None
-    return principal
+    return get_principal(db, account)
 
 
 def end_sessions(db: Session, account: str) -> None:
@@ -136,7 +184,7 @@ def end_sessions(db: Session, account: str) -> None:
 
 def revoke_account(db: Session, account: str) -> None:
     """Disable the synthetic account and invalidate every authenticated session."""
-    if account not in ACCOUNTS:
+    if db.get(User, account) is None:
         raise ValueError("unknown_account")
     row = _state(db, account)
     row.disabled = True

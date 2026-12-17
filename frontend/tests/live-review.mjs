@@ -14,7 +14,7 @@ try {
     assert.ok(response.ok(), url + " " + response.status());
     return response.json();
   };
-  await post("/api/session", { account: "provider" });
+  await post("/api/session", { username: "provider" });
   const externalId = "REVIEW-" + randomUUID().slice(0, 8);
   const intake = await post("/api/intakes/json", {
     external_id: externalId, member_id: "SYN-REVIEW-01", provider_id: "provider-demo",
@@ -22,7 +22,8 @@ try {
     urgency: "expedited", documents: [{filename:"clinical.pdf", content_base64:pdf.toString("base64")}],
   });
   assert.equal(Date.parse(intake.due_at) - Date.parse(intake.received_at), 72 * 3600000);
-  await post("/api/session", { account: "physician" });
+  assert.ok((await page.request.delete("/api/session")).ok());
+  await post("/api/session", { username: "physician" });
   const path = "/cases/" + intake.id;
   const deadline = Date.now() + 300000;
   let record;
@@ -59,7 +60,8 @@ try {
   await tab("Copilot");
   await tab("What is this case about?");
   await tab("Ask copilot");
-  const summary = page.getByRole("log").locator(".exchange-answer").filter({ hasText: intake.id });
+  assert.match(intake.case_number, /^PA-\d{7}$/);
+  const summary = page.getByRole("log").locator(".exchange-answer").filter({ hasText: intake.case_number });
   await summary.waitFor();
   assert.match(await summary.innerText(), /SYN-SVC-001/);
   assert.doesNotMatch(await summary.innerText(), /SYN-REVIEW-01|provider-demo/);
