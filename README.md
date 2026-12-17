@@ -62,7 +62,7 @@ Run these commands from the repository root with Docker Desktop running. On the 
 
 | Command | Effect |
 |---|---|
-| `make start` | Start existing images. Enter an OpenAI key at the hidden prompt for paid worker and Copilot calls, or press Enter for Ollama. |
+| `make start` | Enter an OpenAI key to build the API with DeepEval and enable paid worker and Copilot calls. Press Enter for Ollama with existing images. |
 | `make restart` | Choose the provider before rebuilding and recreating API, worker and frontend. |
 | `env -u OPENAI_API_KEY make restart` | Show the prompt even when the shell already exports a key. Press Enter for Ollama. |
 | `make status` | Show Compose services. An exited migration with code 0 is expected. |
@@ -70,6 +70,8 @@ Run these commands from the repository root with Docker Desktop running. On the 
 | `make stop` | Stop the project and retain data. |
 
 An exported nonempty `OPENAI_API_KEY` skips the prompt. Noninteractive runs without a key use Ollama. Paid mode is for synthetic data only. Queued jobs may incur charges immediately. See [fallback limits](internal/engineering/openai-demo.md#failures-and-rollback).
+
+With OpenAI selected, both commands enable [DeepEval](backend/evals/README.md) for System Admin under AI Quality. The API build may download evaluation dependencies. The judge defaults to `gpt-6-luna` and can be set with `POLICYLENS_DEEPEVAL_JUDGE`. Paid evaluations require separate confirmation. Use only on a controlled synthetic host.
 
 The migrated Mac uses two Git-ignored host files. Keep both files and the existing database container when cleaning build artifacts. `.artifacts/compose.mk` selects the project, Phoenix profile, MedCPT overlay, image tag and local Compose launcher. `.artifacts/volumes.compose.yaml` binds the existing database and model volumes and five Docker networks as external resources. The launcher uses the installed database container's password in memory. Use Make for this host so these settings apply. Direct Compose commands need the same project, files, profiles and database credentials. Do not run `docker compose down` on this installation.
 

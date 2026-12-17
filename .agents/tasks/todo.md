@@ -1,5 +1,14 @@
 # PolicyLens の実装
 
+## OpenAI 起動時の DeepEval
+
+- [x] OpenAI 起動時に評価用 API をビルドし、評価開始時の確認を維持する。
+- [x] 起動モードの分岐と稼働 API の準備状態を確認する。
+
+### Review
+
+起動の4通り、評価環境の pip check、isolated_scorer_readiness、git diff --check が成功。再作成した API は Healthy で、判定は gpt-6-luna、ブロック理由なし。有料評価と外部モデルへの接続確認は未実施。
+
 ## 一覧の上部ナビゲーション
 
 - [x] Review queue とロール別の一覧を上部に並べ、管理者用の表示を維持する。

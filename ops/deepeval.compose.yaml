@@ -1,11 +1,11 @@
-# Explicit opt-in for synthetic evaluation on a controlled host.
+# Included when OpenAI is selected on a controlled synthetic host.
 services:
   api:
     build:
       args:
         BACKEND_EXTRAS: "[retrieval,evaluation]"
     environment:
-      POLICYLENS_DEEPEVAL_JUDGE: ${POLICYLENS_DEEPEVAL_JUDGE:?Choose an approved OpenAI judge}
+      POLICYLENS_DEEPEVAL_JUDGE: ${POLICYLENS_DEEPEVAL_JUDGE:-gpt-6-luna}
       DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
     secrets: [openai_api_key]
     networks: [openai_demo]

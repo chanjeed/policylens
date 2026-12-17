@@ -17,6 +17,8 @@ Migration 0014_users seeds seven demo accounts. The API reads roles and provider
 
 The installed Mac demo uses one Docker Compose project. Make loads optional .artifacts/compose.mk with existing volume and network mappings, Phoenix, and offline MedCPT. scripts/local_compose.py reuses the existing local DB container credentials in memory. Restart rebuilds API and frontend, then recreates API, worker and frontend. Start and restart use an exported OpenAI key or prompt privately before building. Empty input and unattended runs without a key select Ollama. Legacy demo containers remain stopped for rollback.
 
+OpenAI selection in make start and make restart adds ops/deepeval.compose.yaml before building and starting the API. The API uses an isolated evaluation interpreter and defaults to gpt-6-luna for judging. Paid evaluation requires administrator confirmation. Ollama startup omits this overlay.
+
 ADR 9 allows nurses to sign only eligible full approvals on the current document version. The server rechecks eligibility when signing. Physicians retain overrides, denials, partial approvals and high-cost reviews. System approval is a future option only.
 
 Migration 0013_decision_feedback snapshots recommendations at signing. Only confirmed coded decisions create candidates. Physicians review packaged synthetic examples and bind acceptance to a digest. The local --feedback cohort checks accepted IDs and content again at evaluation and import. Administrative feedback counts cover final signatures on current document versions independently of the selected quality run.

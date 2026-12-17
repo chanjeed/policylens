@@ -13,13 +13,21 @@ def main(action, make):
     env = os.environ.copy()
     env.pop("OPENAI_API_KEY", None)
     args = [make, "--no-print-directory"]
+    if key:
+        files = (env.get("COMPOSE_FILE") or "compose.yaml").split(":")
+        for overlay in ("ops/openai-demo.compose.yaml", "ops/openai-copilot.compose.yaml",
+                        "ops/deepeval.compose.yaml"):
+            if overlay not in files:
+                files.append(overlay)
+        args.append("COMPOSE_FILE=" + ":".join(files))
     if action == "restart":
         subprocess.run([*args, "build"], env=env, check=True)
         args.append("RECREATE=--force-recreate")
+    elif key:
+        # Existing installations may have a retrieval-only API image.
+        subprocess.run([*args, "_build-api"], env=env, check=True)
     if key:
-        env["OPENAI_API_KEY"] = key.decode("ascii")
-        files = env.get("COMPOSE_FILE") or "compose.yaml"
-        args.append(f"COMPOSE_FILE={files}:ops/openai-demo.compose.yaml:ops/openai-copilot.compose.yaml")
+        env = {**env, "OPENAI_API_KEY": key.decode("ascii")}
     os.execvpe(make, [*args, "_compose-start"], env)
 
 

@@ -13,11 +13,13 @@ Changing the threshold recalculates the display locally without paid requests.
 Leaving the run resets the thresholds. These diagnostics do not change the
 release gate. Legacy averages cannot recover counts and remain visible alone.
 
-The base installation displays history with paid execution disabled. To enable
-it on a controlled synthetic host, add `-f ops/deepeval.compose.yaml` after
-`-f compose.yaml` when building and starting the stack. Supply OPENAI_API_KEY
-through the existing secret mechanism and set POLICYLENS_DEEPEVAL_JUDGE to
-an approved DeepEval-compatible OpenAI GPT model ID. Rebuild the API image
+On a controlled synthetic host, select OpenAI during `make start` or
+`make restart` to include DeepEval automatically. Ollama mode keeps history
+available with paid execution disabled. Direct Compose users must include
+`-f ops/deepeval.compose.yaml` after `-f compose.yaml` for build and startup.
+Supply OPENAI_API_KEY through the existing secret mechanism. The judge defaults
+to gpt-6-luna. Set POLICYLENS_DEEPEVAL_JUDGE to override it with an approved
+DeepEval-compatible OpenAI GPT model ID. Rebuild the API image
 with both extras and mount the three reviewed MedCPT checkpoints. The review
 model is the server release model (gpt-6-luna). Restart after configuration
 or fixture changes. Do not enable paid calls on a shared passwordless demo.

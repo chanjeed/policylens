@@ -42,7 +42,10 @@ setup: medcpt build ## Download images and models for the local demo (network re
 build: ## Rebuild API, worker and frontend images
 	$(COMPOSE) build api frontend
 
-.PHONY: _compose-start models
+.PHONY: _build-api _compose-start models
+_build-api:
+	$(COMPOSE) build api
+
 _compose-start:
 	$(COMPOSE) up --no-build --pull never --no-recreate --wait $(INFRA)
 	$(COMPOSE) up --no-build --pull never --no-deps --exit-code-from migrate migrate
