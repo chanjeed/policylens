@@ -190,12 +190,13 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   );
 }
 
-export default function Queue() {
+export default function Queue({ inbox }: { inbox: boolean }) {
   const session = useWorkbenchSession();
   // Workbench clears this in-memory cache on account changes and sign-out.
   const client = useQueryClient();
   const viewKey = ["queue-view", session.account];
-  const { data: saved } = useQuery<QueueView>({ queryKey: viewKey, queryFn: skipToken, gcTime: Infinity });
+  const { data: previous } = useQuery<QueueView>({ queryKey: viewKey, queryFn: skipToken, gcTime: Infinity });
+  const saved = previous?.inbox === inbox ? previous : undefined;
   const [search, setSearch] = useState(saved?.search ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -206,7 +207,6 @@ export default function Queue() {
   const [urgency, setUrgency] = useState(saved?.urgency ?? "all");
   const [status, setStatus] = useState(saved?.status ?? "all");
   const [metric, setMetric] = useState(saved?.metric ?? "");
-  const [inbox, setInbox] = useState(saved?.inbox ?? false);
   const [assignment, setAssignment] = useState(saved?.assignment ?? "all");
   const [actionable, setActionable] = useState(saved?.actionable ?? false);
   const [restoreY, setRestoreY] = useState(saved?.scrollY);
@@ -308,15 +308,6 @@ export default function Queue() {
             : "Review saved drafts here. To start a new request, open the case overview."}</p>
         </div>
         <div className="button-row">
-          <button type="button" className="button" onClick={() => {
-            if (intake?.current && !intake.current.canDiscard()) return;
-            setInbox(!inbox);
-            clearFilters();
-            setSorting([]);
-            setIntakeOpen(false); setReceivedCaseId(null);
-          }}>
-            <Inbox size={16} aria-hidden />{inbox ? "Review queue" : inboxName}
-          </button>
           <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
             <Icon name="refresh" /> {query.isFetching ? "Refreshing…" : query.isError ? "Retry queue" : "Refresh"}
           </button>

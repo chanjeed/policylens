@@ -16,7 +16,7 @@ try {
   await page.goto("/");
   await signIn(page, "nurse");
   const button = name => page.getByRole("button", { name, exact: true });
-  await button("Request drafts").waitFor();
+  await page.getByRole("link", { name: "Request drafts" }).waitFor();
   await page.goto("/cases/" + id);
   const panel = page.getByRole("region", { name: "Information request draft" });
   const preview = panel.getByRole("region", { name: "Suggested message" });

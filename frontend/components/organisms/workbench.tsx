@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Activity, CircleHelp, ShieldCheck, UserRound } from "lucide-react";
+import { Activity, Inbox, CircleHelp, ShieldCheck, UserRound } from "lucide-react";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import "./welcome.css";
@@ -83,7 +83,7 @@ function ReviewHelp({ session }: { session: Session }) {
   );
 }
 
-export default function Workbench({ children, library = false }: { children: ReactNode; library?: boolean }) {
+export default function Workbench({ children, inbox = false, library = false }: { children: ReactNode; inbox?: boolean; library?: boolean }) {
   const guard = useRef<LeaveGuard>(null);
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -96,7 +96,7 @@ export default function Workbench({ children, library = false }: { children: Rea
         event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
       const link = event.target.closest("a");
       if (!link || link.target === "_blank" || link.hasAttribute("download") ||
-        link.origin !== location.origin || link.pathname === location.pathname) return;
+        link.origin !== location.origin || (link.pathname === location.pathname && link.search === location.search)) return;
       if (!guard.current.canDiscard()) {
         event.preventDefault();
         event.stopPropagation();
@@ -230,13 +230,17 @@ export default function Workbench({ children, library = false }: { children: Rea
           </Link>
           {session && !busy && (
             <>
-              <nav className={managesPolicies ? "primary-nav admin-tabs" : "primary-nav"} aria-label="Workbench">
-                <Link href={home} aria-current={pathname === home ? "page" : managesPolicies && pathname.startsWith("/policies/") ? "location" : undefined}>
+              <nav className="primary-nav" aria-label="Workbench">
+                <Link href={home} aria-current={pathname === home && !inbox ? "page" : managesPolicies && pathname.startsWith("/policies/") ? "location" : undefined}>
                   <Icon name={managesPolicies ? "document" : "queue"} /> {destination}
                 </Link>
-                {managesPolicies && (
+                {managesPolicies ? (
                   <Link href="/operations" aria-current={pathname === "/operations" ? "page" : undefined}>
                     <Activity size={16} aria-hidden /> Operations
+                  </Link>
+                ) : (
+                  <Link href="/?view=inbox" aria-current={inbox ? "page" : undefined}>
+                    <Inbox size={16} aria-hidden /> {session.role === "provider" ? "Provider inbox" : "Request drafts"}
                   </Link>
                 )}
               </nav>

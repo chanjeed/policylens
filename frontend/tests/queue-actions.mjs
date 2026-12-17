@@ -166,7 +166,7 @@ try {
   assert(await search.evaluate(input => input === document.activeElement));
   assert.equal(await sort.getAttribute("aria-sort"), "ascending");
   await switchMockAccount(page, "provider");
-  await page.getByRole("button", { name: "Provider inbox" }).waitFor();
+  await page.getByRole("link", { name: "Provider inbox" }).waitFor();
   await helpButton.click();
   assert.equal(await guide.getByText("Reviewing evidence").count(), 0);
   await guide.getByRole("button", { name: "Close help" }).click();

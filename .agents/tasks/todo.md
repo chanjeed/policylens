@@ -1,5 +1,14 @@
 # PolicyLens の実装
 
+## 一覧の上部ナビゲーション
+
+- [x] Review queue とロール別の一覧を上部に並べ、管理者用の表示を維持する。
+- [x] 型検査、ビルド、狭い画面での切り替えと選択表示を確認する。
+
+### Review
+
+make test-frontend と Playwright の review-assistance、queue-actions、operations が成功。一般ロールは幅320〜1280pxで確認。管理者の簡易モックは policies の応答形式が誤っていたため、既存の operations テストで確認した。
+
 ## Copilot 代表2問
 
 - [x] 現行版の基準判定をモデルが直接選択できるようにし、自由検索は維持する。

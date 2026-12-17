@@ -27,9 +27,10 @@ try {
   const openInbox = async (role, name) => {
     await page.goto(base.href);
     await account(role);
-    await page.getByRole("button", { name, exact: true }).waitFor();
-    if (role === "provider") await capture("provider-inbox", page.locator(".page-heading"));
-    await click(name);
+    const tab = page.getByRole("navigation", { name: "Workbench" }).getByRole("link", { name, exact: true });
+    await tab.waitFor();
+    if (role === "provider") await capture("provider-inbox", page.locator(".masthead"));
+    await tab.click();
     await page.getByRole("heading", { name, exact: true }).waitFor();
     await page.getByRole("link", { name: caseNumber, exact: true }).click();
   };

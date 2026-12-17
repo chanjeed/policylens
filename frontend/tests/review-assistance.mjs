@@ -213,7 +213,10 @@ try {
   await urgencyFilter.selectOption("standard");
   assert.equal(await page.getByText("Possible expedited", { exact: true }).count(), 0);
   await urgencyFilter.selectOption("all");
-  await button("Request drafts").click();
+  const drafts = page.getByRole("navigation", { name: "Workbench" }).getByRole("link", { name: "Request drafts" });
+  await drafts.click();
+  await page.getByRole("heading", { name: "Request drafts" }).waitFor();
+  assert.equal(await drafts.getAttribute("aria-current"), "page");
   await page.getByText("No requests in this queue yet.").waitFor();
   const readsBeforeChat = queueReads.length;
   await button("Copilot").click();
