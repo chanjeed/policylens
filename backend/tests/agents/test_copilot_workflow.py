@@ -4,11 +4,12 @@ from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import os
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
 
-from app.database.models import Analysis, Case, Document
+from app.database.models import Analysis, Audit, Case, Document
 from app.libs.ai.model_client import OllamaClient
 from app.routers import copilot
 from app.services.analysis.passages import load_rules
@@ -25,20 +26,34 @@ MRI = ("A fax requests a lumbar spine MRI for 3 weeks of low back pain. "
 def routing(monkeypatch):
     if os.getenv("POLICYLENS_LIVE_ISSUE7") == "1":
         monkeypatch.setenv("POLICYLENS_COPILOT_PROVIDER", "openai")
+        monkeypatch.setenv("POLICYLENS_COPILOT_ENGINE", "agents_sdk")
         return "openai"
 
     def post(self, route, body, **kwargs):
         if "tools" in body:
-            name = "expedited_risk" if "expedited requests" in str(body["messages"]) else "search_evidence"
+            name = "expedited_risk" if "expedited requests" in str(body["messages"]) else "review_criteria"
             return {"message": {"tool_calls": [{"function": {"name": name, "arguments": {}}}]}}
-        if route == "/api/embed":
-            return {"embeddings": [[1.0, 0.0] for _ in body["input"]]}
-        return {"message": {"content": json.dumps({
-            "relevant_sources": [], "exact_answer": "", "criteria": "pending",
-        })}}
+        pytest.fail("Checklist and deadline reads must not require further inference")
 
     monkeypatch.setattr(OllamaClient, "_post", post)
     return "ollama"
+
+
+def ask(client, path, question, sessions):
+    start = perf_counter()
+    response = client.post(path + "/stream", json={"question": question})
+    elapsed = perf_counter() - start
+    assert response.status_code == 200
+    frames = response.text.strip().split("\n\n")
+    assert frames[-1].startswith("event: done\n")
+    result, = [frame for frame in frames if frame.startswith("event: result\n")]
+    with sessions() as db:
+        audit = db.query(Audit).filter_by(action="copilot", outcome="allowed").order_by(Audit.created_at.desc()).first()
+        details = audit.details
+        print(f"{elapsed:.3f}s tools={details.get('tools')} model_ms={details.get('elapsed_ms')} "
+              f"input={details.get('prompt_eval_count')} output={details.get('eval_count')}")
+        assert details["tools"] == (["review_criteria"] if question == MRI else ["expedited_risk"])
+    return json.loads(result.split("data: ", 1)[1])
 
 
 @pytest.mark.parametrize("observation,status", [
@@ -76,7 +91,7 @@ def test_lumbar_answer(user, sessions, routing, observation, status):
         }))
     nurse = user("nurse")
     path = f"/api/cases/{key}"
-    result = nurse.post(path + "/copilot", json={"question": MRI}).json()
+    result = ask(nurse, path + "/copilot", MRI, sessions)
     assert result["mode"] == "agent"
     assert result["provider"] == routing
     answer = result["answer"]
@@ -115,7 +130,7 @@ def test_expedited_queue(user, sessions, routing, monkeypatch):
         assert denied.status_code in {403, 404}
         assert "minutes remaining" not in denied.text
     for role in ("nurse", "physician"):
-        result = user(role).post(path, json={"question": RISK}).json()
+        result = ask(user(role), path, RISK, sessions)
         assert result["mode"] == "agent"
         assert result["provider"] == routing
         lines = result["answer"].splitlines()[1:]

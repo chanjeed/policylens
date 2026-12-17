@@ -30,12 +30,16 @@ def _run_read_tools(db, case, principal, model, calls, question, previous_questi
     for name in calls:
         if name in agent.PATIENT_TOOLS:
             continue
-        report("evidence" if name == "search_evidence" else "records")
-        if name == "search_evidence":
-            answer, citations = retrieve(db, case, model, question, previous_question)
+        if name in {"review_criteria", "search_evidence"}:
+            report("evidence")
+            answer, refs = retrieve(db, case, model, question, previous_question,
+                                    checklist=name == "review_criteria")
+            citations.extend(ref for ref in refs if ref not in citations)
         elif name == "expedited_risk":
+            report("records")
             answer = due_answer(db)
         else:
+            report("records")
             answer = tool_answer(name, run_read_tool(db, case, name, principal))
         answers.append(answer)
     # Apply combined history filters once, after all inference. Patient records stay local.
@@ -43,15 +47,17 @@ def _run_read_tools(db, case, principal, model, calls, question, previous_questi
     if patient_calls:
         report("history")
         answers.append(patient_answer(db, case, principal, patient_calls))
-    intent = "case_evidence" if "search_evidence" in calls else calls[0]
+    intent = "case_evidence" if {"review_criteria", "search_evidence"}.intersection(calls) else calls[0]
     return intent, "\n\n".join(answers), citations
 
 
-def retrieve(db, case, model, question, previous_question=None):
+def retrieve(db, case, model, question, previous_question=None, *, checklist=False):
     """Rank authorized documents, then render the model's selections from those sources."""
     analysis = agent.active_analysis(db, case)
     if not analysis:
         return "An analysis for the current document version is unavailable. A reviewer must verify the evidence.", []
+    if checklist:
+        return agent.criteria_answer(case, analysis.result, agent.document_ids(db, case))
     documents, groups = agent.case_sources(db, case, analysis.result)
     # Release the read transaction while embedding and generating the answer.
     db.commit()

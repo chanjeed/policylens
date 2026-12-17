@@ -9,6 +9,7 @@ from agents import (Agent, ModelSettings, OpenAIChatCompletionsModel,
 from agents.exceptions import AgentsException
 from openai import (APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI,
                     DefaultAsyncHttpx2Client, OpenAIError)
+from openai.types.shared import Reasoning
 from pydantic import ValidationError
 
 from app.libs.ai.model_client import AnalysisUnavailable, _api_key, openai_base_url, openai_model
@@ -60,12 +61,14 @@ async def workspace_read(ctx: RunContextWrapper[CopilotContext], plan: Plan) -> 
 
 
 async def select(model, context, payload, descriptions):
+    luna = isinstance(model, OpenAIResponsesModel) and model.model == "gpt-6-luna"
     agent = Agent[CopilotContext](
         name="PolicyLens", model=model,
         instructions=lambda ctx, agent: ctx.context.instructions,
         tools=[queue_read, workspace_read, *[case_tool(k, v) for k, v in descriptions.items()]],
         tool_use_behavior="stop_on_first_tool",
-        model_settings=ModelSettings(tool_choice="required", store=False, max_tokens=1024),
+        model_settings=ModelSettings(tool_choice="required", store=False, max_tokens=1024,
+                                     reasoning=Reasoning(effort="low") if luna else None),
     )
     result = Runner.run_streamed(agent, payload, context=context, max_turns=1,
                                  run_config=RunConfig(tracing_disabled=True))
