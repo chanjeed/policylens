@@ -1,6 +1,6 @@
 # PolicyLens | Speaker notes
 
-Allow 11 minutes for slides 1–12 and 5 minutes for the demo. Aim for about 100 words per minute. Pause at each diagram. Slides 13–42 are for questions only.
+Allow 11 minutes for slides 1–12 and 5 minutes for the demo. Aim for about 100 words per minute. Pause at each diagram. Slides 13–43 are for questions only.
 
 ## 1. Introduction and prior authorization
 
@@ -557,3 +557,15 @@ Both designs combine keyword and vector rankings for published policies. Today P
 **Sources and reference material (do not read aloud)**
 
 internal/adr/0003-search-engine.md • backend/app/services/policies/index.py • backend/app/services/policies/search.py
+
+## 43. Technology and Design Choices (Q&A only)
+
+Consider what happens when a new case arrives. PostgreSQL saves the case and its review job in one transaction. If that transaction fails, neither record is saved. The cost is that workers check the database for new work. A managed queue could handle delivery separately, but we would need a reliable way to publish each committed job. The alternatives here are design options. We have not benchmarked them against one another.
+
+**日本語**
+
+新しい案件を受け付けると、PostgreSQLが案件と審査ジョブを同じトランザクションで保存します。処理に失敗した場合は両方とも保存されません。一方、ワーカーは新しいジョブがないか定期的にデータベースを確認します。マネージドキューに配信を任せる場合は、保存済みのジョブを確実にキューへ渡す仕組みが必要です。表の代替案は設計上の選択肢で、性能を比較測定したものではありません。
+
+**Sources and reference material (do not read aloud)**
+
+internal/adr/0002-job-delivery.md • internal/adr/0003-search-engine.md • internal/adr/0004-ai-workflow.md • internal/adr/0006-frontend.md • internal/adr/0007-ocr.md • compose.yaml
