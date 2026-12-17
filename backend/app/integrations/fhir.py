@@ -209,6 +209,7 @@ def receipt(case, claim: dict) -> dict:
     """Acknowledge the submission without echoing patient identifiers or implying approval."""
     response = {
         "resourceType": "ClaimResponse", "id": case.id, "status": "active",
+        "identifier": [{"value": case.case_number}],
         "type": {"coding": [coding(claim["type"])]}, "use": "preauthorization",
         "patient": {"display": "Masked patient"}, "insurer": {"display": "PolicyLens demo payer"},
         "created": utc(case.received_at).isoformat(), "outcome": "queued",

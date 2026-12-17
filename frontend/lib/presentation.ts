@@ -1,6 +1,6 @@
 import type { ReviewCase } from "@/types/workbench";
 
-export const caseId = (entry: ReviewCase) => entry.external_id || entry.id;
+export const caseId = (entry: ReviewCase) => entry.case_number || entry.external_id || entry.id;
 export const caseReference = (entry: ReviewCase) => {
   const id = caseId(entry);
   return id.length > 18 ? `#${id.slice(-8).toUpperCase()}` : id;

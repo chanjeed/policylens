@@ -96,7 +96,7 @@ def test_expedited_queue(user, sessions, routing, monkeypatch):
             return NOW
 
     monkeypatch.setattr(copilot, "datetime", Clock)
-    ids = {}
+    cases = {}
     with sessions.begin() as db:
         for key, seconds, status in [
             ("late", -1, "pended_info"), ("due", 0, "ready"), ("soon", 1, "received"),
@@ -105,10 +105,11 @@ def test_expedited_queue(user, sessions, routing, monkeypatch):
         ]:
             deadline = NOW + timedelta(seconds=seconds)
             hours = 168 if key == "routine" else 72
-            ids[key] = str(uuid4())
-            db.add(Case(id=ids[key], provider_id="provider-demo", urgency="standard" if hours == 168 else "expedited",
-                        status=status, received_at=deadline - timedelta(hours=hours), deadline_at=deadline))
-    path = f"/api/cases/{ids['late']}/copilot"
+            cases[key] = Case(id=str(uuid4()), provider_id="provider-demo",
+                              urgency="standard" if hours == 168 else "expedited",
+                              status=status, received_at=deadline - timedelta(hours=hours), deadline_at=deadline)
+            db.add(cases[key])
+    path = f"/api/cases/{cases['late'].id}/copilot"
     for role in ("intake", "provider", "other-provider", "systemadmin"):
         denied = user(role).post(path, json={"question": RISK})
         assert denied.status_code in {403, 404}
@@ -120,9 +121,9 @@ def test_expedited_queue(user, sessions, routing, monkeypatch):
         lines = result["answer"].splitlines()[1:]
         assert len(lines) == 4
         for line, fragments in zip(lines, [
-            (ids["late"], "less than 1 minute overdue", "provider response", "Follow up"),
-            (ids["due"], "due now", "reviewer decision", "Review"),
-            (ids["soon"], "less than 1 minute remaining", "document processing", "Check"),
-            (ids["edge"], "1440 minutes remaining", "second reviewer", "Contact"),
+            (cases["late"].case_number, "less than 1 minute overdue", "provider response", "Follow up"),
+            (cases["due"].case_number, "due now", "reviewer decision", "Review"),
+            (cases["soon"].case_number, "less than 1 minute remaining", "document processing", "Check"),
+            (cases["edge"].case_number, "1440 minutes remaining", "second reviewer", "Contact"),
         ], strict=True):
             assert all(part in line for part in fragments), line

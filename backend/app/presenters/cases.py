@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.services.cases import content_match
 from app.services.cases.policy_change import can_reanalyze, policy_change
-from app.services.cases.decision_rules import nurse_approval_blocker
+from app.services.cases.decision_rules import nurse_approval_blocker, review_cost
 from app.services.patient_context import patient_context
 from app.services.auth import Principal, demo_fax_preview_enabled
 from app.database.models import Case, Document, Job
@@ -61,6 +61,7 @@ def case_summary(case: Case, *, result: dict[str, Any] | None = None) -> dict[st
     return {
         "id": case.id,
         "case_id": case.id,
+        "case_number": case.case_number,
         "external_id": display_external_id(case),
         "status": "partial" if case.status == "partially_approved" else case.status,
         "urgency": case.urgency,
@@ -83,18 +84,29 @@ def case_detail(db: Session, case: Case, principal: Principal) -> dict[str, Any]
     summary["information_requests"], pending = exchanges(db, case, principal)
     if principal.role == "intake":
         summary["clinical_draft_pending"] = pending
-        summary["duplicate_candidates"] = [
-            other.id for other, _ in content_match.existing(db, case)
+        candidates = {
+            other.id: other.case_number for other, _ in content_match.existing(db, case)
             if (utc(other.received_at), other.id) < (utc(case.received_at), case.id)
-        ]
+        }
+        summary["duplicate_candidates"] = list(candidates)
+        summary["duplicate_case_numbers"] = candidates
     summary["information_request_suggestions"] = request_suggestions(db, case, result, principal)
     if principal.role == "provider":
         # Candidate gaps and unsent drafts are internal until staff issue a request.
+        summary["estimated_cost"] = case.estimated_cost
         summary["information_request_fields"] = []
         summary["missing_fields"] = []
         if case.status == "pended_info":
             summary["reason"] = "Respond to the information request."
         return summary
+    cost, threshold = review_cost(case)
+    summary["estimated_cost"] = cost or None
+    if case.status not in FINAL_STATUSES | {"merged"}:
+        if cost >= threshold:
+            summary["second_review"] = {"threshold": threshold, "reason": "high_cost"}
+        elif case.status == "awaiting_second_review":
+            # A first signature still requires a second if the configured threshold changes.
+            summary["second_review"] = {"threshold": threshold, "reason": "first_signature"}
     summary["assigned_to"] = case.assigned_to
     if principal.permits("retry_analysis"):
         state = "completed" if analysis else db.scalar(select(Job.status).where(

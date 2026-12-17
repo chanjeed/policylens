@@ -39,9 +39,7 @@ def _remaining(delta):
 
 def _link(row, now, zone, show_received):
     summary = case_summary(row)
-    ref = summary["external_id"] or row.id
-    if len(ref) > 18:
-        ref = "#" + ref[-8:].upper()
+    ref = summary["case_number"]
     service = summary["service_code"]
     due = summary["due_at"]
     left = "Completed" if row.status in FINAL_STATUSES else _remaining(due - now)

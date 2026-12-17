@@ -68,7 +68,8 @@ def test_case_info_answer_and_history(user, case, question, monkeypatch):
     assert response.status_code == 200, response.text
     assert response.json()["mode"] == "agent"
     answer = response.json()["answer"]
-    assert case["id"] in answer
+    assert case["case_number"] in answer
+    assert case["id"] not in answer
     assert "SYN-MEMBER-007" not in answer
     assert "provider-demo" not in answer
     assert response.json()["citations"] == []

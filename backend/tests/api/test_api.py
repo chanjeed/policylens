@@ -164,6 +164,7 @@ def test_unread_fax_urgency_is_not_displayed_as_standard(user, sessions):
                      files={"file": ("synthetic-fax.pdf", sample_pdf(), "application/pdf")}).json()
     path = f"/api/cases/{fax['id']}"
     assert staff.get(path).json()["urgency_review"] == "pending"
+    assert fax["case_number"] == "PA-0001042"
     with sessions.begin() as db:
         case = db.get(Case, fax["id"])
         case.status = "needs_review"
@@ -380,6 +381,7 @@ def test_fhir_receipt_replay_and_portal_match(user, sessions):
     assert "SYN-MEMBER" not in response.text
     receipt = response.json()["entry"][0]["resource"]
     assert receipt["resourceType"] == "ClaimResponse" and receipt["outcome"] == "queued"
+    assert receipt["identifier"] == [{"value": "PA-0001042"}]
     case_id = receipt["id"]
     assert response.headers["location"] == f"/api/cases/{case_id}"
     assert client.post(FHIR_PATH, json=bundle).json() == response.json()
@@ -398,6 +400,7 @@ def test_fhir_receipt_replay_and_portal_match(user, sessions):
         "service_date": "2027-01-06", "diagnosis_codes": ["M54.50"], "urgency": "expedited",
     }).json()
     assert portal["id"] == case_id and portal["document_version"] == 1
+    assert portal["case_number"] == receipt["identifier"][0]["value"]
     bundle["entry"][0]["resource"]["item"][0]["productOrService"]["coding"][0]["code"] = "OTHER"
     assert client.post(FHIR_PATH, json=bundle).status_code == 409
 

@@ -61,7 +61,7 @@ def _due_answer(db: Session) -> str:
     for case, case_recommendation in cases_at_risk:
         remaining_text = _time_left(utc(case.deadline_at) - current)
         case_data = case_summary(case, result={"recommendation": case_recommendation})
-        rows.append(f"- {case_data['id']}: {remaining_text}. {case_data['reason']} {_next_step(case)}")
+        rows.append(f"- {case_data['case_number']}: {remaining_text}. {case_data['reason']} {_next_step(case)}")
     return ("Expedited cases due within 24 hours or overdue:\n" + "\n".join(rows)
             if rows else "No expedited cases are due within 24 hours or overdue.")
 

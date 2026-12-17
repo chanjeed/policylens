@@ -92,7 +92,8 @@ def test_case_suggestions(user, sessions, packet, monkeypatch, mode, question, t
         assert user("nurse").get(packet).json()["turns"][0]["intent"] == "unavailable"
         return
     if tool in ("case_info", "expedited_risk"):
-        assert case_id in result["answer"]
+        assert case.case_number in result["answer"]
+        assert case_id not in result["answer"]
         assert not result["citations"]
     if criteria_view == "all":
         assert source in result["citations"], result

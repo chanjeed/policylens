@@ -1,14 +1,4 @@
-export const accounts = [
-  { id: "intake", label: "Intake coordinator" },
-  { id: "nurse", label: "Nurse reviewer" },
-  { id: "physician", label: "Physician reviewer" },
-  { id: "second-physician", label: "Second physician" },
-  { id: "provider", label: "Provider" },
-  { id: "other-provider", label: "Second provider" },
-  { id: "systemadmin", label: "System Admin" },
-] as const;
-
-export type Account = typeof accounts[number]["id"];
+export type DemoAccount = { id: string; label: string };
 
 export const feedbackCategories = {
   missing_evidence: "Missing clinical evidence",
@@ -22,7 +12,7 @@ export const feedbackCategories = {
 type Capability = "intake" | "upload" | "review_documents" | "view_case_ids" | "decide" | "approve_clear" | "copilot" | "unmask" | "manage_policies" | "retry_analysis";
 
 export interface Session {
-  account: Account;
+  account: string;
   role: "intake" | "nurse" | "physician" | "provider" | "systemadmin";
   capabilities: Capability[];
 }
@@ -54,6 +44,7 @@ export interface CaseDocument {
 
 export interface CaseEvent {
   event: string;
+  first_decision?: string;
   at: string;
   reason?: string | null;
   actor?: string | null;
@@ -62,7 +53,7 @@ export interface CaseEvent {
 
 export interface RequestSuggestion {
   suggestion_id?: string;
-  source?: "administrative" | "policy" | "analysis";
+  source?: "administrative" | "policy" | "analysis" | "demo";
   kind: "administrative" | "clinical" | "internal";
   label: string;
   message: string;
@@ -89,9 +80,13 @@ export interface InformationRequest {
 
 export interface ReviewCase {
   id: string;
+  estimated_cost?: number | null;
+  second_review?: { threshold: number; reason: "high_cost" | "first_signature" };
+  case_number?: string;
   assigned_to?: string | null;
   external_id?: string | null;
   duplicate_candidates?: string[];
+  duplicate_case_numbers?: Record<string, string>;
   status: string;
   urgency?: string | null;
   urgency_review?: "possible_expedited" | "needs_review" | "pending" | "not_detected";

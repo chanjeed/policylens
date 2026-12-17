@@ -7,7 +7,7 @@ import pytest
 from app.agents.copilot.queue_plan import QueuePlan
 from app.agents.copilot.queue_query import Clarify, execute
 from app.database.models import Analysis, Case, Document, InformationRequest
-from app.services.auth import ACCOUNTS, Principal
+from app.services.auth import get_principal, Principal
 
 
 NOW = datetime(2026, 3, 8, 12, tzinfo=UTC)
@@ -26,7 +26,7 @@ def add(db, key, *, due=NOW, received=NOW, provider="provider-demo", **kwargs):
 
 def ask(db, account="nurse", **filters):
     db.flush()
-    return execute(db, ACCOUNTS[account], QueuePlan(**filters), NOW)
+    return execute(db, get_principal(db, account), QueuePlan(**filters), NOW)
 
 
 def ids(result):
@@ -104,7 +104,10 @@ def test_services_status_groups_and_sorting(db):
     add(db, "c", service_code="SYN-SVC-002", received=NOW - 2 * DAY)
     add(db, "d", service_code="MRI-42", received=NOW - 3 * DAY)
     result = ask(db, service="MRI", sort="received_desc")
-    assert ids(result) == ["a", "b"] and "CASE-SYN-011-A" in result[1][0]["label"]
+    assert ids(result) == ["a", "b"]
+    for link in result[1]:
+        assert link["label"].startswith(db.get(Case, link["id"]).case_number + " · ")
+    assert "CASE-SYN-011-A" not in result[1][0]["label"]
     assert ids(ask(db, service="shoulder mri", status="needs_review")) == ["a"]
     assert ids(ask(db, service="mri-42")) == ["d"]
     assert ids(ask(db, service="SYN-SVC-002")) == ["c"]

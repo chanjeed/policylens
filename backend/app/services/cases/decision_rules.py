@@ -91,8 +91,14 @@ def _estimated_cost(case: Case) -> int:
     return max(case.estimated_cost or 0, configured_cost or 0)
 
 
+def review_cost(case: Case) -> tuple[int, int]:
+    """Return the effective estimate and the inclusive second-review threshold in USD."""
+    return _estimated_cost(case), int(os.getenv("POLICYLENS_HIGH_COST_THRESHOLD", "10000"))
+
+
 def _requires_second_review(case: Case) -> bool:
-    return _estimated_cost(case) >= int(os.getenv("POLICYLENS_HIGH_COST_THRESHOLD", "10000"))
+    cost, threshold = review_cost(case)
+    return cost >= threshold
 
 
 def _verified_citations(db: Session, case: Case, result: dict) -> bool:

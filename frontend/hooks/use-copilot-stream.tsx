@@ -12,14 +12,14 @@ const labels: Record<string, string> = {
 
 export function useCopilotStream(scope: string) {
   const current = useRef<AbortController | null>(null);
-  const [steps, setSteps] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
   useEffect(() => () => current.current?.abort(), [scope]);
 
   async function ask<T>(path: string, payload: unknown) {
     if (process.env.NEXT_PUBLIC_COPILOT_STREAMING === "false") return post<T>(path, payload);
     const controller = new AbortController();
     current.current = controller;
-    setSteps(["Connecting…"]);
+    setStatus("Connecting…");
     try {
       const response = await fetch(path + "/stream", {
         method: "POST", credentials: "same-origin", cache: "no-store",
@@ -29,7 +29,7 @@ export function useCopilotStream(scope: string) {
       if (!response.ok || !response.body) throw new Error(response.status === 401
         ? "Sign in again to continue." : "Unable to start Copilot. Please try again.");
       const answer = await readCopilot<T>(response.body, stage => {
-        if (Object.hasOwn(labels, stage)) setSteps(old => [...old, labels[stage]]);
+        if (Object.hasOwn(labels, stage)) setStatus(labels[stage]);
       });
       controller.signal.throwIfAborted();
       return answer;
@@ -39,17 +39,14 @@ export function useCopilotStream(scope: string) {
     } finally {
       if (current.current === controller) {
         current.current = null;
-        setSteps([]);
+        setStatus("");
       }
     }
   }
 
-  const progress = steps.length > 0 && <div className="copilot-progress">
-    <span role="status">{steps.at(-1)}</span>
+  const progress = status && <div className="copilot-progress">
+    <span role="status">{status}</span>
     <button type="button" className="button" onClick={() => current.current?.abort()}>Stop</button>
-    {steps.length > 1 && <details><summary>Previous steps</summary>
-      {steps.slice(0, -1).map((step, i) => <div key={i}>{step}</div>)}
-    </details>}
   </div>;
   return { ask, progress };
 }

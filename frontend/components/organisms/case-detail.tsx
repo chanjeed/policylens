@@ -108,6 +108,10 @@ function ClinicalSummary({ citations, openCitation }: {
   );
 }
 
+const usd = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumFractionDigits: 0,
+});
+
 function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   entry: ReviewCase;
   viewDocuments: () => void;
@@ -144,7 +148,20 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
           <div><dt>Received</dt><dd>{timestamp(entry.received_at)}</dd></div>
           <div><dt>Decision deadline</dt><dd>{timestamp(entry.due_at)}</dd></div>
           <div><dt>Service</dt><dd>{serviceLabel(entry)}</dd></div>
+          <div>
+            <dt>{role === "provider" ? "Submitted estimated cost" : "Estimated cost"}</dt>
+            <dd>{entry.estimated_cost == null ? "Unknown" : usd.format(entry.estimated_cost)}</dd>
+          </div>
         </dl>
+        {role !== "provider" && entry.second_review && (
+          <div className="notice mt-3">
+            <strong>Second physician review required</strong>
+            <p>{entry.second_review.reason === "high_cost"
+              ? `The estimated cost meets or exceeds the ${usd.format(entry.second_review.threshold)} threshold.`
+              : `The first decision still requires a second signature. The current threshold is ${usd.format(entry.second_review.threshold)}.`}
+              {" "}Two different physicians must agree on the outcome.</p>
+          </div>
+        )}
       </section>
       {openCitation && <ClinicalSummary citations={entry.clinical_summary ?? []} openCitation={openCitation} />}
       {review.length > 0 && (
@@ -357,7 +374,13 @@ function History({ history }: { history: CaseEvent[] }) {
     <ol className="history-list">
       {history.map((item, index) => (
         <li key={`${item.at}-${index}`}>
-          <div><strong>{label(item.event)}{item.outcome ? ` · ${label(item.outcome)}` : ""}</strong><time dateTime={item.at}>{timestamp(item.at)}</time></div>
+          <div>
+            <strong>{item.first_decision
+              ? `First decision · ${label(item.first_decision)}`
+              : label(item.event) + (item.outcome ? ` · ${label(item.outcome)}` : "")}</strong>
+            <time dateTime={item.at}>{timestamp(item.at)}</time>
+          </div>
+          {item.first_decision && <p>Second review required at the time of this decision.</p>}
           {item.actor && <small>{item.actor}</small>}
           {item.reason && <p>{item.reason}</p>}
         </li>
@@ -478,10 +501,10 @@ function DuplicateReview({ entry }: { entry: ReviewCase }) {
       {entry.duplicate_candidates?.map(id => (
         <div key={id} className="button-row items-center">
           <a className="citation-link break-all" href={`/cases/${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">
-            Compare case {id} ↗
+            Compare case {entry.duplicate_case_numbers?.[id] ?? id} ↗
           </a>
           <button className="button" disabled={review.isPending} onClick={() => {
-            if (window.confirm(`Merge this request with case ${id}? Both records will share one case and deadline.`)) {
+            if (window.confirm(`Merge this request with case ${entry.duplicate_case_numbers?.[id] ?? id}? Both records will share one case and deadline.`)) {
               review.mutate({ candidate_id: id, decision: "merge" });
             }
           }}>Merge cases</button>

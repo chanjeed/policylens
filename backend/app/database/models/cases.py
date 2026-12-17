@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
-    JSON, Boolean, DateTime, ForeignKey, Index, Integer, LargeBinary,
-    String, Text, UniqueConstraint,
+    JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary,
+    String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -13,15 +13,35 @@ from app.database.models.common import new_id, now
 from app.database.session import Base
 
 
+class CaseNumberCounter(Base):
+    __tablename__ = "case_number_counter"
+    __table_args__ = (CheckConstraint("id = 1", name="single_case_counter"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    last_number: Mapped[int] = mapped_column(Integer)
+
+
+def next_case_number(context) -> int:
+    # The row lock lasts until this case commits. A rollback returns the number.
+    return context.connection.scalar(text("""
+        INSERT INTO case_number_counter (id, last_number) VALUES (1, 1042)
+        ON CONFLICT (id) DO UPDATE SET last_number = case_number_counter.last_number + 1
+        RETURNING last_number
+    """))
+
+
 class Case(Base):
     __tablename__ = "cases"
     __table_args__ = (
         UniqueConstraint("provider_id", "external_id", name="unique_case_reference"),
+        CheckConstraint("number BETWEEN 1 AND 9999999", name="case_number_range"),
+        Index("unique_case_number", "number", unique=True),
         Index("ix_cases_status_deadline", "status", "deadline_at"),
         Index("ix_cases_match", "provider_id", "member_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    number: Mapped[int] = mapped_column(Integer, default=next_case_number)
     provider_id: Mapped[str] = mapped_column(String(128), nullable=False)
     external_id: Mapped[str | None] = mapped_column(String(128))
     merged_into: Mapped[str | None] = mapped_column(String(36))
@@ -40,6 +60,10 @@ class Case(Base):
     intake_editor_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     extracted: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     missing_fields: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+    @property
+    def case_number(self) -> str:
+        return f"PA-{self.number:07d}"
 
 
 class Document(Base):

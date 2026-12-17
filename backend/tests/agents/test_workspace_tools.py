@@ -8,7 +8,7 @@ import pytest
 from app.agents.copilot import workspace_tools
 from app.core.errors import WorkflowError
 from app.database.models import PolicyVersion
-from app.services.auth import ACCOUNTS
+from app.services.auth import get_principal
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def db(sessions):
 
 def ask(db, scope, tool, *, account="systemadmin", status="", terms=()):
     plan = SimpleNamespace(tool=tool, status=status, terms=terms)
-    return workspace_tools.read(db, ACCOUNTS[account], scope, "training", plan)
+    return workspace_tools.read(db, get_principal(db, account), scope, "training", plan)
 
 
 def test_policy_status_codes_and_late_criterion(db):

@@ -120,7 +120,8 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   ];
   if (session.role !== "provider") {
     columns.splice(-1, 0, {
-      id: "assignment", header: "Assigned to", accessorFn: entry => assigneeLabel(entry.assigned_to),
+      id: "assignment", header: "Assigned to", accessorFn: entry => assigneeLabel(session.accounts, entry.assigned_to),
+      cell: ({ row }) => assigneeLabel(session.accounts, row.original.assigned_to),
     });
   }
   const table = useReactTable({
@@ -259,6 +260,7 @@ export default function Queue() {
     queryFn: ({ signal }) => api<ReviewCase>(caseApiPath(receivedCaseId!), { signal }),
     enabled: !!receivedCaseId && !inbox && !query.isFetching && !cases.some(item => item.id === receivedCaseId),
   });
+  const receivedCase = receipt.data ?? cases.find(entry => entry.id === receivedCaseId);
   const statuses = new Set<string>(cases.map(entry => entry.status));
   if (status !== "all") statuses.add(status);
   const caseStatuses = Array.from(statuses).sort();
@@ -334,7 +336,7 @@ export default function Queue() {
       }} />}
       {receivedCaseId && (
         <p className="notice" role="status">
-          Request received. <Link href={casePath(receipt.data?.id ?? receivedCaseId)}>View case</Link>
+          Request received{receivedCase?.case_number && ` · ${receivedCase.case_number}`}. <Link href={casePath(receivedCase?.id ?? receivedCaseId)}>View case</Link>
         </p>
       )}
       {query.isError ? (
@@ -351,7 +353,7 @@ export default function Queue() {
               <summary>Queue help</summary>
               <p>Counts show open requests before search and local filters. Select a count to filter the list. Select it again to remove that filter.</p>
               <p>Overdue includes deadlines already reached. Due within 24h covers the next 24 hours.</p>
-              <p>Search by case ID, service name or code. Press <kbd>Esc</kbd> in search to clear only the search text.</p>
+              <p>Search by PA number, external ID, service name or code. Press <kbd>Esc</kbd> in search to clear only the search text.</p>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={shortcut} onChange={event => {
                   setShortcut(event.target.checked);

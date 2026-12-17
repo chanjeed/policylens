@@ -92,7 +92,7 @@ def _case_info(db: Session, item: Case, principal: Principal) -> dict:
         if len(names) == 1:
             service = names[0]
     return {
-        **{key: summary[key] for key in ("case_id", "status", "urgency", "received_at", "due_at",
+        **{key: summary[key] for key in ("case_id", "case_number", "status", "urgency", "received_at", "due_at",
                                          "service_code", "document_version")},
         **{key: fields.get(key, {}).get("value") for key in ("member_id", "provider_id", "diagnosis_codes")},
         "plan_id": redact(item, item.plan_id) if item.plan_id else None,
@@ -135,7 +135,7 @@ def tool_answer(tool: ReadTool, result: dict) -> str:
         if policy and result["policy_title"]:
             policy += f" ({result['policy_title']})"
         return "\n".join([
-            f"Case {result['case_id']} · {result['urgency']} · {result['status'].replace('_', ' ')}",
+            f"Case {result['case_number']} · {result['urgency']} · {result['status'].replace('_', ' ')}",
             f"Requested service: {result['requested_service'] or 'Not confirmed'}",
             f"Service code: {result['service_code'] or 'Not recorded'} · Plan: {result['plan_id'] or 'Not recorded'}",
             f"Diagnosis codes: {diagnoses or 'Not recorded'}",

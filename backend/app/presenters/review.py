@@ -76,6 +76,8 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
                  "outcome": record.outcome, "actor": record.actor_id}
         if record.action in {"decision", "decision_recorded", "decision_finalized"}:
             decision = decisions_by_id.get(record.details.get("decision_id"))
+            if decision and record.outcome == "awaiting_second_review":
+                event["first_decision"] = decision.outcome
             if decision and decision.reason:
                 event["reason"] = redact(case, decision.reason, review_text=True)
         if record.action == "withdraw":

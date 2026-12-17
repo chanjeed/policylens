@@ -21,4 +21,5 @@ script:post-response {
 
 assert {
   res.status: eq 202
+  res.body.case_number: startsWith PA-
 }

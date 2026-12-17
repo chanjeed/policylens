@@ -10,6 +10,31 @@ from app.database.models import Analysis, Audit, Case, Decision, Document
 APPROVE = {"outcome": "approved", "document_version": 1}
 
 
+@pytest.mark.parametrize("submitted,standard,effective,required", [
+    (None, 0, None, False), (None, 1500, 1500, False), (4999, 1500, 4999, False),
+    (5000, 1500, 5000, True), (500, 6000, 6000, True),
+])
+def test_overview_cost_by_role(user, monkeypatch, submitted, standard, effective, required):
+    monkeypatch.setenv("POLICYLENS_SERVICE_COSTS", '{"SYN-SVC-001": %d}' % standard)
+    monkeypatch.setenv("POLICYLENS_HIGH_COST_THRESHOLD", "5000")
+    provider = user("provider")
+    receipt = provider.post("/api/intakes/json", json={
+        "external_id": "overview-cost", "member_id": "SYN-MEMBER-007",
+        "plan_id": "DEMO-HEALTH", "service_code": "SYN-SVC-001", "estimated_cost": submitted,
+    })
+    assert receipt.status_code == 202
+    path = "/api/cases/" + receipt.json()["id"]
+    public = provider.get(path).json()
+    assert public["estimated_cost"] == submitted and "second_review" not in public
+    for role in ("nurse", "physician", "intake"):
+        detail = user(role).get(path).json()
+        assert detail["estimated_cost"] == effective
+        if required:
+            assert detail["second_review"] == {"threshold": 5000, "reason": "high_cost"}
+        else:
+            assert "second_review" not in detail
+
+
 @pytest.fixture
 def ready_case(user, sessions, monkeypatch):
     monkeypatch.setenv("POLICYLENS_SERVICE_COSTS", '{"SYN-SVC-001": 1500}')

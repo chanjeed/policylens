@@ -17,4 +17,5 @@ body:json {
 assert {
   res.status: eq 200
   res.body.entry[0].resource.outcome: eq queued
+  res.body.entry[0].resource.identifier[0].value: startsWith PA-
 }
