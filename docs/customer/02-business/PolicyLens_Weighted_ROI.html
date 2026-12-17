@@ -1,0 +1,98 @@
+<!doctype html><html lang="en" translate="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PolicyLens | Phased rollout ROI</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f4f6fa;color:#152941;font:15px/1.6 system-ui,sans-serif;max-width:1220px;padding:24px}header,.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{color:#4543b6;font-weight:750;letter-spacing:.05em}h1{font-size:clamp(24px,3vw,36px);margin:16px 0 0}h2{font-size:19px;margin:0 0 12px}p{margin:6px 0 14px}small,.sub{font-size:13px;color:#52657e}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #c9d2e2;border-radius:7px;padding:5px 10px}button{cursor:pointer}button:hover{border-color:#4947bd}main,.cards{display:grid;gap:14px}main{grid-template-columns:1fr 344px;align-items:start}.cards{grid-template-columns:repeat(3,1fr);margin:18px 0}.card,section,aside,details{border-radius:14px;border:1px solid #e1e6ef;background:white;padding:18px;min-width:0}.card{text-align:left}.card strong{display:block;font-size:27px;font-weight:750}.card[aria-pressed=true]{background:#14294a;color:white}.card[aria-pressed=true] small{color:#dae3ff}section,details{margin-bottom:14px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}td,th{text-align:right;padding:9px 4px;border-bottom:1px solid #e6ebf2}td:first-child,th:first-child{text-align:left}tr:last-child{font-weight:bold}.pos{color:#007564}.neg,#err{color:#ad3f21}.bar{display:flex;height:26px;border-radius:5px;overflow:hidden;background:#edf1f6;margin:5px 0 10px}.bar i{background:#697998}.bar i.a{background:#008476}.bar i.u{background:#6255dc;min-width:1px}label{display:flex;justify-content:space-between;gap:5px;align-items:center;margin:5px 0;font-size:13px}input{width:72px;padding:4px 6px;text-align:right}aside b{display:block;margin-top:13px;font-size:13px;color:#4543b6}.tip{padding:12px;border-left:3px solid #6255dc;background:#f1f2ff;font-size:14px;margin-top:12px}summary{cursor:pointer;font-weight:bold}a{color:#4947bd}details{overflow-wrap:anywhere}pre{overflow:auto;white-space:pre;font-size:12px}#err{font-weight:bold}
+@media(max-width:920px){main{grid-template-columns:1fr}body{padding:12px}.cards{gap:5px}.card{padding:9px}.card strong{font-size:19px}.card small{font-size:11px}.card{font-size:12px}table{overflow-wrap:anywhere;table-layout:fixed}th:first-child{width:37%}td,th{font-size:12px}section{padding:12px}}
+@media print{body{padding:0;background:white}main{display:block}button{border:none}aside{break-before:page}details{break-inside:avoid}}
+</style>
+<header>PolicyLens / CASE MIX & ROI <div><button onclick="resetAll()">Reset defaults</button> <button onclick="window.print()">Print / PDF</button></div></header>
+<h1>What could a phased rollout return in year one?</h1>
+<p>Lumbar MRI · Synthetic case MRI-1042. Estimates cover payer staff time per request. We measured PDF extraction and selected browser actions only.</p>
+<section style="margin-top:16px"><h2>First-year return across the case mix</h2>
+<p>Illustrative shares of incoming requests. We assume equal adoption across sizes. Enter a total of 100%.</p><div class="top" id="mix"><label>20 pages (%) <input type="number" id="w0" min="0" max="100" step="any" value="60"></label><label>110 pages (%) <input type="number" id="w1" min="0" max="100" step="any" value="30"></label><label>200 pages (%) <input type="number" id="w2" min="0" max="100" step="any" value="10"></label></div><div id="weighted" aria-live="polite"></div></section>
+<h2>Individual packet scenarios</h2><div id="basis" class="tip" aria-live="polite"></div><div id="err" role="alert"></div><div class="cards" id="cards"></div>
+<main><div id="results"><section><h2 id="title"></h2><p id="reading" class="tip"></p><div id="bars"></div>
+<small>Gray and green show estimated staff and waiting time. Purple shows measured browser time, drawn at least one pixel wide for visibility.</small>
+<table><thead><tr><th>Task (sec/case)</th><th>Before</th><th>After</th><th>Saved</th></tr></thead><tbody id="rows"></tbody></table><h2 style="margin-top:20px">Labor cost per assisted case</h2><table><thead><tr><th>USD per case</th><th>Before</th><th>After</th><th>Difference</th></tr></thead><tbody id="labor"></tbody></table><p id="annual"></p><small>Both workflows use the $23.67 hourly clerk wage for every task. Realization reflects the share of released time the plan can use. This does not establish payroll savings. Calculations use unrounded amounts.</small><div class="tip" id="result"></div><h2 style="margin-top:16px">Year-one budget</h2><p id="volume"></p><table><tbody id="budget"></tbody></table></section>
+<section><h2>Browser benchmark · Median of five runs</h2><table><thead><tr><th>Metric</th><th>20 pp.</th><th>110 pp.</th><th>200 pp.</th></tr></thead><tbody>
+<tr><td>PDF extraction (ms)</td><td>6.51</td><td>30.13</td><td>53.83</td></tr>
+<tr><td>Matches opened / total</td><td>2 / 3</td><td>7 / 12</td><td>11 / 21</td></tr>
+<tr><td>Before · Search (ms)</td><td>49</td><td>132</td><td>199</td></tr>
+<tr><td>After · Open citation (ms)</td><td>196</td><td>196</td><td>194</td></tr>
+<tr><td>After · Open criteria tab (ms)</td><td>16</td><td>17</td><td>17</td></tr></tbody></table>
+<p class="sub">PDF extraction runs in the background and is excluded from staff time. Citation timing stops when the preview frame appears, before the document finishes rendering or the reviewer reads it. The manual keyword benchmark is shown for context only. It is excluded from full reading time.</p></section>
+<section><h2>How the estimates work</h2>
+<p><b>Reading assumptions.</b> The first 100 PDFs by filename in dataset/pa_requests/generated/attachments each had one page. The median was 53 words. We counted whitespace-separated text with pypdf. These short synthetic records may understate real chart density. The exact test packets contain 262, 1,342 and 2,422 words including headers. The default 200 words per minute is a planning assumption. No clinician was timed.</p><p>Full reading is a high-effort scenario. Actual time may be shorter if staff skim or skip pages. The assisted share is a hypothesis, never a limit on clinical review. Include extra verification time when evidence is incomplete. Treat the cost comparison as illustrative.</p><p>Intake covers six fields — provider, member, plan, service, date and urgency. Staff enter the fields manually or verify all six AI suggestions. The time per field is an assumption.</p>
+<p>Before, staff read the whole packet in this scenario (100%). Reading time equals pages × words per page ÷ words per minute, plus any page handling time. Assisted review includes reading the summary and checking the cited source. Both workflows cover three criteria, including missing documentation. Staff write or edit a request for additional information and make the final decision.</p>
+<p>The evaluation found 14 unnecessary holds in 200 cases. Expected rework equals the hold rate multiplied by extra seconds per hold. This is a population estimate separate from the missing evidence in this case. Set it to zero if routine checks already cover this work.</p>
+<p>All human task times are assumptions. Select “Isolate reading” to equalize other task times while keeping rework and waiting time.</p></section></div>
+<aside><h2>Adjust assumptions</h2><button onclick="only()">Isolate reading</button><p><label>Before · Text source<select id="mode"><option value="density">Words per page</option><option value="test">Exact test PDFs</option></select></label></p><div id="controls"></div><p class="sub">Time inputs are estimates excluding measured browser actions. Changes last until you reload the page.</p></aside></main>
+<details open><summary>Data, test conditions and sources</summary>
+<p>17 Dec 2026 · One warm-up and five timed runs per size. scripts/review_demo.py maps MRI-1042 to CASE-SYN-001-E. We placed the original note on page 10, 55 or 100 and added short synthetic notes. Pages 1, 11, 21 and so on mention conservative care without specifying duration. Match frequency and evidence location reflect the test design.</p>
+<p>For the earlier search benchmark, a simple browser search used extracted text. We searched for “conservative care” and opened matches in order until we found “six completed”. After, we ran the existing Next.js review screen locally with a simulated API supplying the correct citation and three criteria. We used Playwright with Chromium. We did not measure a live payer system, AI inference, OCR, network latency or clinical reading speed. Add time for missed citations under extra wait and search.</p>
+<p>Repository sources · <a href="../../../AI-Powered_Prior_Authorization_Copilot.pdf">Assignment pp. 1–3</a> · <a href="../../../dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-E.pdf">Clinical note</a> · <a href="../../../dataset/synthetic_policies/pdf/SYN-001_v1_Lumbar_MRI.pdf">Policy</a> · <a href="../../../backend/evals/final-20261215.md">Evaluation</a> · <a href="../../../backend/app/libs/ocr.py">read_pdf</a> · <a href="../../../frontend/tests/clinical-summary.mjs">UI test</a></p>
+<p>We assume equal quarterly volumes, 5.28M requests annually, and use the CAQH manual share as a proxy for eligibility. Only adopted cases generate benefits, AI calls and retrieval work. All packets use intake and storage. Each column models a separate full year. Actual packet mix and clinician time remain unknown.</p>
+<p>Setup wages assume two developer-years plus half a year each for ML, security and nursing. Operating staff are separate. The default 30% overhead is an assumption. US median pay in 2025 from O*NET: <a href="https://www.onetonline.org/link/summary/15-1252.00">Developer $135,980</a> · <a href="https://www.onetonline.org/link/summary/15-2051.00">Data scientist $120,230</a> · <a href="https://www.onetonline.org/link/summary/15-1212.00">Security $129,180</a> · <a href="https://www.onetonline.org/link/summary/29-1141.00">Nurse $97,550</a> · <a href="https://www.onetonline.org/link/summary/15-1244.00">Administrator $99,130</a>.</p>
+<p><a href="../01-presentation/PolicyLens_EN_Phased_ROI.pdf#page=15">Azure East US cost breakdown</a> · $94,220 baseline plus 2 vCPU-seconds per OCR page and 60 per assisted case at $0.000030/s. Storage assumes 100 KB/page for one year at $0.026/GB-month. <a href="https://developers.openai.com/api/docs/pricing/">GPT-6 Luna Standard</a> uses $0.10/$0.50 per million input/output tokens at observed 239,236/23,729 totals across 200 cases. Four core calls, 0.3 drafts, 0.4 recheck calls and 0.3 Copilot calls per case are assumptions. Rates checked 17 Dec 2026. <a href="https://www.caqh.org/sites/default/files/2022-caqh-index-report%20FINAL%20SPREAD%20VERSION.pdf">CAQH 2022 pp.21,50</a> · <a href="https://www.onetonline.org/link/summary/43-9041.00">O*NET</a></p></details>
+<details><summary>Raw timings · Five runs (ms)</summary><pre>Pages Extraction                      Search               Citation               Criteria tab
+20    6.60 6.04 6.06 6.95 6.51        49 49 56 49 48       196 194 301 190 197    17 16 15 16 17
+110   30.80 30.91 30.13 29.53 29.44   132 132 133 132 132  195 211 191 196 197    16 20 21 17 17
+200   55.63 63.61 53.53 53.83 53.63   199 199 199 198 198  194 193 197 196 194    17 16 17 17 18</pre></details>
+<script>
+const $=id=>document.getElementById(id),pages=[20,110,200],defs=[
+['Intake · Seconds per field × 6'],['Manual entry',8],['Verify AI suggestions',5],
+['Before · Full review (100% fixed)'],['Words per page',53],['Reading speed (words/min)',200],['Handling (sec/page read)',0],['After · Source verification'],['Read summary (sec)',10],['Pages reviewed (%)',20],['Extra sec per reviewed page',0],
+['Policy · Seconds per criterion × 3'],['Manual review',35],['AI-assisted review',25],
+['Documentation and decision · Seconds'],['Write request',60],['Check and edit draft',40],['Final decision (both)',45],
+['Extra work · Assisted review only'],['Unnecessary holds (%)',7],['Extra seconds per hold',120],['Extra wait and search (sec/case)',0],
+['Rollout · % of eligible cases'],['Q1 pilot',5],['Q2 limited',15],['Q3 expansion',30],['Q4 rollout',50],['Eligible share (%)',33],['Realized value (%)',50],
+['Operations · Full-time equivalents'],['Administrators',2],['ML specialists',0.5],['Security analysts',0.25],['Clinical reviewers',0.5],['Labor overhead (%)',30],
+['Setup and cloud · USD or %'],['Setup wages before overhead',445440],['Cloud reserve (%)',15],['Pages requiring OCR (%)',100],['AI calls per assisted case',5]]
+let idx=1,k=0
+$('controls').innerHTML=defs.map(([l,v])=>v===undefined?'<b>'+l+'</b>':'<label>'+l+'<input type=number min=0 step=any id=x'+k+++' value="'+v+'"></label>').join('')
+const inputs=[...document.querySelectorAll('#controls input')]
+const mixInputs=[...document.querySelectorAll('#mix input')]
+function resetAll(){mixInputs.forEach(e=>e.value=e.defaultValue);$('mode').value='density';inputs.forEach(e=>e.value=e.defaultValue);calc()}
+function only(){for(const [i,j] of [[1,0],[9,8],[11,10]])inputs[i].value=inputs[j].value;calc()}
+const fmt=x=>{let a=Math.round(Math.abs(x));return (x<0?'−':'')+(a>=3600?Math.floor(a/3600)+"h ":"")+Math.floor(a%3600/60)+'m '+String(a%60).padStart(2,'0')+'s'}
+function choose(i){idx=i;calc()}
+function calc(){
+const exact=$('mode').value==='test';inputs[2].disabled=exact
+const v=inputs.map((e,i)=>exact&&i===2?53:e.valueAsNumber),bad=v.some(x=>!Number.isFinite(x)||x<0||x>1e6)||[6,13,16,17,18,19,20,21,26,28,29].some(j=>v[j]>100)||v[3]<1||v[2]<1
+$('err').textContent=bad?'Enter nonnegative values up to 1,000,000. Use 1 or more for words per page and speed and 0–100% for percentages.':''
+$('basis').hidden=bad;$('basis').textContent='Before · Full review of every page at '+v[3]+' words per minute using '+(exact?'the actual word counts of the test PDFs':v[2]+' words per page')+'. After · Review '+v[6]+'% of original pages at the same speed.';$('weighted').innerHTML='';$('results').hidden=bad;$('cards').innerHTML='';if(bad)return
+const weights=mixInputs.map(el=>el.valueAsNumber/100)
+let total=0,gross=0,saved=0,cloudTotal=0,perSecond=0
+pages.forEach((n,i)=>{
+let words=exact?[262,1342,2422][i]:n*v[2],read=words/v[3]*60,handling=n*v[4]
+let u=0,a=[.196,.196,.194][i],p=[.016,.017,.017][i]
+const share=v[6]/100,checked=n*share
+const vol=5280000,q=v.slice(16,20).map(x=>vol*v[20]/100*x/400),N=q.reduce((t,x)=>t+x,0),factor=1+v[26]/100
+const setup=v[27]*factor,ops=(99130*v[22]+120230*v[23]+129180*v[24]+97550*v[25])*factor
+const ocr=vol*n*.00006*v[29]/100,storage=vol*n*.0001*.026*12,worker=N*.0018,ai=N*v[30]*(239236*.1+23729*.5)/200/1e6
+const cloud=(94219.9468+ocr+storage+worker+ai)*(1+v[28]/100),cost=setup+ops+cloud
+let r=[['Intake and registration',6*v[0],6*v[1]],['Source reading',read,v[5]+share*read+checked*v[7]+a],['Page handling',handling,handling*share],['Policy review',3*v[8],3*v[9]+p],['Request for records',v[10],v[11]],['Final decision',v[12],v[12]],['Expected rework',0,v[13]*v[14]/100],['Extra wait and search',0,v[15]]]
+let B=r.reduce((s,x)=>s+x[1],0),A=r.reduce((s,x)=>s+x[2],0),d=B-A
+$('cards').innerHTML+='<button class="card" aria-pressed="'+(idx===i)+'" onclick="choose('+i+')">'+n+' pages · Saved<strong>'+fmt(d)+'</strong><small>Reading: '+fmt(read)+'<br>Before: '+fmt(B)+'<br>After: '+fmt(A)+'<br>Year 1 ROI: '+(100*(d*23.67/3600*N*v[21]/100/cost-1)).toFixed(1)+'%</small></button>'
+total+=cost*weights[i];cloudTotal+=cloud*weights[i];saved+=d*weights[i];perSecond=N*23.67*v[21]/100/3600;gross+=d*weights[i]*perSecond
+if(i!==idx)return
+$('reading').innerHTML='<b>Full reading time</b><br>'+(exact?'Test PDF':n+' pages × '+v[2]+' words/page')+' · '+words.toLocaleString('en-US')+' words ÷ '+v[3]+' words/min → '+fmt(read)+'<br><b>Before total</b><br>'+fmt(read)+' reading + '+fmt(handling)+' page handling + '+fmt(B-read-handling)+' other tasks = <b>'+fmt(B)+'</b><br>After · '+checked.toFixed(1)+' page equivalents × the same reading time per page = '+fmt(read*share)+' plus summary, navigation and handling.'
+$('title').textContent=n+' pages · Time by task'
+$('bars').innerHTML=[['Before',B,u],['After',A,a+p]].map(([l,t,m],j)=>l+' <b>'+fmt(t)+'</b><div class="bar"><i class="'+(j?'a':'')+'" style="width:'+100*(t-m)/Math.max(A,B)+'%"></i><i class="u" style="min-width:'+(m?1:0)+'px;width:'+100*m/Math.max(A,B)+'%"></i></div>').join('')
+$('rows').innerHTML=[...r,['Total',B,A]].map(([l,b,c])=>'<tr><td>'+l+'</td><td>'+b.toFixed(2)+'</td><td>'+c.toFixed(2)+'</td><td class="'+(b>=c?'pos':'neg')+'">'+(b-c).toFixed(2)+'</td></tr>').join('')
+const before=B*23.67/3600,after=A*23.67/3600,benefit=(before-after)*N*v[21]/100,goal=cost/(N*23.67*v[21]/100/3600)
+const usd=(x,d=2)=>x.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:d,maximumFractionDigits:d})
+$('labor').innerHTML='<tr><td>Labor</td>'+[before,after,before-after].map(x=>'<td>'+usd(x)+'</td>').join('')+'</tr>'
+const roi=100*(benefit/cost-1)
+$('annual').innerHTML='<b>Year-one economic ROI: '+roi.toFixed(1)+'%</b><br>Annual value = labor cost difference × '+N.toLocaleString('en-US')+' cases × '+v[21]+'% = '+usd(benefit,0)+'. Net value: '+usd(benefit-cost,0)+'.'
+$('result').textContent=Number.isFinite(goal)?'Break-even requires '+fmt(Math.ceil(goal))+' saved per assisted case. This estimate is '+fmt(Math.abs(d-goal))+(d>=goal?' above target.':' below target.'):'No break-even with zero uptake or realization.'
+$('volume').textContent='Assisted cases by quarter: '+q.map(t=>t.toLocaleString('en-US')).join(' / ')+'. Annual total: '+N.toLocaleString('en-US')+'.'
+$('budget').innerHTML=[['One-time implementation',setup],['Annual operations labor',ops],['Azure baseline',94219.9468],['OCR on intake',ocr],['Blob storage',storage],['Masking and retrieval',worker],['OpenAI',ai],['Cloud reserve',cloud*v[28]/(100+v[28])],['Cloud subtotal incl. reserve',cloud],['Total first-year cost',cost]].map(([l,z])=>'<tr><td>'+l+'</td><td>'+usd(z)+'</td></tr>').join('')
+})
+const dollars=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})
+const rate=x=>(x>0?'+':'')+(100*x).toFixed(1)+'%'
+if(weights.some(x=>!Number.isFinite(x)||x<0||x>1)||Math.abs(weights.reduce((a,b)=>a+b,0)-1)>1e-8){$('weighted').textContent='Enter shares between 0% and 100% that add up to 100%.';return}
+$('weighted').innerHTML='<div class="cards">'+[['Year-one ROI',rate((gross-total)/total)],['Time saved',perSecond?fmt(saved):'N/A'],['Break-even',perSecond?fmt(Math.ceil(total/perSecond)):'N/A']].map(([l,x])=>'<div class="card">'+l+'<strong>'+x+'</strong></div>').join('')+'</div><p>Annual capacity value <b>'+dollars(gross)+'</b> · First-year investment <b>'+dollars(total)+'</b> including '+dollars(cloudTotal)+' cloud and AI · Net value <b>'+dollars(gross-total)+'</b></p><p class="tip">With one extra minute of staff review per assisted case, first-year ROI would be <b>'+rate((gross-total-perSecond*60)/total)+'</b>.</p><small>We weight annual costs and benefits separately before calculating ROI. All time figures are per assisted case. Amounts use unrounded inputs.</small>'
+}
+$('mix').oninput=calc
+$('mode').onchange=calc;$('controls').oninput=calc;calc()
+</script></html>

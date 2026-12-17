@@ -10,4 +10,4 @@ The worker retrieves passages for each policy criterion. When the citation canno
 
 This screen illustrates a simulated response. A separate live test timed out on the MRI question. Reviewers can use the underlying documents directly.
 
-[Compare criteria and source evidence, pages 6–7](../04-user-guide/PolicyLens_User_Manual.pdf#page=6) · [Proposed five-role design, page 15](../01-presentation/PolicyLens_Presentation.pdf#page=15)
+[Compare criteria and source evidence, pages 6–7](../04-user-guide/PolicyLens_User_Manual.pdf#page=6) · [Proposed five-role design, page 10](../01-presentation/PolicyLens_EN.pdf#page=10)

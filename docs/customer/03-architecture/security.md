@@ -12,4 +12,4 @@
 
 **Before using real records**, confirm identity controls, encryption, retention, agreements with service providers and independent privacy testing. The prototype does not establish regulatory compliance.
 
-[Review the safety checks, page 11](../01-presentation/PolicyLens_Presentation.pdf#page=11) · [Trace a request](architecture.md)
+[Review model routing and access controls, pages 26–27](../01-presentation/PolicyLens_EN.pdf#page=26) · [Trace a request](architecture.md)

@@ -1,0 +1,226 @@
+1
+00:00:00,000 --> 00:00:07,000
+Let's follow a lumbar MRI request through PolicyLens.
+We'll also see how the same team receives faxes.
+
+2
+00:00:07,000 --> 00:00:12,000
+A clinic starts a new authorization request in the provider portal.
+
+3
+00:00:12,000 --> 00:00:17,000
+The form links the patient, the health plan and the requested service.
+
+4
+00:00:17,000 --> 00:00:22,000
+Here the clinic requests a lumbar MRI and marks it as expedited.
+
+5
+00:00:22,000 --> 00:00:26,000
+The provider can attach a clinical note as a PDF.
+
+6
+00:00:26,000 --> 00:00:31,000
+The file is attached. The document checklist still needs attention.
+
+7
+00:00:31,000 --> 00:00:37,000
+PolicyLens warns that the provider hasn't matched
+the PDF to all required records.
+
+8
+00:00:37,000 --> 00:00:42,000
+The provider submits anyway. The green banner confirms receipt.
+
+9
+00:00:42,000 --> 00:00:48,000
+Analysis starts in the background.
+We'll return to this case after intake.
+
+10
+00:00:48,000 --> 00:00:54,000
+A separate clinic sends a fax. This synthetic packet is FAX-0137.
+
+11
+00:00:54,000 --> 00:01:00,000
+We place the PDF in a monitored folder to simulate fax delivery.
+
+12
+00:01:00,000 --> 00:01:05,000
+The watcher scans the folder and registers the case automatically.
+
+13
+00:01:05,000 --> 00:01:11,000
+Look at the new row at the bottom.
+The intake team didn't need to upload the file.
+
+14
+00:01:11,000 --> 00:01:16,000
+The new fax is awaiting service identification. Let's open it.
+
+15
+00:01:16,000 --> 00:01:23,000
+After processing, the case needs a manual check.
+Processing time has been shortened here.
+
+16
+00:01:23,000 --> 00:01:30,000
+The system couldn't confirm a service code.
+Intake staff need to check the original submission.
+
+17
+00:01:30,000 --> 00:01:36,000
+The extracted fields show what the system could read.
+
+18
+00:01:36,000 --> 00:01:42,000
+A member ID is on file, but the service code is missing.
+
+19
+00:01:42,000 --> 00:01:48,000
+Staff can correct individual fields after checking the fax.
+We'll leave this one for review.
+
+20
+00:01:48,000 --> 00:01:55,000
+Now we're back in the nurse's queue.
+Urgency and time remaining help the nurse prioritize cases.
+
+21
+00:01:55,000 --> 00:02:00,000
+Let's return to the expedited MRI request we uploaded earlier.
+
+22
+00:02:00,000 --> 00:02:06,000
+The case overview brings together the service, deadline and next action.
+
+23
+00:02:06,000 --> 00:02:12,000
+The analysis flags one item for review.
+No final decision has been recorded.
+
+24
+00:02:12,000 --> 00:02:17,000
+Let's see which policy criteria the records support.
+
+25
+00:02:17,000 --> 00:02:23,000
+The policy panel shows three criteria.
+Two are met, and one is unclear.
+
+26
+00:02:23,000 --> 00:02:28,000
+The nurse can inspect each finding alongside its source.
+
+27
+00:02:28,000 --> 00:02:34,000
+The clinician's note explicitly requests a lumbar MRI.
+
+28
+00:02:34,000 --> 00:02:40,000
+It also documents six completed weeks of conservative care.
+
+29
+00:02:40,000 --> 00:02:44,000
+The citation takes us to the supporting page.
+
+30
+00:02:44,000 --> 00:02:49,000
+We can open the masked PDF to verify the wording.
+
+31
+00:02:49,000 --> 00:02:55,000
+Here's the source. It confirms the treatment duration.
+
+32
+00:02:55,000 --> 00:03:02,000
+But the plan also calls for a conservative care summary.
+The nurse still needs to verify that document.
+
+33
+00:03:02,000 --> 00:03:08,000
+That's why this item is unclear.
+A missing citation alone doesn't justify a denial.
+
+34
+00:03:08,000 --> 00:03:13,000
+The nurse can ask Copilot to investigate the gap.
+
+35
+00:03:13,000 --> 00:03:19,000
+Which coverage criteria are unclear for this case?
+What documentation is missing?
+
+36
+00:03:19,000 --> 00:03:23,000
+The nurse starts this search during review.
+
+37
+00:03:23,000 --> 00:03:27,000
+Copilot checks the case. We've shortened the wait.
+
+38
+00:03:27,000 --> 00:03:34,000
+The answer identifies the conservative care summary
+as the document to verify.
+
+39
+00:03:34,000 --> 00:03:41,000
+Copilot points to the policy and reports no verified citation
+for that requirement.
+
+40
+00:03:41,000 --> 00:03:47,000
+The nurse can inspect the other citations before deciding what to request.
+
+41
+00:03:47,000 --> 00:03:53,000
+Back in the overview, the nurse opens the information request section.
+
+42
+00:03:53,000 --> 00:03:57,000
+The nurse selects the missing summary.
+
+43
+00:03:57,000 --> 00:04:02,000
+Let's generate a draft based on that selection.
+
+44
+00:04:02,000 --> 00:04:06,000
+A draft is being prepared. We've shortened the wait.
+
+45
+00:04:06,000 --> 00:04:13,000
+The draft asks for the summary and gives the clinic another option.
+
+46
+00:04:13,000 --> 00:04:19,000
+If it's already in the file, the clinic can point to the document and page.
+
+47
+00:04:19,000 --> 00:04:24,000
+The nurse reviews the wording. Nothing has been sent.
+
+48
+00:04:24,000 --> 00:04:31,000
+Here's a different request, MRI-1043.
+A second physician must review it independently.
+
+49
+00:04:31,000 --> 00:04:37,000
+The history shows the first review and the reason recorded.
+
+50
+00:04:37,000 --> 00:04:43,000
+All three criteria have supporting evidence.
+The second physician can check each source.
+
+51
+00:04:43,000 --> 00:04:50,000
+The physician can select an outcome and enter a reason.
+We'll stop before signing.
+
+52
+00:04:50,000 --> 00:05:00,000
+PolicyLens helps staff find the evidence.
+Clinicians remain responsible for the decision.

@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>PolicyLens | ROI and operating capacity</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f8;color:#101c35;font:15px/1.46 Arial,sans-serif}main{max-width:1090px;margin:auto}section{background:white;padding:34px 42px;margin:20px 0}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:13px;letter-spacing:1px;color:#4941db;font-weight:bold;border-bottom:1px solid #dce2ef;padding-bottom:12px}header span{color:#536589}h1{font-size:31px;line-height:1.16;margin:24px 0 10px}h2{font-size:19px;margin:22px 0 6px}p{margin:8px 0 12px;color:#43536c}a{color:#34358b}button{background:#f0efff;color:#353590;border:1px solid #d7d8ff;font:inherit;border-radius:6px;padding:6px 12px;cursor:pointer}button:hover{background:#dedaef}nav{justify-content:flex-start;padding:8px 0}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:8px 9px;border-bottom:1px solid #dfe6f0}td:first-child,th:first-child{text-align:left}th{color:#506083;font-size:13px}tbody tr:nth-child(even){background:#f5f7fc}.kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#101c35;color:white;padding:19px;gap:12px;margin:16px 0}.kpi b{color:#7de3d6;font-size:29px;display:block}.note{padding:12px 16px;background:#e6f6f3;border-left:4px solid #00776d;color:#164f50;margin-top:17px}.warn{color:#80450d;background:#fff6dd;border-color:#c17818}.inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}label{font-size:13px;color:#455775}input{display:block;width:100%;margin-top:4px;font:600 16px Arial;padding:6px 9px;border:1px solid #cbd4eb;border-radius:4px;background:#f3f5ff;color:#3035a7}small{display:block;color:#53627a;margin:10px 0}svg{width:100%;display:block}summary{cursor:pointer;color:#34358b;font-weight:bold}.src{font-size:13px}.left td{text-align:left}strong{color:#101c35}
+@media(max-width:740px){section{padding:16px;overflow:auto}.inputs{grid-template-columns:repeat(2,1fr)}.kpi{grid-template-columns:1fr}table{font-size:12px}}
+@page{size:A4;margin:11mm}
+@media print{body{background:white;font-size:12px;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{max-width:none}section{padding:0;margin:0;break-before:page}section:first-child{break-before:auto}nav,details{display:none}h1{font-size:25px}h2{font-size:16px;margin:16px 0 5px}td,th{padding:6px;font-size:12px}.kpi{padding:13px}.kpi b{font-size:22px}.inputs{gap:7px}input,label,.src{font-size:11px}input{padding:4px}.note{margin-top:10px;padding:9px}p{margin:6px 0}svg{max-height:148px}}
+</style><main>
+<section><header>PolicyLens <span>01 / PRIOR AUTHORIZATION · YEAR ONE</span></header>
+<h1>Can manual PA intake pay for AI?</h1>
+<p>U.S. payer administrative transactions only. The model applies AI to a share of manual requests. Clinical judgment, appeals and follow-up are outside the benchmark.</p>
+<nav><button onclick="scenario(0)">Conservative</button><button onclick="scenario(1)">Base case</button><button onclick="scenario(2)">Upside</button><button onclick="print()">Print / PDF</button></nav>
+<div id="metrics" class="kpi"></div>
+<h2>Before and after at the same monthly volume</h2>
+<table><thead><tr><th>Plan administration</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody id="ops"></tbody></table>
+<p id="lead"></p>
+<div class="note warn">Time equivalents divide CAQH plan costs by a clerical wage. They estimate administrative workload only. Year-one unit cost credits realizable savings and includes build and operations. Capacity assumes all released hours can be reused.</div>
+<h2>One-year sensitivity</h2>
+<table><thead><tr><th>Scenario</th><th>Min saved¹</th><th>Adoption</th><th>Realization</th><th>Net / month</th><th>Year 1 ROI</th></tr></thead><tbody id="sens"></tbody></table>
+<small>¹ Net minutes saved per assisted case, including follow-up work. Realization measures how much released time can be used productively. A negative net benefit means the investment does not pay back at that run rate.</small>
+<div class="note" id="takeaway"></div>
+</section>
+<section><header>PolicyLens <span>02 / ASSUMPTIONS AND COSTS</span></header>
+<h1>What drives the result?</h1>
+<p>Default inputs combine CAQH, O*NET and the internal PA scenario. Use the interactive report to replace them with pilot data. No prefilled values from the training worksheet are used.</p>
+<div id="fields" class="inputs"></div><p id="error" role="alert"></p>
+<h2>How the model works</h2><table><tbody id="cost"></tbody></table>
+<h2>Monthly cumulative net value</h2><div id="curve"></div><p id="stress"></p>
+<p class="src"><b>Source.</b> internal/design/business.md, lines 196–209. Volume, minutes saved, adoption within manual work, realization and budget are planning assumptions. One transaction per request. Costs stay fixed as volume changes.</p>
+<p class="src"><b>Public inputs.</b> <a href="https://www.caqh.org/sites/default/files/2022-caqh-index-report%20FINAL%20SPREAD%20VERSION.pdf">2022 CAQH Index, pp. 21, 22, 50</a> · Plan cost per PA is $3.72 manual and $0.05 partial or electronic. The 11 minutes saved refers to providers. <a href="https://www.onetonline.org/link/summary/43-9041.00">O*NET 43-9041.00</a> · U.S. median $23.67/h (2025). Mixing historical costs and a later wage gives a proxy without inflation or benefits adjustments.</p>
+</section><section><header>PolicyLens <span>03 &nbsp; / &nbsp; MEASUREMENTS AND LIMITS</span></header>
+<h1>What changes at the deadline?</h1>
+<p>The 20,000 synthetic historical decisions illustrate deadline reporting. The shortest delay was 16 minutes. Even moving all decisions 3 minutes earlier leaves compliance at 96.58%. No matched before-and-after production data is available.</p>
+<table><thead><tr><th>Request</th><th>CMS limit¹</th><th>By due date</th><th>On time</th><th>Late</th><th>After rollout</th></tr></thead><tbody>
+<tr><td>Expedited</td><td>72 hours</td><td>2,578 / 2,666</td><td>96.70%</td><td>88</td><td>Unmeasured</td></tr>
+<tr><td>Standard</td><td>7 calendar days</td><td>16,738 / 17,334</td><td>96.56%</td><td>596</td><td>Unmeasured</td></tr>
+<tr><td>All</td><td>By request type</td><td>19,316 / 20,000</td><td>96.58%</td><td>684</td><td>Unmeasured</td></tr></tbody></table>
+<small>¹ CMS-0057-F applies to specified payers and non-drug requests, excluding QHP issuers on federally facilitated exchanges from this deadline provision. Each simulated decision is compared with its stored due date.</small>
+<h2>Processing capacity and service objectives</h2><p id="load"></p>
+<table class="left"><thead><tr><th>Service</th><th>Target</th><th>Evidence to date</th></tr></thead><tbody>
+<tr><td>Intake and extraction</td><td>120 s</td><td>50.852 s P95, historical two-page test</td></tr>
+<tr><td>Arrival to analysis</td><td>300 s</td><td>95.272 s P95, includes extraction</td></tr>
+<tr><td>Live Copilot</td><td>8 s P95</td><td>Not measured with live generation</td></tr>
+<tr><td>Availability</td><td>99.9%</td><td>Failover and sustained traffic not validated</td></tr></tbody></table>
+<small>Legacy build m20b2, 20 two-page requests at concurrency two with one worker. These are elapsed system times. Do not add them to reviewer minutes. Test with representative 20–200 page packets and 800 concurrent reviewers before sizing production.</small>
+<h2>Clinical quality and follow-up work</h2>
+<p>In 200 synthetic cases the revised model agreed with 186 recommendations and 542 of 600 criteria. It made zero false approval recommendations and 14 unnecessary holds. The 7% observed share is not a production forecast. Clinical decisions remain with staff.</p>
+
+<h2>Sources and calculation boundaries</h2>
+<div class="src">
+<p><b>Public data.</b> <a href="https://www.onetonline.org/link/summary/29-1141.00">O*NET, registered nurses</a> reports a 2025 U.S. median of $46.90/hour, shown for comparison only, excluding benefits. <a href="https://www.cms.gov/newsroom/fact-sheets/cms-interoperability-and-prior-authorization-final-rule-cms-0057-f">CMS decision timeframes</a>. <a href="https://www.kff.org/medicare/medicare-advantage-insurers-made-nearly-53-million-prior-authorization-determinations-in-2024/">KFF</a> reports 1.7 requests per Medicare Advantage enrollee in 2024. The plan mix may differ.</p>
+<p id="public"></p>
+<p><b>Evaluation.</b> backend/evals/issue-5-20261215.csv and final-20261215.md, internal/evidence/m25-timed.json, internal/readiness.md and dataset/historical_decisions/historical_decisions.csv. The synthetic model test averaged 1,196 input and 119 output tokens per case for generation alone. Do not extrapolate this to all production calls.</p></div>
+<div class="note"><strong>Pilot decision.</strong> Randomize comparable cases across manual and assisted review. Log active minutes including corrections, cost per completed case, end-to-end turnaround and late decisions by urgency. Check false approvals and holds separately before accepting the business case.</div>
+</section></main><script>
+const $=id=>document.getElementById(id),f=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}),usd=(v,d=0)=>(v<0?'−':'')+'$'+f(Math.abs(v),d),pct=v=>f(v*100,1)+'%',row=(...s)=>'<tr>'+s.map(v=>'<td>'+v+'</td>').join('')+'</tr>'
+const fields=[['Cases per day',20000],['Days per month',22],['Clerk wage · $/hour',23.67],['Net minutes saved / AI case',3],['Adoption · %',70],['Realization · %',50],['Upfront cost · $',500000],['Operating cost · $/month',50000],['Manual share · %',33]]
+$('fields').innerHTML=fields.map(([l,v],i)=>'<label>'+l+'<input type=number min=0 step=any placeholder="Unmeasured" value="'+v+'" id="i'+i+'"></label>').join('')
+const cases=[['Conservative',1,40,25],['Base',3,70,50],['Upside',4,80,60]]
+function scenario(i){cases[i].slice(1).forEach((v,j)=>$('i'+(3+j)).value=v);calc()}
+function calc(){
+const [day,days,w,m,a,r,k,u,s]=fields.map((_,i)=>$('i'+i).valueAsNumber),n=day*days
+const known=true,b=(.05+3.67*s/100)*60/w
+let bad=![day,days,w,m,a,r,k,u].every(v=>Number.isFinite(v)&&v>=0)||!n||!w||days>31||a>100||r>100||(!Number.isFinite(s)||s>100||s<0||m*w/60>3.67)||$('i8').validity.badInput
+$('error').textContent=bad?'Check all inputs. Savings cannot exceed the $3.67 mode gap. Rates must be 0–100%.':''
+for(let id of ['metrics','ops','lead','sens','takeaway','cost','curve','stress','load','public'])$(id).innerHTML=''
+if(bad)return
+const cost=k+12*u,value=(x,y,z)=>n*s/100*x*y/100/60*w*z/100,roi=net=>cost?pct((12*net-k)/cost):'n/a'
+const v=value(m,a,r),net=v-u,d=m*a*s/10000,hours=n*d/60,t=b-d,delta=(k/12-net)/n
+$('metrics').innerHTML=[['First-year ROI',roi(net)],['Year 1 net economic value',usd(net*12-k)],['Simple payback',net>0?f(k/net,2)+' months':'No payback']].map(([l,x])=>'<div>'+l+'<b>'+x+'</b></div>').join('')
+$('ops').innerHTML=row('Equivalent minutes / case',known?f(b,2):'Unmeasured',known?f(t,2):'Pending',f(-d,2)+' min')+row('Equivalent hours / month',known?f(n*b/60):'Unmeasured',known?f(n*t/60):'Pending',f(-hours))+row('Year 1 economic cost / case',known?usd(b*w/60,3):'Unmeasured',known?usd(b*w/60+delta,3):'Pending',usd(delta,3))+row('Cases / productive hour',known?f(60/b,2):'Unmeasured',known?f(60/t,2):'Pending',known?pct(b/t-1):'Pending')+row('Cases / day at equal staff hours',known?f(day):'Unmeasured',known?f(day*b/t):'Pending',known?f(day*b/t-day):'Pending')
+$('lead').textContent='At '+f(n)+' requests per month, '+f(a,1)+'% adoption within manual work releases '+f(hours*12)+' staff hours annually. Only '+f(r,1)+'% of their value is counted. This is capacity value, not a payroll forecast.'
+$('sens').innerHTML=cases.map(([l,x,y,z])=>{if(x*w/60>3.67)return row(l,x,y+"%",z+"%","Above gap","n/a");let q=value(x,y,z)-u;return row(l,x,y+'%',z+'%',usd(q),roi(q))}).join('')
+$('takeaway').textContent=a*r*s?'First-year break-even requires '+f(cost*60/(12*n*w*a*r*s/1000000),3)+' net minutes saved per assisted case. Validate this threshold with matched manual and assisted cases.':'Zero adoption or realization yields no time-based economic benefit.'
+$('cost').innerHTML=[['Monthly requests','Daily cases × operating days',f(n)],['Net time released','Manual cases × adoption × minutes saved ÷ 60',f(hours)+' hours/mo'],['Gross capacity value','Hours × hourly value',usd(hours*w)],['Realized monthly benefit','Gross value × realization',usd(v)],['Monthly net value','Realized benefit less run cost',usd(net)],['Year 1 cost','Build plus 12 months of operations',usd(cost)],['Year 1 benefit','12 months of realized benefit',usd(v*12)],['Year 1 ROI','Net value ÷ total cost',roi(net)]].map(x=>row(...x)).join('')
+let lo=Math.min(-k,12*net-k,0),hi=Math.max(0,12*net-k),y=v=>17+96*(hi-v)/(hi-lo||1)
+$('curve').innerHTML='<svg viewBox="0 0 880 145" role="img" aria-label="Cumulative first-year net value"><path stroke="#b6c4d9" d="M30 '+y(0)+' H750"/><path fill="none" stroke="#00776d" stroke-width="3" d="M30 '+y(-k)+' L750 '+y(12*net-k)+'"/>'+[0,3,6,9,12].map(i=>'<text x="'+(30+60*i)+'" y="139" font-size="14">M'+i+'</text>').join('')+'<text x="754" y="'+(y(12*net-k)+4)+'" font-size="14">'+usd(12*net-k)+'</text></svg>'
+$('stress').textContent='Operating cost per case: '+usd(u/n,3)+'. First-year cost per case including build: '+usd(cost/(12*n),3)+'. Simple payback assumes steady benefits starting immediately at go-live.'
+$('load').textContent='At '+f(day)+' cases in an eight-hour intake window, average demand is '+f(day/28800,2)+' requests/s. A 3x peak requires '+f(day/9600,2)+' requests/s. At 200 pages per packet this implies '+f(day/9600*200)+' pages/s. These are requirements, not achieved throughput.'
+$('public').textContent='Rework sensitivity only. If each unnecessary hold adds five extra minutes beyond modeled follow-up, ROI falls to '+roi(value(m-14/200*5,a,r)-u)+'. The five minutes are hypothetical. Do not deduct rework twice.'
+}
+$('fields').oninput=calc;calc()</script>

@@ -39,8 +39,10 @@ async function respond(route) {
   if(url.origin!==base.origin) return route.abort()
   if(!key.startsWith('/api/')) return route.continue()
   const json = data=>route.fulfill({json:data})
-  if(key==='/api/session' && req.method()==='POST')account=req.postDataJSON().account
+  if(key==='/api/demo-usernames')return json(['nurse','physician','second-physician'])
+  if(key==='/api/session' && req.method()==='POST')account=req.postDataJSON().username
   if(!account)return route.fulfill({status:401,json:{detail:'authentication_required'}})
+  if(key==='/api/demo-accounts')return json([{id:'nurse',label:'Nurse reviewer'},{id:'physician',label:'Physician reviewer'}])
   const role=account==='second-physician'?'physician':account
   if(key==='/api/session')return json({account,role,capabilities:['upload','review_documents','copilot','retry_analysis',...(role==='nurse'?['approve_clear']:['unmask','decide'])]})
   if(key==='/api/cases')return json({cases})
@@ -107,9 +109,9 @@ async function capture(browser) {
   }
   try{
     await page.goto('/')
-    await loc('#account').selectOption('nurse')
-    await shot('access',loc('.welcome-form'),loc('#account'),button('Open workbench'))
-    await button('Open workbench').click()
+    await loc('#username').selectOption('nurse')
+    await shot('access',loc('.welcome-form'),loc('#username'),button('Sign in'))
+    await button('Sign in').click()
     const first=page.getByRole('link',{name:mri.id,exact:true})
     await first.waitFor()
     await shot('workbench',loc('main'))

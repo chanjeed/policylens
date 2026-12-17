@@ -17,4 +17,4 @@ The time saving is hypothetical. The estimate excludes implementation, integrati
 
 **Pilot decision.** Compare similar cases with and without assistance. Include corrections, extra reviews and provider follow-ups in the time measured. Check missed deadlines and incorrect recommendations before expanding access.
 
-[Cost assumptions, pages 8–9 and 16](../01-presentation/PolicyLens_Presentation.pdf#page=8) · [Follow an MRI case](../04-user-guide/PolicyLens_User_Manual.pdf#page=4)
+[Cost assumptions, pages 15–19](../01-presentation/PolicyLens_EN.pdf#page=15) · [Follow an MRI case](../04-user-guide/PolicyLens_User_Manual.pdf#page=4)

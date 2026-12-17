@@ -20,4 +20,4 @@ The production design includes a **circuit breaker** for Copilot and background 
 
 An alternate model would require clinical and privacy approval. Human reviewers retain decision authority. The targets remain open for discussion.
 
-[Capacity and safety checks, pages 10–11](../01-presentation/PolicyLens_Presentation.pdf#page=10) · [Current deployment](architecture.md)
+[Peak capacity and scaling, page 21](../01-presentation/PolicyLens_EN.pdf#page=21) · [Current deployment](architecture.md)

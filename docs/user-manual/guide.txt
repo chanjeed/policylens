@@ -218,6 +218,7 @@ For this integration test, use the matching portal file to simulate a second sub
 
 # Verify a FAX field
 In the optional synthetic demo, open an active FAX case as Intake coordinator. Choose Overview and find Extracted submission fields.
+- Compare *Plan ID* with the cover sheet. A verified fax plan is used for the first policy lookup. If the reading is uncertain or conflicting, confirm the plan with *Edit* and *Save changes*. Existing plan assignments take precedence.
 - Choose *View field* beside a service code, single diagnosis code or urgency.
 - Compare the cropped value with the extracted field. Choose *Hide field* when done.
 - Select *Edit* for a verified correction. If the image is unavailable, ask a clinical reviewer to verify the value first.
@@ -231,7 +232,7 @@ Use *Intake review required* to find the cause. A policy warning alone does not 
 - Read *Next step*. If no published policy or effective edition matches, verify the inputs and ask the policy administrator to check the catalog. Refer multiple matches or a policy ID or version conflict to the administrator.
 - Select *View submission* to inspect available files. Return to *Overview* and select *Correct intake fields* to enter a verified service code.
 + Save changes and wait for analysis. Check whether the warning clears or a different cause appears.
-! The correction form cannot change the plan. Resolve the plan internally. Intake sees administrative templates only.
+! To correct a verified plan, open *Correct intake fields*, select *All editable*, choose *Edit* beside *Plan ID* and select *Save changes*. Check the policy match after analysis finishes. Intake sees administrative templates only.
 
 # Edit extracted fields
 Open *Overview* and find *Extracted submission fields*. Each editable field has its own *Edit* button. Check low-confidence values against the submission.
