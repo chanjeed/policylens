@@ -4,7 +4,7 @@
 
 ## 1. Which documents and policy apply?
 
-[`prepare_review()`](../../backend/app/services/analysis/pipeline.py#L60) extracts fields from the documents and [`scrub_pages()`](../../backend/app/services/analysis/intake.py#L136) masks identifiers. If the system cannot select exactly one [applicable policy](policy-extraction.md), it adds `applicable_policy` to the missing fields and stops assessment. [`build_passages()`](../../backend/app/services/analysis/passages.py#L35) splits the text into passages while retaining page numbers and document IDs.
+[`prepare_review()`](../../backend/app/services/analysis/pipeline.py#L60) extracts fields from the documents and [`scrub_pages()`](../../backend/app/services/analysis/intake.py#L158) masks identifiers. If the system cannot select exactly one [applicable policy](policy-extraction.md), it adds `applicable_policy` to the missing fields and stops assessment. [`build_passages()`](../../backend/app/services/analysis/passages.py#L35) splits the text into passages while retaining page numbers and document IDs.
 
 ## 2. What does the model receive?
 

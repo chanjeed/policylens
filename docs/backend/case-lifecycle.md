@@ -16,9 +16,9 @@ Standard intake is the starting point for fax deadline calculations. The staff v
 
 ## Who finalizes the decision?
 
-[`decide()`](../../backend/app/workflows/case_decision.py#L14) verifies the role and checks for outstanding information requests, signatures by the intake editor, stale versions, and finalized cases. Only an approval matching an AI approval recommendation can omit the reason. Nurses may sign only approvals that meet ADR 9 and have no restriction from [`nurse_approval_blocker()`](../../backend/app/services/cases/decision_rules.py#L123).
+[`decide()`](../../backend/app/workflows/case_decision.py#L14) verifies the role and checks for outstanding information requests, signatures by the intake editor, stale versions, and finalized cases. Only an approval matching an AI approval recommendation can omit the reason. Nurses may sign only approvals that meet ADR 9 and have no restriction from [`nurse_approval_blocker()`](../../backend/app/services/cases/decision_rules.py#L129).
 
-[`_requires_second_review()`](../../backend/app/services/cases/decision_rules.py#L94) compares the higher of the request estimate and configured service cost with the threshold. The default is 10,000, inclusive. The first signature sets `awaiting_second_review`. [`check_signatures()`](../../backend/app/services/cases/decision_rules.py#L55) requires another physician to sign the same decision.
+[`_requires_second_review()`](../../backend/app/services/cases/decision_rules.py#L99) compares the higher of the request estimate and configured service cost with the threshold. The default is 10,000, inclusive. The first signature sets `awaiting_second_review`. [`check_signatures()`](../../backend/app/services/cases/decision_rules.py#L55) requires another physician to sign the same decision.
 
 With `POLICYLENS_DEMO_ACCOUNTS=1`, 20 codes have illustrative per-request costs. To test second review without supplying an estimate, use Request form to request knee replacement (`SYN-SVC-003`, 25,000) or spinal fusion (`SYN-SVC-012`, 40,000). After Physician signs, open the same case as Second physician. Lumbar MRI (`SYN-SVC-001`, 1,500) requires only one signature at the default threshold. Setting `POLICYLENS_SERVICE_COSTS` replaces the entire demo cost table.
 
