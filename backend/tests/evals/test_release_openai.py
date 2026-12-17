@@ -12,6 +12,24 @@ def test_fixture_pin(tmp_path):
         release.verify(tmp_path)
 
 
+def test_original_and_training_collections_are_pinned(tmp_path):
+    import shutil
+
+    for path in release.DATASET.rglob("*"):
+        if path.suffix in (".json", ".pdf") and path.name != "Training-MRI.pdf":
+            target = tmp_path / path.relative_to(release.DATASET)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    release.verify(tmp_path)
+    training = tmp_path / "Training-MRI.pdf"
+    shutil.copyfile(release.DATASET / training.name, training)
+    release.verify(tmp_path)
+    with training.open("ab") as stream:
+        stream.write(b"changed")
+    with pytest.raises(SystemExit, match="Unverified"):
+        release.verify(tmp_path)
+
+
 def test_over_budget_stops_before_post(monkeypatch):
     monkeypatch.setattr(httpx.Client, "post", lambda *a, **kw: pytest.fail("sent over budget"))
     budget = release.Budget()

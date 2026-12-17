@@ -11,6 +11,8 @@ from app.workflows.case_analysis import analyze_case
 from evals.run_quality import DATASET, measure_run, passes_gate
 
 PIN = "3e1b4047531220434bdb2f25697397fe0202306e95f1fe9e9f881a8265008752"
+# Same Core fixtures plus the reviewed root-level Training-MRI.pdf demo asset.
+PIN_WITH_TRAINING_MRI = "822bc48cab8b6d06439f30851d1b1a831a331dd2e19a9634b6dd7b560979ca2c"
 CHAT = "gpt-6-luna"
 EMBED = "medcpt"
 BASE = "https://api.openai.com/v1"
@@ -26,7 +28,7 @@ def verify(root):
         if path.suffix in (".json", ".pdf"):
             digest.update(path.relative_to(root).as_posix().encode() + b"\0")
             digest.update(sha256(path.read_bytes()).digest())
-    if digest.hexdigest() != PIN:
+    if digest.hexdigest() not in (PIN, PIN_WITH_TRAINING_MRI):
         raise SystemExit("Unverified release fixtures")
 
 

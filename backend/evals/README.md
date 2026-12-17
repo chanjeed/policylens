@@ -1,5 +1,107 @@
 # Synthetic evaluation
 
+## System Admin → AI Quality → DeepEval
+
+Apply migrations through 0017_deepeval_counts before starting the single-process API.
+Back up the database first. Rolling back application code can leave this
+table and nullable score_counts column in place. Downgrade refuses to drop recorded counts.
+
+Each new completed run shows criterion-level pass rates, passed counts and
+below-threshold counts for each metric. Thresholds start at 50% and accept
+whole percentages from 0 to 100 inclusive. A criterion passes at equality.
+Changing the threshold recalculates the display locally without paid requests.
+Leaving the run resets the thresholds. These diagnostics do not change the
+release gate. Legacy averages cannot recover counts and remain visible alone.
+
+The base installation displays history with paid execution disabled. To enable
+it on a controlled synthetic host, add `-f ops/deepeval.compose.yaml` after
+`-f compose.yaml` when building and starting the stack. Supply OPENAI_API_KEY
+through the existing secret mechanism and set POLICYLENS_DEEPEVAL_JUDGE to
+an approved DeepEval-compatible OpenAI GPT model ID. Rebuild the API image
+with both extras and mount the three reviewed MedCPT checkpoints. The review
+model is the server release model (gpt-6-luna). Restart after configuration
+or fixture changes. Do not enable paid calls on a shared passwordless demo.
+
+The combined Docker build installs retrieval in the API interpreter and
+evaluation in `/opt/deepeval`. Their Click requirements conflict. For each
+Core case the review process sends a JSON batch to the scoring interpreter
+over stdin and reads scores from stdout. Local readiness checks do not
+establish model access. Verify the judge with the project's OpenAI model
+metadata endpoint before confirming a paid run.
+
+For gpt-6-luna the judge uses OpenAI Responses with low reasoning effort,
+storage disabled, a 300-second SDK timeout and no automatic SDK retries.
+A judge timeout preserves completed cases. A new run starts at case 1.
+Check API logs for
+`DeepEval scorer failed` and the exception class or HTTP status before
+retrying. Zero completed cases can still include billable review or judge calls.
+
+Choose 1–200 Core cases, select Run DeepEval and check both models before
+accepting charges. The judge has separate costs outside the release client's
+review budget. Only completed cases advance progress. The last 20 runs are
+listed with timestamps, counts, models and state. Successful runs show the
+five criterion-weighted means. Contextual relevancy scores the share of retrieved
+statements relevant to the question and can incur extra judge calls per passage.
+Older runs display N/A for missing metrics. Failure and API restart preserve progress
+without retrying. Check provider usage before launching a replacement run.
+The panel lists runs started by the API. Standalone CLI runs remain separate.
+
+## MedCPT Core review
+
+Run from backend with the retrieval extra. Use the combined Docker image
+for live Core scoring. Set POLICYLENS_MODEL_DIR
+if the local query, article and cross models are outside .artifacts/retrieval-models
+at the repository root. No model weights are fetched by the runner.
+
+```sh
+uv run --extra retrieval python -m evals.run_deepeval --review --limit 1
+```
+
+The limit counts Core PDFs in label order. Offline mode runs PDF extraction,
+policy selection, BM25 and MedCPT fusion, cross-encoder reranking and validation
+with empty selections and in-process vector similarity. It emits counts and model
+revisions only. It does not measure clinical quality.
+
+Live scoring requires the release fixture digest, verified demo inputs,
+OPENAI_API_KEY and separate approval for both review and judge spending.
+The release budget covers review calls only. After approval, add
+`--live --judge "$JUDGE_MODEL"` to the command above. A failed digest check
+halts before inference. Verify fixture provenance before updating any pin.
+
+The release generator assesses each case once through analyze_case. DeepEval
+receives each criterion's masked rule, ranked evidence, validated status and
+citation, and the masked reference status and citation. Alternatives share
+one ranked context. Scores are averaged per criterion, not per case. Use the
+existing quality report for final recommendation accuracy and safety gates.
+
+## DeepEval chart QA
+
+From backend, preview the 60 answerable synthetic retrieval questions offline.
+The other 12 have no reference page. This benchmark is separate from the
+200-case review gate and uses BM25 top four, not the production reranker.
+
+```sh
+python -m evals.run_deepeval --limit 60
+export DEEPEVAL_TELEMETRY_OPT_OUT=YES
+uv run --extra evaluation python -m pytest -q tests/evals/test_deepeval_runner.py
+```
+
+Set the opt-out before pytest loads plugins to avoid Sentry initialization.
+Only after approving provider, credentials and cost, run one live question
+with approved model IDs in JUDGE_MODEL and ANSWER_MODEL.
+
+```sh
+uv run --extra evaluation python -m evals.run_deepeval --live --judge "$JUDGE_MODEL" --generator "$ANSWER_MODEL" --limit 1
+```
+
+The OpenAI generator receives the question and ranked pages. The judge can
+receive these, the answer and the gold passages used as reference text.
+Each question can incur multiple charges. Results include per-question scores
+and arithmetic means for faithfulness, contextual precision, contextual recall, contextual relevancy
+and answer relevancy. Omitting --generator copies the first passage as a
+retrieval baseline. Faithfulness then measures copied text and cannot establish
+generation quality. No release threshold is applied.
+
 The configuration digest includes the criterion assessment instructions and alternative-path instructions. Earlier reports recorded model and retrieval settings only. Compare the evaluation set and scoring version separately, and use the run ID to identify the baseline.
 
 Use `--trace-output decisions.jsonl` to create a new file and flush a record after each case.

@@ -1,6 +1,7 @@
 """PolicyLens review API assembly, browser protections, and error handling."""
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,7 +14,20 @@ from app.routers.workspace_copilot import router as workspace_copilot_router
 from .routers import case_intake, cases, copilot, documents, information_requests, intakes, review, sessions
 
 
-app = FastAPI(title="PolicyLens review API")
+@asynccontextmanager
+async def lifespan(application):
+    from app.database.session import get_session
+    from app.services.deepeval_jobs import recover
+
+    # The demo runs a single API process. Never retry an interrupted paid request.
+    sessions = application.dependency_overrides.get(get_session, get_session)
+    for db in sessions():
+        recover(db)
+        db.commit()
+    yield
+
+
+app = FastAPI(title="PolicyLens review API", lifespan=lifespan)
 app.include_router(policy_router)
 app.include_router(operations_router)
 app.include_router(workspace_copilot_router)

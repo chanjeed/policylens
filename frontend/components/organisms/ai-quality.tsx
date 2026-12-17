@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { errorText, label, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
 import { feedbackCategories } from "@/types/workbench";
+import DeepEvalPanel from "./deepeval-panel";
 
 type Score = { passed: number; total: number; rate: number | null };
 type Metrics = {
@@ -264,6 +265,80 @@ function EvaluationControls({ select }: { select: (id: string) => void }) {
   </section>;
 }
 
+const retrievalMetrics = [
+  ["hit", "Hit@5", "Queries with at least one relevant page"],
+  ["recall", "Recall@5", "Share of relevant pages found"],
+  ["precision", "Precision@5", "Share of the five results that are relevant"],
+  ["mrr", "MRR@5", "Mean reciprocal rank of the first relevant page"],
+  ["ndcg", "nDCG@5", "Ranking quality relative to the ideal order"],
+] as const;
+
+const methods = [
+  ["bm25", "BM25"], ["medcpt", "MedCPT"], ["hybrid", "Hybrid"],
+  ["reranked", "Hybrid + Reranker"],
+] as const;
+type Scores = Record<typeof retrievalMetrics[number][0], number>;
+type RetrievalComparison = {
+  measured_at: string;
+  methods: Record<typeof methods[number][0], Scores & { median_ms: number }>;
+};
+type Retrieval = Scores & { questions: number; excluded: number; comparison: RetrievalComparison | null };
+
+function scoreText(scores: Scores, key: keyof Scores) {
+  return key === "mrr" || key === "ndcg" ? scores[key].toFixed(3) : (scores[key] * 100).toFixed(1) + "%";
+}
+
+function SearchComparison({ snapshot }: { snapshot: RetrievalComparison }) {
+  return <div className="grid min-w-0 gap-2 border-t pt-3">
+    <h3 className="font-medium">Search method comparison</h3>
+    <p className="muted text-sm">Offline CPU benchmark · {timestamp(snapshot.measured_at)} · Median time per question includes page encoding and excludes model warm-up.</p>
+    <div className="table-overflow">
+      <table aria-label="Search method comparison" className="w-full whitespace-nowrap text-right text-sm tabular-nums">
+        <thead><tr>
+          <th scope="col" className="text-left">Method</th>
+          {retrievalMetrics.map(([key, name]) => <th scope="col" key={key}>{name}</th>)}
+          <th scope="col">Median (ms)</th>
+        </tr></thead>
+        <tbody>{methods.map(([id, name]) => {
+          const row = snapshot.methods[id];
+          return <tr key={id}>
+            <th scope="row" className="text-left font-medium">{name}</th>
+            {retrievalMetrics.map(([key]) => <td key={key}>{scoreText(row, key)}</td>)}
+            <td>{row.median_ms.toFixed(2)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <p className="muted text-xs">Hybrid combines BM25 and MedCPT. The reranker reorders up to six hybrid candidates before scoring the top five.</p>
+  </div>;
+}
+
+function RetrievalQuality() {
+  const { data, isError } = useQuery({
+    queryKey: ["operations", "quality", "retrieval"],
+    queryFn: ({ signal }) => api<Retrieval>("/api/operations/quality/retrieval", { signal }),
+  });
+  return <section className="panel grid min-w-0 gap-3 p-5" aria-label="Retrieval Quality">
+    <h2 className="font-semibold">Retrieval Quality</h2>
+    <p className="muted text-sm">BM25 · Top 5 pages per synthetic chart. This fixed benchmark is independent of evaluation history.</p>
+    {data ? <>
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {retrievalMetrics.map(([key, name, description]) => <div key={key}>
+          <dt className="text-sm font-medium">{name}</dt>
+          <dd className="text-xl font-semibold tabular-nums">
+            {scoreText(data, key)}
+          </dd>
+          <dd className="muted text-xs">{description}</dd>
+        </div>)}
+      </dl>
+      <p className="muted text-sm">{data.questions} questions scored · {data.excluded} excluded without reference pages</p>
+      {data.comparison ? <SearchComparison snapshot={data.comparison} />
+        : <p className="muted text-sm">Search comparison unavailable for this benchmark version.</p>}
+    </> : isError ? <p role="alert" className="error-panel">Could not load retrieval scores.</p>
+      : <p role="status">Loading retrieval scores…</p>}
+  </section>;
+}
+
 export default function AiQuality() {
   const [id, setId] = useState("");
   const query = useQuery({
@@ -274,6 +349,8 @@ export default function AiQuality() {
   });
   const { selected, history = [], comparison = null } = query.data ?? {};
   return <div className="grid min-w-0 gap-4">
+    <RetrievalQuality />
+    <DeepEvalPanel />
     <EvaluationControls select={setId} />
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">Evaluation history

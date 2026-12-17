@@ -39,6 +39,7 @@ services:
 
   api:
     <<: *backend
+    extends: {file: ops/medcpt.compose.yaml, service: api}
     environment:
       <<: *backend-environment
       POLICYLENS_PHOENIX_ENDPOINT: ${POLICYLENS_PHOENIX_ENDPOINT:-}
@@ -61,6 +62,7 @@ services:
 
   worker:
     <<: *backend
+    extends: {file: ops/medcpt.compose.yaml, service: worker}
     restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment:

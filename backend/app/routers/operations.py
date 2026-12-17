@@ -7,11 +7,34 @@ from fastapi import APIRouter, HTTPException
 
 from app.dependencies.access import Authenticated, Database, deny
 from app.services.ai_quality import QualityHistory, quality_history
+from app.services import deepeval_jobs
 from app.services.ai_usage import Usage, usage
 from app.services.operations import Operations, snapshot
 from app.services.quality_evaluation import EvaluationStatus, Settings, evaluation
+from app.services.retrieval_quality import RetrievalQuality, retrieval_quality
 
 router = APIRouter(tags=["Operations"])
+
+
+@router.get("/api/operations/quality/retrieval")
+def retrieval_benchmark(db: Database, principal: Authenticated) -> RetrievalQuality:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    return retrieval_quality()
+
+
+@router.get("/api/operations/quality/deepeval")
+def deepeval_history(db: Database, principal: Authenticated) -> deepeval_jobs.History:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    return deepeval_jobs.history(db)
+
+
+@router.post("/api/operations/quality/deepeval", status_code=202)
+def start_deepeval(request: deepeval_jobs.Start, db: Database, principal: Authenticated) -> deepeval_jobs.Run:
+    if principal.role != "systemadmin":
+        deny(db, principal, "operations_access", "permission_required")
+    return deepeval_jobs.start(db, request)
 
 
 @router.get("/api/operations")

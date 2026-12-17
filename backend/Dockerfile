@@ -12,10 +12,17 @@ WORKDIR /workspace/backend
 COPY backend/pyproject.toml ./
 ARG BACKEND_EXTRAS=""
 # The Linux ARM64 PyPI wheels from torch 2.11 onward also install CUDA.
-RUN if [ "$BACKEND_EXTRAS" = "[retrieval]" ]; then \
+RUN if [ "$BACKEND_EXTRAS" = "[retrieval]" ] || [ "$BACKEND_EXTRAS" = "[retrieval,evaluation]" ]; then \
         set -- torch==2.10.0 transformers==5.27.1; \
     else set --; fi \
-    && python -m pip install --no-cache-dir -e ".${BACKEND_EXTRAS}" 'pytest>=8,<10' "$@"
+    && extras="$BACKEND_EXTRAS" \
+    && if [ "$extras" = "[retrieval,evaluation]" ]; then extras="[retrieval]"; fi \
+    && python -m pip install --no-cache-dir -e ".${extras}" 'pytest>=8,<10' "$@"
+RUN if [ "$BACKEND_EXTRAS" = "[retrieval,evaluation]" ]; then \
+        python -m venv /opt/deepeval \
+        && /opt/deepeval/bin/python -m pip install --no-cache-dir -e '.[evaluation]' \
+        && /opt/deepeval/bin/python -m pip check && python -m pip check; \
+    fi
 COPY backend/ ./
 COPY scripts/ /workspace/scripts/
 COPY docs/backend/ /workspace/docs/backend/
