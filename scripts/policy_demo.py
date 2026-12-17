@@ -38,11 +38,15 @@ def training_draft(data):
                          definition=definition, status="draft")
 
 
-def managed_policy(db):
+def managed_editions(db):
     markers = select(Audit.details["policy_version_id"].as_string()).where(
         Audit.actor_id == ACTOR, Audit.action == "policy_demo_seed", Audit.actor_role == "system",
     )
-    owned = list(db.scalars(select(PolicyVersion).where(PolicyVersion.id.in_(markers))))
+    return list(db.scalars(select(PolicyVersion).where(PolicyVersion.id.in_(markers))))
+
+
+def managed_policy(db):
+    owned = managed_editions(db)
     if len(owned) > 1:
         raise ValueError("Multiple managed training editions found. Check the library.")
     row = owned[0] if owned else None
@@ -72,11 +76,53 @@ def remove_training(db, row):
     ).limit(1))
     if active:
         raise ValueError("Wait for training case analysis to finish.")
+    remove_edition(db, row)
+
+
+def remove_edition(db, row):
     db.execute(delete(PolicyChunk).where(PolicyChunk.edition == row.id))
     audit(db, actor_id=ACTOR, actor_role="system", action="policy_demo_reset",
           outcome="removed", details={"policy_version_id": row.id})
     db.delete(row)
     db.flush()
+
+
+def reset_library(db):
+    """Called only after locking and verifying the combined case and policy backup."""
+    from app.privacy import dataset_root
+    from app.cli.policy_seed import initial_policies
+
+    rows = list(db.scalars(select(PolicyVersion)))
+    if any(row.status in {"pending", "extracting"} for row in rows):
+        raise ValueError("Wait for policy extraction to finish before resetting the demo.")
+    wanted = {f"SYN-{i:03}" for i in range(1, 12)}
+    references = {fields["policy_id"]: (path, Definition.model_validate(fields))
+                  for path, fields in initial_policies(dataset_root())
+                  if fields["policy_id"] in wanted and fields["source"] == "synthetic"}
+    keep = {}
+    for row in rows:
+        d = row.definition
+        code = d.get("policy_id")
+        if (row.status != "published" or code not in wanted or d.get("source") != "synthetic"
+                or d.get("plan_id") != "DEMO-HEALTH"):
+            continue
+        if code in keep or code not in references:
+            raise ValueError(f"Missing reference or ambiguous published policy: {code}. Reset cancelled.")
+        path, reference = references[code]
+        actual = Definition.model_validate(d)
+        if (row.error_code or row.data != path.read_bytes() or actual.service_codes != reference.service_codes
+                or actual.criteria != reference.criteria):
+            raise ValueError(f"Published policy {code} differs from the demo reference. Reset cancelled.")
+        actual.checked(row.pages)
+        keep[code] = row.id
+    missing = sorted(wanted - keep.keys())
+    if missing:
+        raise ValueError("Reset cancelled. Missing published policies: " + ", ".join(missing))
+    retained = set(keep.values())
+    for row in rows:
+        if row.id not in retained:
+            remove_edition(db, row)
+    print(f"Retained {len(retained)} published policies (SYN-001 through SYN-011).")
 
 
 def apply(db, action, data):

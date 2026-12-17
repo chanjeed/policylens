@@ -49,6 +49,7 @@ function utcInput(value: number) {
 
 function Source({ item }: { item: RequestSuggestion }) {
   const source = item.source === "analysis" ? "AI-assisted analysis"
+    : item.source === "demo" ? "Demo analysis"
     : item.source === "policy" ? "Policy template"
     : item.kind === "administrative" ? "Administrative template" : null;
   return <span className="muted block">{[source, item.policy_id].filter(Boolean).join(" · ")}

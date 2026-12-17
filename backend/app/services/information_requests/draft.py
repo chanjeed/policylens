@@ -96,7 +96,7 @@ def compose_draft(db: Session, case: Case, result: dict, items: list[dict], audi
         raise WorkflowError(409, "stale_suggestions")
 
     pdf = any(item["requires_pdf"] for item in items)
-    analysis = selected[0]["source"] == "analysis"
+    analysis = selected[0]["source"] in {"analysis", "demo"}
     edition = result.get("policy") or {}
     plan = case.plan_id or (DEFAULT_PLAN if analysis and edition.get("plan_id") == DEFAULT_PLAN else "")
     candidates = policy_candidates(

@@ -18,21 +18,22 @@ from app.database.models import (
     HistoricalDecision, Job, Patient, PolicyVersion, ReviewerNote, Submission, now,
 )
 from app.database.session import SessionLocal, engine
+from app.database.models.cases import CaseNumberCounter
 from app.privacy import dataset_root
 from app.services.audit import audit
-from app.services.auth import ACCOUNTS, demo_accounts_enabled
+from app.services.auth import demo_accounts_enabled, get_principal
 from app.services.cases import decision_rules
 from app.workflows.case_decision import decide
 
 
 SCENARIOS = {
-    "MRI-1042": (2, "Nurse: request the missing care summary"),
+    "MRI-1042": (2, "Nurse: select conservative care summary and generate an AI draft"),
     "MRI-1043": (168, "Second physician: review the first signature"),
     "MRI-1044": (36, "Physician: inspect the applied policy edition"),
     "MRI-1045": (12, "Nurse: verify citations and approve"),
 }
 CHILDREN = (ReviewerNote, InformationRequest, Submission, Decision, Job, Analysis, Document)
-TABLES = [model.__tablename__ for model in (Case, *CHILDREN, FeedbackCandidate)]
+TABLES = [model.__tablename__ for model in (CaseNumberCounter, Case, *CHILDREN, FeedbackCandidate)]
 PROVIDER = "provider-demo"
 ACTOR = "review-demo"
 
@@ -139,6 +140,11 @@ def evidence(db, case, edition, sample, root):
     return result
 
 
+def nurse_can_approve(db):
+    nurse = get_principal(db, "nurse")
+    return nurse is not None and nurse.permits("approve_clear")
+
+
 def seed(db, existing):
     current, previous = editions(db)
     if not current:
@@ -178,7 +184,7 @@ def seed(db, existing):
                    outcome="approved", reason="All required evidence is present.", document_version=1)
             if case.status != "awaiting_second_review":
                 raise ValueError("Second review is unavailable.")
-        if ref == "MRI-1045" and ACCOUNTS["nurse"].permits("approve_clear"):
+        if ref == "MRI-1045" and nurse_can_approve(db):
             blocker = decision_rules.nurse_approval_blocker(db, case, "nurse", result)
             if blocker:
                 raise ValueError(f"Nurse approval unavailable: {blocker}")
@@ -198,29 +204,35 @@ def remove(db, ids):
           details={"count": len(ids)})
 
 
-def snapshot(db, count):
+def snapshot(db, count, *, library=False):
     """Compare row versions on both sides of pg_dump, including edits to child rows."""
-    if db.scalar(text("SELECT count(*) FROM cases")) != count or count < 1:
+    if db.scalar(text("SELECT count(*) FROM cases")) != count:
         raise ValueError("Case count changed. Check make demo-status before replacing cases.")
     digest = sha256()
-    for table in TABLES:
+    for table in TABLES + (["policy_versions", "policy_chunks"] if library else []):
         for row in db.execute(text(f"SELECT ctid, xmin FROM {table} ORDER BY ctid")):
             digest.update(f"{table}/{row[0]}/{row[1]}\n".encode())
     return digest.hexdigest()
 
 
-def apply(db, action, count=None, stamp=None):
+def apply(db, action, count=None, stamp=None, *, library=False):
     if not demo_accounts_enabled():
         raise ValueError("This command requires local demo accounts.")
     if action not in {"seed", "reset", "replace"}:
         raise ValueError("Unknown demo action.")
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SET LOCAL lock_timeout = '5s'"))
+        if library:
+            db.execute(text("LOCK TABLE policy_versions, policy_chunks IN SHARE ROW EXCLUSIVE MODE"))
         db.execute(text(f"LOCK TABLE {', '.join(TABLES)} IN SHARE ROW EXCLUSIVE MODE"))
     if action == "replace":
-        if not stamp or snapshot(db, count) != stamp:
+        if not stamp or snapshot(db, count, library=library) != stamp:
             raise ValueError("Data changed during backup. Run make demo-status and retry.")
         remove(db, set(db.scalars(select(Case.id))))
+        db.execute(delete(CaseNumberCounter))
+        if library:
+            import policy_demo
+            policy_demo.reset_library(db)
         seed(db, set())
         return
 
@@ -254,27 +266,31 @@ def apply(db, action, count=None, stamp=None):
     seed(db, managed)
 
 
-def apply_all(db, action, data):
+def apply_all(db, action, data, count=None, stamp=None):
     """Let the caller commit the two exercises together or roll back both."""
     import policy_demo
 
-    policy_demo.apply(db, action, data)
-    apply(db, action)
-    policy_demo.status(db)
+    if action == "reset":
+        apply(db, "replace", count, stamp, library=True)
+    else:
+        policy_demo.apply(db, action, data)
+        apply(db, action)
+        policy_demo.status(db)
 
 
 def status(db):
-    rows = db.execute(select(Case.external_id, Case.status)).all()
-    states = dict(rows)
+    rows = db.scalars(select(Case)).all()
+    states = {row.external_id: row for row in rows if row.provider_id == PROVIDER}
     print(f"Local cases: {len(rows)}. Demo recommendations use synthetic reference labels.")
     for ref, (_, description) in SCENARIOS.items():
-        if ref == "MRI-1045" and not ACCOUNTS["nurse"].permits("approve_clear"):
+        if ref == "MRI-1045" and not nurse_can_approve(db):
             description = "Nurse: verify citations. Physician: approve (older API)."
-        print(f"{ref}  {states.get(ref, 'absent'):23} {description}")
+        row = states.get(ref)
+        print(f"{row.case_number if row else 'unseeded'}  {row.status if row else 'absent':23} {description}")
     if not find_spec("app.services.cases.policy_change"):
         print("This API image does not support policy change alerts or re-analysis.")
     elif not editions(db)[1]:
-        print("No retired v1 edition. MRI-1044 uses the published policy.")
+        print("No retired v1 edition. The policy comparison case uses the published policy.")
 
 
 if __name__ == "__main__":
@@ -287,11 +303,16 @@ if __name__ == "__main__":
             if action in {"status", "snapshot"}:
                 db.execute(text("SET TRANSACTION READ ONLY"))
             if action == "snapshot":
-                print(snapshot(db, int(args[0])))
+                if args:
+                    print(snapshot(db, int(args[0])))
+                else:
+                    count = db.scalar(text("SELECT count(*) FROM cases"))
+                    print(f"{count}:{snapshot(db, count, library=True)}")
             else:
                 if action in {"seed-all", "reset-all"}:
                     pdf = Path(__file__).resolve().parents[1] / "dataset/synthetic_policies/Training-MRI.pdf"
-                    apply_all(db, action.removesuffix("-all"), pdf.read_bytes())
+                    apply_all(db, action.removesuffix("-all"), pdf.read_bytes(),
+                              int(args[0]) if args else None, args[1] if len(args) > 1 else None)
                 elif action != "status":
                     apply(db, action, int(args[0]) if args else None, args[1] if len(args) > 1 else None)
                 status(db)

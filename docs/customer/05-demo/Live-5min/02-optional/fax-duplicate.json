@@ -1,0 +1,13 @@
+{
+  "external_id": "POLICYLENS-DEMO-MRI",
+  "submission_id": "DEMO-FAX-PORTAL-001",
+  "provider_id": "provider-demo",
+  "member_id": "10000000-0000-4000-8000-000000000001",
+  "service_code": "SYN-SVC-001",
+  "policy_id": "SYN-001",
+  "plan_id": "DEMO-HEALTH",
+  "diagnosis_codes": ["M54.50"],
+  "service_date": "2026-12-12",
+  "urgency": "expedited",
+  "documents": []
+}

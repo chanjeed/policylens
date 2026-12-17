@@ -74,15 +74,31 @@ def test_patient_conflict_does_not_overwrite_directory(demo, sessions):
         assert db.scalar(select(Case.id)) is None
 
 
-def test_combined_seed_and_reset(demo, sessions):
+def test_combined_seed_and_reset(demo, sessions, monkeypatch, user):
     import policy_demo
     from app.services.policies.library import publish
+    from app.libs.ocr import read_pdf
 
     pdf = (dataset_root() / "synthetic_policies/Training-MRI.pdf").read_bytes()
+    monkeypatch.setattr(demo, "snapshot", lambda db, count, *, library: "verified" if library else "")
     with sessions.begin() as db:
-        other = Case(provider_id="other", external_id="KEEP", deadline_at=now())
+        first = db.scalar(select(PolicyVersion).where(PolicyVersion.status == "published"))
+        first.pages = [page.text for page in read_pdf(first.data)]
+        keep = {first.id}
+        for path, fields in initial_policies(dataset_root()):
+            if fields["policy_id"] == "SYN-001":
+                continue
+            data = path.read_bytes()
+            pages = [page.text for page in read_pdf(data)]
+            row = PolicyVersion(filename=path.name, data=data, pages=pages, status="published",
+                                definition=Definition.model_validate(fields).checked(pages))
+            db.add(row)
+            db.flush()
+            if fields["policy_id"] == "SYN-012":
+                break
+            keep.add(row.id)
+        other = Case(provider_id="other", external_id="EXTRA", deadline_at=now())
         db.add(other)
-        editions = set(db.scalars(select(PolicyVersion.id)))
         demo.apply_all(db, "seed", pdf)
         draft = policy_demo.managed_policy(db)
         publish(db, draft)
@@ -92,26 +108,89 @@ def test_combined_seed_and_reset(demo, sessions):
         demo.apply_all(db, "seed", pdf)
         assert db.get(Case, case.id).assigned_to == "nurse"
         assert db.get(PolicyVersion, draft.id).status == "published"
-        demo.apply_all(db, "reset", pdf)
+        db.add(PolicyVersion(filename="extra.pdf", data=b"test", definition={}, status="draft"))
+    with pytest.raises(ValueError, match="extraction"), sessions.begin() as db:
+        db.add(PolicyVersion(filename="active.pdf", data=b"test", definition={}, status="extracting"))
+        db.flush()
+        demo.apply_all(db, "reset", pdf, 5, "verified")
+    with pytest.raises(ValueError, match="differs"), sessions.begin() as db:
+        db.get(PolicyVersion, first.id).data = b"changed"
+        demo.apply_all(db, "reset", pdf, 5, "verified")
     with sessions() as db:
-        fresh = policy_demo.managed_policy(db)
-        assert fresh.status == "draft" and fresh.id != draft.id
-        assert set(db.scalars(select(PolicyVersion.id))) == editions | {fresh.id}
-        assert db.get(Case, other.id) and not db.get(Case, case.id)
-        assert set(db.scalars(select(Case.external_id))) == set(demo.SCENARIOS) | {"KEEP"}
+        assert db.get(Case, other.id) and db.get(Case, case.id)
+    for count in (5, 4):
+        with sessions.begin() as db:
+            demo.apply_all(db, "reset", pdf, count, "verified")
+        with sessions() as db:
+            assert len(keep) == 11
+            assert {row.external_id: row.case_number for row in db.scalars(select(Case))} == {
+                f"MRI-{n}": f"PA-{n:07d}" for n in range(1042, 1046)
+            }
+            assert set(db.scalars(select(PolicyVersion.id))) == keep
+            assert not db.get(Case, other.id) and not db.get(Case, case.id)
+            assert set(db.scalars(select(Case.external_id))) == set(demo.SCENARIOS)
+            gap_id = db.scalar(select(Case.id).where(Case.number == 1042))
+        _check_demo_preview(user("nurse"), gap_id, sessions, monkeypatch)
+    with sessions.begin() as db:
+        arrival = Case(provider_id="test", deadline_at=now())
+        db.add(arrival)
+        db.flush()
+        assert arrival.case_number == "PA-0001046"
 
 
-def test_combined_reset_rolls_back_policy_on_case_failure(demo, sessions):
+def _check_demo_preview(nurse, case_id, sessions, monkeypatch):
+    from app.libs.ai.model_client import OllamaClient
+
+    def generate(client, schema, *, payload, **kwargs):
+        record, = payload["records"]
+        assert record["finding"] == "unclear"
+        return schema(opening="To help us review", choices=[{"record_number": 1, "wording_number": 1}])
+
+    monkeypatch.setattr(OllamaClient, "generate", generate)
+    path = f"/api/cases/{case_id}"
+    item, = nurse.get(path).json()["information_request_suggestions"]
+    assert (item["source"], item["label"]) == ("demo", "conservative care summary")
+    payload = dict(document_version=1, revision=0, suggestion_ids=[item["suggestion_id"]])
+    url = path + "/information-requests/compose"
+    preview = nurse.post(url, json=payload).json()
+    assert preview["source"] == "ai" and item["label"] in preview["message"].casefold()
+    from app.services.information_requests.suggestions import _seeded_review
+    with sessions() as db:
+        result = db.scalar(select(Analysis.result).where(Analysis.case_id == case_id))
+        case = db.get(Case, case_id)
+        assert "model_calls" not in result
+        assert not _seeded_review(db, case, dict(result, model_calls=0))
+        with monkeypatch.context() as disabled:
+            disabled.setenv("POLICYLENS_DEMO_ACCOUNTS", "0")
+            assert not _seeded_review(db, case, result)
+        marker = db.scalar(select(Audit).where(Audit.case_id == case_id, Audit.action == "demo_seed"))
+        marker.actor_role = "provider"
+        db.flush()
+        assert not _seeded_review(db, case, result)
+
+
+def test_incomplete_library_cancels_reset(demo, sessions, monkeypatch):
+    monkeypatch.setattr(demo, "snapshot", lambda db, count, **kwargs: "verified")
+    with pytest.raises(ValueError, match="Missing published"), sessions.begin() as db:
+        row = db.scalar(select(PolicyVersion).where(PolicyVersion.status == "published"))
+        row.pages = ["test"] * 10
+        demo.apply_all(db, "reset", b"", 0, "verified")
+
+
+def test_combined_reset_rolls_back_policy_on_case_failure(demo, sessions, monkeypatch):
     import policy_demo
 
     pdf = (dataset_root() / "synthetic_policies/Training-MRI.pdf").read_bytes()
     with sessions.begin() as db:
-        demo.apply_all(db, "reset", pdf)
+        demo.apply_all(db, "seed", pdf)
         draft = policy_demo.managed_policy(db)
         case = db.scalar(select(Case))
         db.add(Job(case_id=case.id, document_version=2, status="running"))
+    monkeypatch.setattr(demo, "snapshot", lambda db, count, **kwargs: "verified")
+    with pytest.raises(ValueError, match="Data changed"), sessions.begin() as db:
+        demo.apply_all(db, "reset", pdf, 4, "stale")
     with pytest.raises(ValueError, match="pending analysis"), sessions.begin() as db:
-        demo.apply_all(db, "reset", pdf)
+        demo.apply_all(db, "reset", pdf, 4, "verified")
     with sessions() as db:
         assert policy_demo.managed_policy(db).id == draft.id
         assert db.get(Case, case.id)
@@ -129,6 +208,13 @@ def test_manual_scenarios_and_scoped_reset(demo, sessions, user):
     gap = nurse.get(f"/api/cases/{ids['MRI-1042']}").json()
     assert [item["status"] for item in gap["criteria"]] == ["met", "met", "unclear"]
     assert gap["nurse_approval_blocker"]
+    path = f"/api/cases/{ids['MRI-1043']}"
+    pending = user("second-physician").get(path).json()
+    assert pending["second_review_pending"] and pending["final_decision"] is None
+    first, = [row for row in pending["history"] if row["event"] == "decision"]
+    assert first["outcome"] == "awaiting_second_review"
+    assert first["first_decision"] == "approved" and first["actor"] == "physician"
+    assert "history" not in user("provider").get(path).json()
     assert physician.get(f"/api/cases/{ids['MRI-1044']}").json()["policy_change"]["can_reanalyze"]
     assert nurse.get(f"/api/cases/{ids['MRI-1045']}").json()["nurse_approval_blocker"] is None
     with sessions.begin() as db:

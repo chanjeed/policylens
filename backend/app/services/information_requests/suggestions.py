@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.services.auth import Principal, demo_accounts_enabled
 from app.services.policies.match import DEFAULT_PLAN
-from app.database.models import Case, Document
+from app.database.models import Audit, Case, Document
 from app.services.policies.library import published_policies
 from app.services.policies.search import Criterion, Policy, policy_candidates
 from app.core.constants import FINAL_STATUSES
@@ -30,6 +30,21 @@ def _item(kind: str, label: str, message: str = "", *, requires_pdf: bool = Fals
     return item
 
 
+def _seeded_review(db: Session, case: Case, result: dict) -> bool:
+    """Only the original, audited review-demo fixture can use pre-labelled findings."""
+    if not (demo_accounts_enabled() and case.document_version == 1
+            and result.get("fixture") == "CASE-SYN-001-E" and "model_calls" not in result
+            and case.external_id == "MRI-1042" and case.provider_id == "provider-demo"
+            and case.policy_id == "SYN-001" and case.plan_id == DEFAULT_PLAN
+            and (result.get("policy") or {}).get("source") == "synthetic"):
+        return False
+    return db.scalar(select(Audit.id).where(
+        Audit.case_id == case.id, Audit.actor_id == "review-demo", Audit.actor_role == "system",
+        Audit.action == "demo_seed", Audit.outcome == "synthetic",
+        Audit.details["reference"].as_string() == case.external_id,
+    ).limit(1)) is not None
+
+
 def request_suggestions(db: Session, case: Case, result: dict, principal: Principal) -> list[dict]:
     """Use only the current document version's analysis supplied by the presenter."""
     if case.status in FINAL_STATUSES | {"pended_info", "awaiting_second_review"}:
@@ -48,13 +63,15 @@ def request_suggestions(db: Session, case: Case, result: dict, principal: Princi
         ))
     if not clinical:
         return items
+    source = "policy"
     if attached:
         if not result:
             return [_item("internal", "Check analysis status and review the submitted files before requesting records.")]
         flags = set(result.get("review_flags", [])) - {"public_policy_review_required"}
         if flags or not result.get("pages") or "attachments" in result.get("missing_fields", []):
             return [_item("internal", "Check document readability and review flags before requesting records.")]
-        if not result.get("model_calls") or not result.get("criteria"):
+        source = "analysis" if result.get("model_calls") else "demo"
+        if not result.get("criteria") or (source == "demo" and not _seeded_review(db, case, result)):
             return [_item("internal", MANUAL_POLICY_CHECK)]
     elif not items:
         return []
@@ -102,5 +119,5 @@ def request_suggestions(db: Session, case: Case, result: dict, principal: Princi
                 if attached else f"To complete our review, please send the {name} as a PDF."
             )
             items.append(_item("clinical", name, message, requires_pdf=not attached, policy=policy, rule=rule,
-                               source="analysis" if attached else "policy"))
+                               source=source))
     return items

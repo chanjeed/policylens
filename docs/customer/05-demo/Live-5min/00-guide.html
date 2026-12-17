@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>PolicyLens | Five-minute live demo</title>
+<style>
+@page{size:A4;margin:15mm}*{box-sizing:border-box}body{max-width:180mm;margin:auto;color:#17334a;font:10.5pt/1.38 Arial,sans-serif;print-color-adjust:exact}
+header{border-top:5px solid #137975;padding-top:12px;color:#137975;font-weight:bold;letter-spacing:2px}
+h1{font-size:21pt;line-height:1.3;margin:12px 0}section{padding:9px 0;border-bottom:1px solid #cbd9df}
+h2{margin:0 0 4px;font-size:12pt}time{display:inline-block;width:100px;color:#087670;font-size:10.5pt;font-variant-numeric:tabular-nums}
+p{margin:3px 0}aside{background:#edf6f5;padding:10px 13px;margin:12px 0}em{font-style:normal;color:#086760}footer{font-size:9pt}code{font:9pt monospace}
+</style>
+<header>POLICYLENS &nbsp; / &nbsp; 5-MINUTE LIVE DEMO &nbsp; • &nbsp; SYNTHETIC DATA</header>
+<h1>Publish a policy and review a lumbar MRI request</h1>
+<aside><b>Before the demo</b> &nbsp; On the disposable demo stack, run <code>make demo-reset-all</code>. It backs up cases and policies, replaces all cases with MRI cases <b>PA-0001042</b> through <b>PA-0001045</b> and deletes every edition except published SYN-001 through SYN-011. Open localhost:3000 in separate profiles for the four roles. AI calls may incur charges.</aside>
+<section><h2><time>0:00 – 0:45</time>Register a separate policy &nbsp; / &nbsp; System Admin</h2>
+<p>Policy library → Upload policy → Synthetic → <b>SYN-012_v1_Spinal_Fusion.pdf</b> → Upload PDF. Open the draft. Check SYN-012, version 1, DEMO-HEALTH, SYN-SVC-012 and the effective date (2026-12-12). Verify the request, proposed spinal level and surgical planning note against the PDF.</p>
+<p>Save draft → confirm review → <b>Publish</b>. If extraction or review needs more time, return after the walkthrough.</p>
+<em>“We’re registering a spinal fusion policy. The four MRI cases use a separate published policy, SYN-001.”</em></section>
+<section><h2><time>0:45 – 1:20</time>Prepare the request &nbsp; / &nbsp; Provider</h2>
+<p>New Authorization Request → Import JSON (test) → <b>01-portal.json</b>. The PDF is embedded. Stop before Submit request. Open <b>01-clinical-note.pdf</b> separately.</p>
+<em>“Let’s switch to a separate case already analyzed using this same clinical note.”</em></section>
+<section><h2><time>1:20 – 1:50</time>Prioritize the queue &nbsp; / &nbsp; Nurse reviewer · PA-0001042</h2>
+<p>Show the deadline and next action in Review queue. Open PA-0001042 → Patient context → prior decisions.</p>
+<em>“The previous request lacked a care summary. Let’s check what the clinic supplied this time.”</em></section>
+<section><h2><time>1:50 – 2:55</time>Verify the evidence &nbsp; / &nbsp; Policy and evidence</h2>
+<p>Show the two criteria marked met. Open the citation for treatment duration, point to <b>six completed weeks</b> on the source page, then filter by Unclear.</p>
+<em>“The note confirms six weeks of treatment. We still need to verify that the summary was attached.”</em></section>
+<section><h2><time>2:55 – 3:35</time>Ask Copilot &nbsp; / &nbsp; PA-0001042</h2>
+<p>Ask the question below and expand the sources. After ten seconds, use the Unclear result if needed.</p>
+<em>“Which coverage criteria are unclear, and what documentation is missing?”</em></section>
+<section><h2><time>3:35 – 4:15</time>Request the missing record &nbsp; / &nbsp; PA-0001042</h2>
+<p>Overview → Information request draft → <b>conservative care summary</b> → <b>Generate AI draft</b>. Review <b>AI draft</b> → <b>Create draft</b>. Stop before saving or sending.</p>
+<em>If still loading after 10 seconds, move on. “Template draft” indicates a fallback.</em></section>
+<section><h2><time>4:15 – 5:00</time>Review independently &nbsp; / &nbsp; Second physician · PA-0001043</h2>
+<p>In <b>Overview</b>, show how the $10,000 estimate meets the $10,000 threshold for a second physician review. Check <b>History → First decision · Approved</b>. Verify all three citations, select approval and enter the reason below. Stop before <b>Record decision</b>.</p>
+<p>“I verified the lumbar MRI request, six weeks of care and the listed care summary.”</p>
+<em>“AI helps locate evidence. Each physician verifies it independently and records a reason.”</em></section>
+<article style="break-before:page">
+<header>POLICYLENS &nbsp; / &nbsp; OPTIONAL FAX DEMO &nbsp; • &nbsp; AFTER THE FIVE-MINUTE TALK</header>
+<h1>Receive a fax from a watched folder</h1>
+<aside><b>Allow 2–3 extra minutes, plus OCR and AI processing time.</b> Use the local demo stack. Copying the PDF into the watched folder submits it automatically and may trigger paid AI processing. Run commands from the repository root.</aside>
+<section><h2>1 &nbsp; Set up before the audience arrives</h2>
+<p>Sign in as <b>Intake</b> and show the queue. Check that <code>.artifacts/fax/incoming/</code> and <code>.artifacts/fax/processing/</code> contain no waiting PDFs. Start one watcher with <b><code>make fax-up</code></b>. Skip this command if it is already running.</p>
+<p>Open two Finder windows with these commands. Keep the source on the left and the empty inbox on the right.</p>
+<p><code>open docs/customer/05-demo/Live-5min/02-optional</code><br><code>open .artifacts/fax/incoming</code></p>
+<p>Run <b><code>make fax-logs</code></b> in a separate terminal. Watch for new messages after the copy.</p></section>
+<section><h2>2 &nbsp; Simulate a fax arriving</h2>
+<p>Select only <b>fax-light.pdf</b> and press <b>Command+C</b>. In the incoming window, press <b>Command+V</b> once. Keep the original open for comparison.</p>
+<em>“Imagine a clinic has just sent a fax. As soon as the scan lands here, PolicyLens registers it for intake.”</em></section>
+<section><h2>3 &nbsp; Confirm receipt</h2>
+<p>Show the file leaving the inbox. Look for a new <b>FAX accepted</b> log entry. The watcher moves the file to <code>.artifacts/fax/processed/</code>. OCR may still be running. Refresh the Intake queue. If the fax creates the first new case after reset, open <b>PA-0001046</b>. Otherwise, find it by receipt time.</p>
+<em>“The fax is on file. While text recognition runs, we can already inspect the original scan.”</em></section>
+<section><h2>4 &nbsp; Verify the extracted fields and review the result</h2>
+<p>After processing, compare page 1 of <b>fax-light.pdf</b> with the case. Check both IDs, service date, <b>SYN-SVC-001</b>, <b>M54.50</b>, <b>Expedited</b> and the 72-hour deadline.</p>
+<p>Show the automatically extracted <b>Plan ID</b> in Extracted submission fields. Compare it with <b>DEMO-HEALTH</b> on the cover. If flagged or missing, verify it, then use Edit and Save changes to rerun analysis.</p>
+<p>As Nurse reviewer, open the case. Check for <b>SYN-001</b> and the missing <b>conservative care summary</b>. Show the treatment history on page 2. If results differ, verify the scan before continuing.</p>
+<em>“The note confirms six weeks of treatment. The reviewer still needs the separate care summary.”</em></section>
+<section><h2>5 &nbsp; Finish or continue to duplicate review on page 3</h2>
+<p>If there is no new case, check the logs, <code>.artifacts/fax/error/</code> and the existing queue. The same provider and PDF can resolve to an existing case. Avoid copying it again.</p>
+<p>Press <b>Ctrl+C</b> to leave the logs. If you started the watcher, run <b><code>make fax-stop</code></b>. Submitted records and local files remain in place.</p></section>
+</article>
+<article style="break-before:page">
+<header>POLICYLENS &nbsp; / &nbsp; OPTIONAL DUPLICATE CHECK &nbsp; • &nbsp; AFTER FAX INTAKE</header>
+<h1>Spot the same request across two channels</h1>
+<aside><b>Allow 1–2 extra minutes as Intake Coordinator.</b> Wait for fax OCR to finish. Leave the case open without a decision or a request for information. Note its PA number. Submitting a request may trigger paid AI processing.</aside>
+<section><h2>1 &nbsp; Verify the original fax</h2>
+<p>Open the fax from page 2. If it was the first new case after reset, it is <b>PA-0001046</b>. Check these values against the cover sheet before proceeding.</p>
+<p>Member ID &nbsp; <code>10000000-0000-4000-8000-000000000001</code><br>
+Service &nbsp; <b>SYN-SVC-001</b> &nbsp; • &nbsp; Service date &nbsp; <b>2026-12-12</b> &nbsp; • &nbsp; Diagnosis &nbsp; <b>M54.50</b><br>
+Plan &nbsp; <b>DEMO-HEALTH</b> &nbsp; • &nbsp; Urgency &nbsp; <b>Expedited</b></p>
+<p>The JSON uses <code>provider-demo</code>, the same submitting account as the fax watcher. The Provider ID printed on the fax identifies the clinician separately.</p></section>
+<section><h2>2 &nbsp; Submit the same request through the portal</h2>
+<p>Return to the queue → <b>New intake</b> → <b>Portal JSON</b>. Under <b>Portal JSON file</b>, select <code>02-optional/fax-duplicate.json</code>. Leave <b>Supporting PDFs</b> empty. Click <b>Submit request</b> once.</p>
+<em>“The clinic sent a fax and then entered the same request online. How can we catch it before two reviewers start work?”</em></section>
+<section><h2>3 &nbsp; Show the match and compare both cases</h2>
+<p>On the new portal case (<b>PA-0001047</b> if submitted immediately after PA-0001046), find <b>Possible duplicate</b>. Click <b>Compare case PA-0001046</b> or the actual fax number. The original opens in another tab.</p>
+<p>Compare the member, service and date with the original scan. Point out <b>Merge cases</b> and <b>Keep separate</b>. Stop before choosing either action.</p>
+<em>“The system found a likely match. Intake can check the original evidence before deciding whether the two records belong together.”</em></section>
+<aside><b>Alternative run &nbsp; / &nbsp; Automatic association</b><br>
+Start with a fresh fax-only case on a reset demo stack. In step 2, also attach the original <b>fax-light.pdf</b> under Supporting PDFs. With one eligible match, identical PDF and matching diagnosis, the receipt returns the original PA number. Confirm the queue still has one case for this request.</aside>
+<footer>Choose one route per reset. Reusing the same submission ID can replay the first receipt or cause a conflict if the attachment changes. If the match is missing, check the OCR values, provider account and case status.</footer>
+</article>
+</html>

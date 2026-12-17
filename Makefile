@@ -30,11 +30,14 @@ release-download: ## Download release manifest for VERSION=1.2.3
 version version-check version-patch version-minor version-major version-set release-check release-verify release-status release release-download:
 	@python3 -B scripts/release.py $@
 
-setup: build ## Download images and models for the local demo (network required)
+.PHONY: medcpt
+medcpt: ## Provision pinned retrieval models or verify existing copies
+	python3 -B scripts/setup_medcpt.py
+
+setup: medcpt build ## Download images and models for the local demo (network required)
 	$(COMPOSE) pull db ollama
 	$(COMPOSE) up --pull never -d ollama
 	$(COMPOSE) exec -T ollama ollama pull qwen2.5:7b
-	$(COMPOSE) exec -T ollama ollama pull all-minilm
 
 build: ## Rebuild API, worker and frontend images
 	$(COMPOSE) build api frontend
@@ -54,6 +57,7 @@ models: ## Show model settings from the running API and worker
 start: ## Start Compose with an OpenAI key or Enter for local Ollama
 restart: ## Choose a provider, rebuild and recreate application services
 start restart:
+	@python3 -B scripts/setup_medcpt.py --check
 	@python3 -B scripts/compose_start.py "$@" "$(MAKE)"
 
 stop: ## Stop Compose services and the optional fax watcher, keeping data
@@ -75,7 +79,7 @@ demo-files: ## Prepare synthetic review files in .artifacts/demo
 	$(COMPOSE) cp api:/tmp/m26-demo/. .artifacts/demo/
 
 demo-seed-all: ## Add missing demo cases and TR-MRI without losing progress
-demo-reset-all: ## Recreate the four demo cases and TR-MRI draft together
+demo-reset-all: ## Back up cases and policies, replace ALL cases with PA-0001042..45 and keep ONLY published SYN-001 through SYN-011
 
 demo-status: ## Show the local review queue and four demo scenarios
 demo-seed: ## Add missing review scenarios without undoing decisions
