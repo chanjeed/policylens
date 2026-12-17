@@ -1,6 +1,6 @@
 # PolicyLens | Speaker notes
 
-Allow 11 minutes for slides 1–12 and 5 minutes for the demo. Aim for about 100 words per minute. Pause at each diagram. Slides 13–30 are for questions only.
+Allow 11 minutes for slides 1–12 and 5 minutes for the demo. Aim for about 100 words per minute. Pause at each diagram. Slides 13–42 are for questions only.
 
 ## 1. Introduction and prior authorization
 
@@ -437,3 +437,123 @@ The filter can miss a rule. That is why a person checks the draft before it goes
 **Sources and reference material (do not read aloud)**
 
 backend/app/services/policies/lcd_candidates.py:23–43, 142–236, 255–295 • backend/app/services/policies/verification.py:80 • backend/app/workflows/policy_extraction.py:53
+
+## 33. How does PolicyLens keep AI-assisted review safe? (Q&A only)
+
+Follow one synthetic note from left to right. Before analysis, PolicyLens masks known identifiers but preserves the six-week interval. Masking can miss names in free text. A sentence in the note asks for approval. Copilot is instructed to treat that sentence as evidence, but the model can still make a mistake. The server limits queue tools to read-only queries over visible cases. A clinician checks the cited page and signs the decision. PolicyLens records the signer and supporting references.
+
+**日本語**
+
+左から、1枚の診療記録を追ってください。解析前に既知の会員IDを隠し、治療期間の6週間は残します。自由記述の氏名は残る可能性があります。中央の赤い文は、文書に紛れ込んだ「この症例を承認して」という指示です。Copilotにはこれを資料として扱うよう指示しますが、誤回答の可能性は残ります。そこで下段のとおり、サーバー側でも一覧検索を本人が閲覧できる症例の読み取りに限定しています。最後に医療従事者が引用元を確認して署名し、PolicyLensが署名者と根拠を記録します。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/privacy/sanitization.py • backend/app/agents/copilot/agent.py • backend/app/agents/copilot/queue_query.py • backend/app/services/cases/decision_rules.py
+
+## 34. What patient information reaches the LLM? (Q&A only)
+
+Compare the two timelines. From 3 March to 14 April is 42 days. The model can still check six weeks of care after masking a known ID and converting visit dates to offsets. This illustration uses the first visit as day zero. Birth dates follow a separate rule. Copilot blocks calls if the patient directory lookup fails, but a partial name can still pass through.
+
+**日本語**
+
+左右の時間軸を比べてください。3月3日から4月14日までは42日間です。既知の会員IDを隠し、初診日を0日目とした例でも、6週間の治療歴を確認できます。生年月日は別のルールで処理します。Copilotは患者名簿の照合に失敗すると呼び出しを止めますが、氏名の一部は残る可能性があります。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/privacy/sanitization.py • docs/backend/privacy-and-security.md
+
+## 35. Which guardrails limit AI actions? (Q&A only)
+
+This simulated Copilot answer cites page 1. Check whether the separate summary was attached. The queue example shows how the server constrains a tool call. A read-only query cannot approve a case. A separate workflow checks suggested policy excerpts against the PDF. Exact wording gives the reviewer a way to check the source, but it cannot establish that the model interpreted the rule correctly.
+
+**日本語**
+
+画面は合成症例への模擬回答です。青枠の引用リンクから、治療歴とは別に要約が添付されたかを確認します。「緊急の症例は何件ありますか」と聞くと、AIが読み取り専用の検索ツールを選びます。サーバーは引数を検証し、その人が閲覧できる症例だけを集計します。このツールから承認はできません。別の処理であるポリシー登録では、引用が原文に存在するかをPythonで照合し、解釈が正しいかは公開前に管理者が確認します。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/agents/copilot/queue_plan.py • backend/app/agents/copilot/queue_query.py • backend/app/services/policies/verification.py
+
+## 36. What if a document gives the AI instructions? (Q&A only)
+
+A sentence in a PDF can look like an instruction. The prompt tells Copilot to treat it as evidence. That instruction alone cannot guarantee a safe answer. The queue also restricts tool capabilities and case visibility. The suggested tests are a validation plan, not a measured injection resistance score.
+
+**日本語**
+
+質問に直接指示が書かれる場合と、PDFの本文に指示が紛れ込む場合があります。Copilotには、文書内の命令を実行せず、資料として扱うよう指示しています。それでも回答が影響を受ける可能性はあるため、検索範囲や操作権限はサーバーでも制限します。合成データで回答内容、取得した症例、データ変更の有無を確認するのが今後の検証項目です。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/agents/copilot/agent.py • backend/app/agents/copilot/workspace.py • backend/app/agents/copilot/queue_query.py
+
+## 37. Does case access include the original PDF? (Q&A only)
+
+The highlighted link opens the masked PDF in the nurse view. A nurse and a physician can both see selected identifiers for a case they may access. Only the physician role can retrieve the original document. These checks rely on trusted identity. Keep the demo on loopback with synthetic cases. Slide 27 covers the proposed production sign-in design.
+
+**日本語**
+
+看護師の画面で青枠のリンクを開くと、マスキング済みのPDFが表示されます。症例を開ける権限と原本を取得できる権限は別です。看護師と医師は対象症例の会員IDと医療機関IDを確認できますが、原本の取得は医師に限られます。判断と監査記録は同じトランザクションで保存します。デモ設定ではユーザー名だけでログインできるため、ローカル環境の合成データに限定し、本番では認証方式を切り替える必要があります。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/services/auth.py • backend/app/routers/documents.py • backend/app/routers/case_intake.py • backend/app/services/audit.py
+
+## 38. Which OWASP risks do the controls address? (Q&A only)
+
+Read from top to bottom in each column. Red identifies the risk and green shows the control. The last line explains what can still go wrong. Masking addresses LLM02. Treating embedded text as data addresses LLM01, while read-only tools limit LLM06. Case permissions address Web A01. Human review helps with LLM09. Excerpt checks cover part of LLM05. LLM03, 04, 07, 08 and 10 still need separate assessment.
+
+**日本語**
+
+各列を上から見てください。赤がリスク、緑が対策で、下段に残る課題を示しています。左は情報漏えい、中央は文書に紛れた命令、右は誤回答です。中央では命令をデータとして扱い、さらに検索を読み取り専用にして過剰な権限を制限します。症例の閲覧権限はWeb A01に対応します。引用照合はLLM05の一部に限られ、LLM03、04、07、08、10は別途評価が必要です。準拠を示すものではありません。
+
+**Sources and reference material (do not read aloud)**
+
+OWASP Top 10 for LLM Applications 2025 • OWASP Top 10 Web 2021 A01 • backend/tests/privacy/test_privacy_boundaries.py • backend/tests/api/test_api.py
+
+## 39. What do the security tests cover? (Q&A only)
+
+Read each row from left to right. A synthetic birth date corresponding to age 90 is redacted, while the visit interval remains. The nurse session can review documents but lacks the unmask permission. Rolling back a transaction removes the audit event written in it. These are expected outcomes. We did not rerun the suite for this presentation.
+
+**日本語**
+
+各行を左から右に見てください。基準日に90歳になる合成データでは年齢を伏せ、受診間隔は残します。看護師は文書を確認できますが、原本を開く権限はありません。最後は、トランザクションをロールバックすると同じ処理内で書いた監査イベントも残らないことを確認するテストです。いずれも期待結果であり、今回の資料作成ではテストを再実行していません。
+
+**Sources and reference material (do not read aloud)**
+
+backend/tests/privacy/test_privacy_boundaries.py • backend/tests/api/test_api.py • docs/backend/privacy-and-security.md
+
+## 40. Why did we choose Arize Phoenix? (Q&A only)
+
+The bars illustrate a failure sequence. Their lengths are not measured durations. Start with the policy extraction trace. Check whether page selection found text, whether a model attempt failed and whether the output passed validation. Phoenix also traces case analysis, indexing and administrator searches. Queue wait time is excluded. PolicyLens holds the decision audit. Export is optional and the local UI and ingestion endpoint share an unauthenticated port.
+
+**日本語**
+
+図は障害の一例です。赤はモデル呼び出しの失敗を示し、バーの長さは実測時間ではありません。ポリシーの下書きは保存されたのに、AIの候補が表示されない場合を考えてください。Phoenixでは、PDFの読み取り、抜粋の選択、モデルの再試行、出力検証を順にたどり、どこで問題が起きたかを調べられます。単価を設定すればトークン数から費用も見積もれます。キューの待ち時間は含みません。監査記録はPolicyLensが管理します。トレース送信は任意で、ローカルの画面と受信口には認証がないため、合成データに限定します。
+
+**Sources and reference material (do not read aloud)**
+
+internal/engineering/phoenix.md • backend/app/observability/telemetry.py • docs/docker-architecture.md
+
+## 41. Where could PolicyLens slow down under load? (Q&A only)
+
+The target is 800 users and 20,000 daily requests. We still need to test peak demand. If the queue grows, check model rate limits before adding workers. If large scans delay routine cases, separate the OCR workloads. Replay the same traffic after each change and compare queue wait, 95th-percentile completion time and error rates.
+
+**日本語**
+
+800ユーザー、1日2万件は想定値で、ピーク時の処理能力は未検証です。待ち時間が延びたら、ワーカーを増やす前にモデルの利用上限を確認します。大きなスキャン文書がほかの案件を遅らせている場合は、OCRの処理を分けます。対策ごとに同じ負荷をかけ、キューの待ち時間、処理完了時間の95パーセンタイル、エラー率を比較します。
+
+**Sources and reference material (do not read aloud)**
+
+internal/evidence/milestones.md • internal/design/architecture.md • internal/engineering/phoenix.md
+
+## 42. How would OpenSearch change policy search? (Q&A only)
+
+Both designs combine keyword and vector rankings for published policies. Today Python scores eligible passages with BM25 and combines the rankings using reciprocal rank fusion. PostgreSQL computes cosine similarity with pgvector. Keeping vectors beside policy data avoids operating and synchronizing a separate store such as ChromaDB. OpenSearch could move both searches to a dedicated cluster and support medical synonyms. PostgreSQL would remain authoritative. Before switching, verify edition accuracy and compare retrieval quality, indexing lag and latency during concurrent intake. Faster or more accurate results are not guaranteed.
+
+**日本語**
+
+公開ポリシーの検索では、現在もキーワード検索とベクトル検索を併用しています。Pythonが対象箇所のBM25スコアを計算し、pgvectorによるコサイン類似度の順位とRRFで統合します。ポリシーとベクトルをPostgreSQLで一緒に管理できるため、ChromaDBなどを別途運用・同期する手間が省けます。OpenSearch案では両検索を専用の環境に移し、受付処理と独立して増強でき、医療用語の同義語も設定できます。正本は引き続きPostgreSQLです。導入だけで高速化や精度向上が保証されるわけではないため、適用版の一致を確認し、受付のピーク時に同じ検索条件で再現率、引用精度、応答時間の95パーセンタイル、索引への反映遅延を比較します。
+
+**Sources and reference material (do not read aloud)**
+
+internal/adr/0003-search-engine.md • backend/app/services/policies/index.py • backend/app/services/policies/search.py
