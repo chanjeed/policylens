@@ -22,6 +22,19 @@ import type { DemoAccount, Session } from "@/types/workbench";
 
 const Helix = dynamic(() => import("@/components/atoms/helix"), { ssr: false });
 const SessionContext = createContext<(Session & { accounts: DemoAccount[] }) | null>(null);
+function LensMascot({ size }: { size: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48" fill="none" strokeLinecap="round">
+    <g stroke="#4338ca" strokeWidth="6">
+      <path d="M33 33l7 8M12 26Q6 26 4 19M38 26q4 0 6 4" />
+      <circle cx="24" cy="22" r="15" fill="#eef2ff" stroke="#4f46e5" />
+    </g>
+    <path d="M13 12a15 15 0 0 1 12-5" stroke="#918bff" strokeWidth="3" />
+    <path d="M18 19v4m12-4v4" stroke="#1e1b4b" strokeWidth="3.6" />
+    <path d="M20 27q4 5 8 0" stroke="#1e1b4b" strokeWidth="2.5" />
+    <path d="M2 13l3 1M6 7l2 3" stroke="#6366f1" strokeWidth="2" />
+  </svg>;
+}
+
 const sessionKey = ["session"] as const;
 export const CaseChatTarget = createContext<HTMLDivElement | null>(null);
 export type LeaveGuard = { canDiscard: () => boolean; hasChanges: () => boolean };
@@ -229,10 +242,6 @@ export default function Workbench({ children, library = false }: { children: Rea
               </nav>
               <div className="session-controls">
                 {available && !library && <ReviewHelp session={session} />}
-                {available && <button type="button" className="button copilot-toggle" ref={trigger}
-                  aria-label="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
-                  <Icon name="spark" /><span>Copilot</span>
-                </button>}
                 <span className="session-user" title={session.account}>{session.account}</span>
                 <Tooltip.Provider>
                   <Tooltip.Root>
@@ -274,10 +283,14 @@ export default function Workbench({ children, library = false }: { children: Rea
                 <div key={session.account} className="workbench-content" hidden={paused} inert={paused}>{children}</div>
               </LeaveContext.Provider>
             </CaseChatTarget.Provider>
+            {available && <button type="button" className="copilot-toggle" ref={trigger}
+              aria-label="Copilot" title="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
+              <LensMascot size={46} />
+            </button>}
             <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open || paused}
               tabIndex={-1} aria-labelledby="drawer-title">
               <div className="drawer-heading">
-                <h2 id="drawer-title"><Icon name="spark" /> PolicyLens Copilot</h2>
+                <h2 id="drawer-title"><LensMascot size={30} /><span><span className="sr-only">PolicyLens </span>Copilot</span></h2>
                 <Button variant="icon" aria-label="Close Copilot" onClick={dismiss}><X size={18} /></Button>
               </div>
               {isCase ? session.capabilities.includes("copilot")

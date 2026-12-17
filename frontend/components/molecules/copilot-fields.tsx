@@ -22,9 +22,9 @@ export function CopilotQuestion({ question, setQuestion, pending }: {
   pending: boolean;
 }) {
   return <>
-    <label htmlFor="question">Question</label>
+    <label className="sr-only" htmlFor="question">Question</label>
     <small className="muted" id="question-help">Synthetic demo only. Do not enter real patient data.</small>
-    <textarea id="question" aria-describedby="question-help" rows={2} maxLength={1000} disabled={pending}
+    <textarea id="question" placeholder="Ask Copilot" aria-describedby="question-help" rows={2} maxLength={1000} disabled={pending}
       value={question} onChange={event => setQuestion(event.target.value)} required />
   </>;
 }

@@ -58,6 +58,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
   }
 
   return <section className="detail-panel copilot">
+    {!latest && <h3 className="mb-1 text-lg font-semibold">How can I help?</h3>}
     <p className="muted text-sm">{description}</p>
     <div ref={log} className="exchanges" role="log" aria-live="polite">
       {history.map(({ question, response }, index) => <article className="exchange scroll-mt-16" key={index}>
@@ -89,7 +90,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
         setNotice("");
       }}>New conversation</button>
     </div>}
-    <p className="muted mb-1 text-sm">Suggested questions</p>
+    <p className="sr-only">Suggested questions</p>
     <div className="prompt-options">
       {suggestions.map(prompt => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
     </div>
