@@ -131,6 +131,16 @@ Run **`make demo-policy-seed`**, then open [Policy library](http://localhost:300
 2. In **Test search**, enter **supporting report** and open the matching page.
 3. Review the draft, confirm and select **Publish**. Try **Retire**, then **Restore** and check **History**.
 
+To update a policy as System Admin, open a published or retired edition, select **Upload new version** and upload the replacement PDF. The draft keeps the plan and policy IDs. Check the editable version, effective date and extracted rules against the PDF. Select **Save draft**, open **Compare versions** and review changes by criterion ID before confirming and selecting **Publish**. **Version history** lists published and retired editions. Publishing preserves earlier editions and prior case results.
+
+If the PDF is unchanged, open a published version and select **Edit as new version**. This creates an editable draft immediately, copying the PDF, extracted pages and reviewed criteria without running extraction. Enter a new effective date, review the suggested version, edit the draft and select **Save draft**. Use **Compare versions** to check the changes before confirming and selecting **Publish**. The original remains published.
+
+For a new edition, include the original edition's record ID as `base_edition_id` alongside the matching `source` and new PDF `file` in the existing multipart `POST /api/policies`. The suggested version increments the highest matching numeric suffix, including drafts (for example, v009 becomes v010). A label without a numeric suffix starts a dotted series. Publication checks version and effective date uniqueness.
+
+System Admin can select **Delete** on a pending, draft, failed or retired version and confirm permanent removal of that version, its PDF and search chunks. Retire published versions first. Extraction in progress and any reference in case analysis history prevent deletion. The audit log retains the actor, timestamp, edition ID, revision and prior status.
+
+`POST /api/policies/{policy_id}/delete` requires the current integer `revision` and `confirmed: true`. Success returns 204. Stale revisions, blocked states and case references return 409.
+
 | Command | Effect |
 | --- | --- |
 | `make demo-policy-status` | Show the training version, MRI review editions and total library count. |

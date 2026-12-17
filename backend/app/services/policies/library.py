@@ -1,10 +1,11 @@
 """Validation and publication of policy editions reviewed by a system administrator."""
 
 from datetime import date
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import PolicyVersion
@@ -79,8 +80,30 @@ def blank_definition(source: Source) -> dict:
     }
 
 
+def new_version_definition(db: Session, base: PolicyVersion) -> dict:
+    """Suggest the next suffix in the same series, including in-progress drafts."""
+    original = base.definition
+    fields = PolicyVersion.definition
+    versions = db.scalars(select(fields["version"].as_string()).where(
+        func.upper(fields["plan_id"].as_string()) == original["plan_id"].upper(),
+        func.upper(fields["policy_id"].as_string()) == original["policy_id"].upper(),
+    ))
+    used = {value.upper() for value in versions if value}
+    version = original["version"]
+    suffix = re.search(r"[0-9]+$", version)
+    prefix = version[:suffix.start()] if suffix else version + "."
+    width = len(suffix.group()) if suffix and suffix.group().startswith("0") else 1
+    numbers = [int(tail) for value in used if value.startswith(prefix.upper())
+               and (tail := value[len(prefix):]).isascii() and tail.isdigit()]
+    proposed = prefix + str(max(numbers, default=0) + 1).zfill(width)
+    if len(proposed) > 64:
+        proposed = next(str(n) for n in range(1, len(used) + 2) if str(n) not in used)
+    return {**blank_definition(original["source"]), "base_edition_id": base.id,
+            "plan_id": original["plan_id"], "policy_id": original["policy_id"], "version": proposed}
+
+
 def publish(db: Session, row: PolicyVersion) -> None:
-    definition = Definition.model_validate(row.definition)
+    definition = Definition.model_validate({k: v for k, v in row.definition.items() if k != "base_edition_id"})
     row.definition = definition.checked(row.pages)
     others = select(PolicyVersion.id).where(PolicyVersion.id != row.id)
     if db.scalar(others.where(PolicyVersion.version_key == definition.version_key)):

@@ -40,14 +40,17 @@ try {
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/copilot") {
+    if (path === "/api/copilot/stream") {
       const body = request.postDataJSON();
       const detail = page.url().endsWith("/training");
       assert.equal(body.scope, detail ? "policy" : "library");
       assert.equal(body.policy_id, detail ? "training" : undefined);
       assert.equal(body.timezone, undefined);
-      if (offline.delete(body.scope)) return route.fulfill({ json: { mode: "fallback", answer: outage, links: [], context: "" } });
-      return route.fulfill({ json: { mode: "agent", links: [], context: body.scope, ...responses.get(body.question) } });
+      const result = offline.delete(body.scope)
+        ? { mode: "fallback", answer: outage, links: [], context: "" }
+        : { mode: "agent", links: [], context: body.scope, ...responses.get(body.question) };
+      return route.fulfill({ contentType: "text/event-stream",
+        body: `event: result\ndata: ${JSON.stringify(result)}\n\nevent: done\ndata: {}\n\n` });
     }
     if (path === "/api/session") return route.fulfill({ json: { account: "systemadmin", capabilities: ["manage_policies"] } });
     if (path.endsWith("/pdf")) return route.fulfill({ status: 204 });

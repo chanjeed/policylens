@@ -10,6 +10,7 @@ const emptyCriterion: PolicyCriterion = {
 };
 
 interface EditorProps {
+  fixedIdentity: boolean;
   definition: PolicyDefinition;
   pageCount: number;
   policyId: string;
@@ -105,7 +106,7 @@ function SourceExcerpts({ candidates, summary, selected, onAdd, onInspect }: {
   );
 }
 
-export default function PolicyEditor({ definition, policyId, pageCount, busy, onInspect, onChange, onSave }: EditorProps) {
+export default function PolicyEditor({ definition, fixedIdentity, policyId, pageCount, busy, onInspect, onChange, onSave }: EditorProps) {
   const candidates = definition.criteria.filter(rule => rule.category);
   const [rules, setRules] = useState(() => {
     const initial = definition.criteria.length ? definition.criteria.filter(rule => !rule.category) : [emptyCriterion];
@@ -158,8 +159,8 @@ export default function PolicyEditor({ definition, policyId, pageCount, busy, on
           <label>Source<select name="source" defaultValue={definition.source}>
             {Object.entries(policySources).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select></label>
-          <label>Plan ID<input name="plan_id" {...code} defaultValue={definition.plan_id} /></label>
-          <label>Policy ID<input name="policy_id" {...code} defaultValue={definition.policy_id} /></label>
+          <label>Plan ID<input name="plan_id" {...code} readOnly={fixedIdentity} defaultValue={definition.plan_id} /></label>
+          <label>Policy ID<input name="policy_id" {...code} readOnly={fixedIdentity} defaultValue={definition.policy_id} /></label>
           <label>Version<input name="version" {...code} defaultValue={definition.version} /></label>
           <label>Effective date<input name="effective_date" required type="date" defaultValue={definition.effective_date} /></label>
           <label>Service type (optional)

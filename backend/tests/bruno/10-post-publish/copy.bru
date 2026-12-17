@@ -1,0 +1,26 @@
+meta {
+  name: Copy a published edition into an editable draft
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/copy
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getEnvVar("reviewed") !== "yes" || bru.getEnvVar("copyEdition") !== "yes") bru.runner.skipRequest();
+}
+
+body:json {
+  {"revision":{{revision}}}
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq draft
+  res.body.base_edition_id: eq {{policyId}}
+  res.body.definition.version: eq 2
+}

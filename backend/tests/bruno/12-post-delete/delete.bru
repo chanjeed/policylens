@@ -1,0 +1,23 @@
+meta {
+  name: Delete disposable test edition
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/policies/{{policyId}}/delete
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getEnvVar("deleteTestEdition") !== "yes") bru.runner.skipRequest();
+}
+
+body:json {
+  {"revision":{{revision}}, "confirmed":true}
+}
+
+assert {
+  res.status: eq 204
+}

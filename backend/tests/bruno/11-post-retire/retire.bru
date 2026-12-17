@@ -18,6 +18,10 @@ script:pre-request {
   if (bru.getEnvVar("reviewed") !== "yes") bru.runner.skipRequest();
 }
 
+script:post-response {
+  bru.setVar("revision", res.getBody().revision);
+}
+
 assert {
   res.status: eq 200
   res.body.status: eq retired

@@ -4,6 +4,7 @@ from base64 import b64encode
 from uuid import uuid4
 
 import httpx
+import pytest
 from sqlalchemy import select
 
 from app.database.session import SessionLocal, engine
@@ -15,7 +16,7 @@ from app.services.policies.library import publish, published_policies
 from app.services.policies.search import policy_candidates
 from app.cli.policy_seed import seed_policies
 from app.privacy import dataset_root
-from app.workers.processor import process_once
+from app.workers.processor import claim_job, finish_job, process_once
 
 
 PDF = dataset_root() / "synthetic_policies/pdf/SYN-001_v1_Lumbar_MRI.pdf"
@@ -46,6 +47,46 @@ def test_admin_and_case_access_are_separate(user):
     assert nurse.get(path + "/pdf").status_code == 403
     assert nurse.post(path + "/publish", json={"revision": 1, "confirmed": True}).status_code == 403
     assert admin.post("/api/policies", data={"source": "public"}, files={"file": ("bad.pdf", b"bad")}).status_code == 422
+
+
+@pytest.mark.parametrize("status", ["pending", "draft", "failed", "retired", "published", "extracting"])
+def test_delete_edition(sessions, user, status):
+    admin = user("systemadmin")
+    other = upload(admin)
+    with sessions.begin() as db:
+        row = PolicyVersion(filename="test.pdf", data=b"test", definition=RULE, status=status)
+        db.add(row)
+        db.flush()
+        key = row.id
+        db.add(PolicyChunk(edition=key, profile="test", ordinal=0, page=1, body="test", embedding=[1.0]))
+    path = f"/api/policies/{key}"
+    url = path + "/delete"
+    body = {"revision": 1, "confirmed": True}
+    assert user("nurse").post(url, json=body).status_code == 403
+    assert admin.post(url, json={"revision": 1}).status_code == 422
+    assert admin.post(url, json={**body, "revision": 2}).status_code == 409
+    if status in {"published", "extracting"}:
+        assert admin.post(url, json=body).status_code == 409
+        assert admin.get(path).json()["status"] == status
+        return
+    assert admin.post(url, json={**body, "confirmed": False}).status_code == 422
+    assert admin.post(url, json=body).status_code == 204
+    assert admin.post(url, json=body).status_code == 404
+    assert admin.get(path + "/pdf").status_code == 404
+    assert admin.get(other).is_success
+    with sessions() as db:
+        assert db.scalar(select(PolicyChunk).where(PolicyChunk.edition == key)) is None
+        event = db.scalars(select(Audit).where(Audit.action == "policy_delete", Audit.outcome == "deleted")).one()
+        assert event.actor_role == "systemadmin" and event.created_at
+        assert event.details == {"policy_version_id": key, "revision": 1, "status": status}
+
+
+def test_deleted_edition_cannot_be_saved_by_inflight_job(sessions, user):
+    user("intake").post("/api/intakes/json", json={"external_id": str(uuid4())})
+    with sessions.begin() as db:
+        lease = claim_job(db)
+    with pytest.raises(ValueError, match="policy_edition_deleted"), sessions.begin() as db:
+        finish_job(db, *lease, {"recommendation": "manual_review", "policy": {"path": "library/gone"}})
 
 
 def test_policy_progress_and_timeout(sessions, user, monkeypatch):
@@ -132,6 +173,68 @@ def test_manual_review_and_immutable_publication(sessions, user, monkeypatch):
     }
 
 
+@pytest.mark.parametrize(("version", "next_version"), [("1", "2"), ("v009", "v010"), ("rev", "rev.1")])
+def test_upload_new_version(sessions, user, monkeypatch, version, next_version):
+    admin = user("systemadmin")
+    with sessions.begin() as db:
+        base = PolicyVersion(filename="base.pdf", data=b"original", pages=["old"] * 3,
+                             definition={**RULE, "version": version})
+        db.add(base)
+        db.flush()
+        publish(db, base)
+        key = base.id
+
+    def create(client, parent=key):
+        return client.post("/api/policies", data={"source": "public", "base_edition_id": parent},
+                           files={"file": (PDF.name, PDF.read_bytes())})
+
+    assert create(user("nurse")).status_code == 403
+    assert create(admin, "missing").status_code == 404
+    pending = create(admin).json()
+    assert pending["definition"]["version"] == next_version
+    assert pending["base_edition_id"] == key
+    assert pending["definition"]["criteria"] == []
+    assert create(admin, pending["id"]).status_code == 409
+    path = "/api/policies/" + pending["id"]
+
+    def unavailable(*args, **kwargs):
+        raise AnalysisUnavailable("offline")
+
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", unavailable)
+    assert process_policy_once(sessions)
+    failed = admin.get(path).json()
+    assert failed["definition"]["version"] == next_version
+    assert admin.post(path + "/retry", json={"revision": failed["revision"]}).status_code == 202
+    monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda *a, **kw: {
+        **RULE, "policy_id": "OTHER", "plan_id": "OTHER", "version": "wrong",
+    })
+    assert process_policy_once(sessions)
+    draft = admin.get(path).json()
+    assert draft["definition"] == {**RULE, "version": next_version, "scope": "", "limitations": ""}
+    changed = {**draft["definition"], "plan_id": "OTHER"}
+    assert admin.put(path, json={"revision": draft["revision"], "definition": changed}).status_code == 409
+
+    def save_and_publish(number, date):
+        fields = {**RULE, "version": number, "effective_date": date}
+        saved = admin.put(path, json={"revision": admin.get(path).json()["revision"], "definition": fields}).json()
+        assert saved["base_edition_id"] == key
+        return admin.post(path + "/publish", json={"revision": saved["revision"], "confirmed": True})
+
+    assert save_and_publish(version, "2026-01-01").json()["detail"] == "duplicate_version"
+    assert save_and_publish(next_version, RULE["effective_date"]).json()["detail"] == "duplicate_effective_date"
+    result = save_and_publish("custom-3", "2026-01-01").json()
+    assert result["status"] == "published" and result["definition"]["version"] == "custom-3"
+    original = "/api/policies/" + key
+    assert admin.get(original + "/pdf").content == b"original"
+    assert admin.get(original).json()["status"] == "published"
+    assert admin.post(original + "/retire", json={"revision": admin.get(original).json()["revision"]}).is_success
+    assert create(admin).status_code == 202
+    with sessions() as db:
+        event = db.scalar(select(Audit).where(Audit.action == "policy_upload",
+                                               Audit.details["policy_version_id"].as_string() == pending["id"]))
+        assert event.details["base_edition_id"] == key
+
+
 def test_worker_sees_current_version_and_preserves_old_results(sessions, user, monkeypatch):
     monkeypatch.setattr("app.services.policies.extraction.extract_policy", lambda pages, **kwargs: RULE)
     admin, intake = user("systemadmin"), user("intake")
@@ -188,6 +291,11 @@ def test_worker_sees_current_version_and_preserves_old_results(sessions, user, m
     assert admin.post(f"/api/policies/{current['id']}/retire", json={"revision": current["revision"]}).is_success
     assert analyze().result["policy"]["version"] == "1"
     assert admin.post(f"/api/policies/{first['id']}/retire", json={"revision": first["revision"]}).is_success
+    path = f"/api/policies/{first['id']}"
+    body = {"revision": admin.get(path).json()["revision"], "confirmed": True}
+    blocked = admin.post(path + "/delete", json=body)
+    assert blocked.status_code == 409 and blocked.json()["detail"] == "policy_in_use"
+    assert admin.get(path + "/pdf").content == PDF.read_bytes()
     assert nurse.get(pdf_url, params=params).content == PDF.read_bytes()
     assert nurse.get(case_url).json()["applied_policy"] == info
     with sessions() as db:
@@ -347,3 +455,48 @@ def test_saved_ranking_with_configured_database(sessions):
         hits = search_index(db, row.id, ["referral", "history"], [[1., 0.], [0., 1.]])
         assert [group[0].text for group in hits] == ["target signed referral", "target clinical history"]
         assert all(hit.document_id == row.id for group in hits for hit in group)
+
+
+def test_copy_published_edition_without_extraction(sessions, user):
+    admin = user("systemadmin")
+    with sessions.begin() as db:
+        base = PolicyVersion(filename=PDF.name, data=PDF.read_bytes(), pages=["Cover", "Scope", "Criterion"],
+                             definition=RULE)
+        db.add(base)
+        db.flush()
+        publish(db, base)
+        key = base.id
+    path = f"/api/policies/{key}"
+    original = admin.get(path).json()
+    revision = {"revision": original["revision"]}
+    assert user("nurse").post(path + "/copy", json=revision).status_code == 403
+    assert admin.post(path + "/copy", json={}).status_code == 422
+    assert admin.post(path + "/copy", json={"revision": original["revision"] + 1}).status_code == 409
+    assert admin.post("/api/policies/missing/copy", json=revision).status_code == 404
+    response = admin.post(path + "/copy", json=revision)
+    assert response.status_code == 201
+    copy = response.json()
+    assert copy["id"] != key and copy["base_edition_id"] == key
+    assert copy["status"] == "draft" and copy["filename"] == PDF.name
+    assert copy["definition"] == {**original["definition"], "effective_date": "", "version": "2"}
+    draft = "/api/policies/" + copy["id"]
+    assert admin.get(draft).json()["pages"] == original["pages"]
+    assert admin.get(draft + "/pdf").content == PDF.read_bytes()
+    assert not process_policy_once(sessions)
+    assert admin.post(draft + "/copy", json={"revision": copy["revision"]}).status_code == 409
+    assert admin.post(draft + "/publish", json={"revision": copy["revision"], "confirmed": True}).status_code == 422
+    assert admin.post(path + "/copy", json=revision).json()["definition"]["version"] == "3"
+    fields = {**copy["definition"], "effective_date": "2026-02-01",
+              "criteria": [{**RULE["criteria"][0], "text": "Corrected criterion"}]}
+    saved = admin.put(draft, json={"revision": copy["revision"], "definition": fields}).json()
+    assert admin.post(draft + "/publish", json={"revision": saved["revision"], "confirmed": False}).status_code == 422
+    published = admin.post(draft + "/publish", json={"revision": saved["revision"], "confirmed": True}).json()
+    assert published["status"] == "published"
+    assert published["definition"]["criteria"][0]["text"] == "Corrected criterion"
+    assert admin.get(path).json() == original
+    retired = admin.post(path + "/retire", json=revision).json()
+    assert admin.post(path + "/copy", json={"revision": retired["revision"]}).status_code == 409
+    with sessions() as db:
+        event = db.scalar(select(Audit).where(Audit.action == "policy_copy",
+                                               Audit.details["policy_version_id"].as_string() == copy["id"]))
+        assert event.actor_role == "systemadmin" and event.details["base_edition_id"] == key

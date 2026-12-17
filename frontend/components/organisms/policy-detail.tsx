@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import { errorText } from "@/lib/presentation";
 import { api, post } from "@/services/api";
 import { policySources, processing, type PolicyDefinition, type PolicyRecord } from "@/types/policy";
 import PolicyEditor from "./policy-editor";
+import PolicyVersions from "./policy-versions";
 import PolicyPreview, { type SourceSelection } from "./policy-preview";
 import "./policy.css";
 
@@ -48,7 +50,7 @@ function PolicyOverview({ definition: d }: { definition: PolicyDefinition }) {
   );
 }
 
-type Change = "publish" | "retire" | "retry" | PolicyDefinition;
+type Change = "publish" | "retire" | "retry" | "delete" | PolicyDefinition;
 
 function PolicyReview({ policy, reload, onInspect }: {
   policy: PolicyRecord;
@@ -56,6 +58,8 @@ function PolicyReview({ policy, reload, onInspect }: {
   onInspect: (selection: SourceSelection) => void;
 }) {
   const { id, revision, status, definition, error_code } = policy;
+  const router = useRouter();
+  const client = useQueryClient();
   const [dirty, setDirty] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const missingFields = !definition.title || !definition.policy_id || !definition.plan_id || !definition.version
@@ -68,9 +72,17 @@ function PolicyReview({ policy, reload, onInspect }: {
       if (typeof action !== "string") {
         return api(path, { method: "PUT", body: JSON.stringify({ revision, definition: action }) });
       }
+      if (action === "delete") return post(`${path}/delete`, { revision, confirmed: true });
       return post(`${path}/${action}`, action === "publish" ? { revision, confirmed } : { revision });
     },
     onSuccess: async (_, action) => {
+      if (action === "delete") {
+        client.removeQueries({ queryKey: ["policies", id] });
+        client.removeQueries({ queryKey: ["policies"], exact: true });
+        toast.success("Policy version deleted");
+        router.replace("/policies");
+        return;
+      }
       const messages = { publish: "Policy published", retire: "Policy retired", retry: "Extraction queued" };
       toast.success(typeof action === "string" ? messages[action] : "Draft saved");
       await reload();
@@ -87,6 +99,8 @@ function PolicyReview({ policy, reload, onInspect }: {
         </p>
       )}
       {processing(policy) && <PolicyProgress policy={policy} />}
+      {(status === "published" || status === "retired" || (status === "draft" && definition.plan_id && definition.policy_id)) &&
+        <PolicyVersions policy={policy} dirty={dirty} />}
       {error_code && (status === "draft" || status === "failed") && (
         <div className="error-panel mb-4" role="alert">
           <p>{error_code === "suggestions_timeout" ? "AI extraction timed out twice. The PDF text is available."
@@ -106,7 +120,7 @@ function PolicyReview({ policy, reload, onInspect }: {
         </p>
       )}
       {status === "draft" && (
-        <PolicyEditor definition={definition} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
+        <PolicyEditor definition={definition} fixedIdentity={!!policy.base_edition_id} policyId={id} pageCount={policy.pages.length} busy={change.isPending}
           onInspect={onInspect} onChange={() => { setDirty(true); setConfirmed(false); }} onSave={change.mutate} />
       )}
       {(status === "published" || status === "retired") && <PolicyOverview definition={definition} />}
@@ -131,6 +145,16 @@ function PolicyReview({ policy, reload, onInspect }: {
               change.mutate("retire");
             }
           }}>Retire</Button>
+        </div>
+      )}
+      {["pending", "draft", "failed", "retired"].includes(status) && (
+        <div className="action-form">
+          <Button variant="outline" className="text-red-700" disabled={change.isPending} onClick={() => {
+            const label = definition.version ? `${policy.filename} (version ${definition.version})` : policy.filename;
+            if (window.confirm(`Permanently delete ${label}? This removes this version and its PDF. This cannot be undone.`)) {
+              change.mutate("delete");
+            }
+          }}>Delete</Button>
         </div>
       )}
       {change.isError && <p className="error-panel mt-3" role="alert">{errorText(change.error)}</p>}

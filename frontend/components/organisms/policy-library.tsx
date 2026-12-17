@@ -13,7 +13,7 @@ import { errorText, label, timestamp } from "@/lib/presentation";
 import { api, post } from "@/services/api";
 import { policySources, policyStatuses, processing, type PolicySummary } from "@/types/policy";
 
-function UploadPolicy({ close }: { close: () => void }) {
+export function UploadPolicy({ close, base }: { close: () => void; base?: PolicySummary }) {
   const router = useRouter();
   const upload = useMutation({
     mutationFn: (body: FormData) => post<PolicySummary>("/api/policies", body),
@@ -22,7 +22,7 @@ function UploadPolicy({ close }: { close: () => void }) {
   return (
     <section className="panel intake-panel">
       <div className="panel-heading">
-        <h2>Upload policy</h2>
+        <h2>{base ? "Upload new version" : "Upload policy"}</h2>
         <Button variant="icon" aria-label="Close upload" onClick={close} disabled={upload.isPending}><Icon name="close" /></Button>
       </div>
       <form className="stack" onSubmit={(event) => {
@@ -30,15 +30,22 @@ function UploadPolicy({ close }: { close: () => void }) {
         upload.mutate(new FormData(event.currentTarget));
       }}>
         <p>Use public or synthetic policies only. Never upload patient records.</p>
+        {base ? <>
+          <input type="hidden" name="source" value={base.definition.source} />
+          <input type="hidden" name="base_edition_id" value={base.id} />
+          <p><strong>{base.definition.plan_id} · {base.definition.policy_id}</strong> · From version {base.definition.version}</p>
+          <p>The draft will keep these IDs. Review the suggested version and effective date before publishing.</p>
+        </> : <>
         <label htmlFor="source">Source</label>
         <select id="source" name="source" required defaultValue="">
           <option value="" disabled>Choose source</option>
           {Object.entries(policySources).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
         </select>
+        </>}
         <label htmlFor="pdf">PDF file</label>
         <FileInput id="pdf" name="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" required />
         <p id="pdf-help" className="muted text-sm">Up to 40 MB and 200 pages. AI will suggest a draft for you to review.</p>
-        <p className="muted text-sm">For a new version, reuse the plan and policy IDs and assign a new version and effective date.</p>
+        {!base && <p className="muted text-sm">For an existing policy, open its published or retired version and select Upload new version.</p>}
         {upload.isError && <p className="error-panel" role="alert">{errorText(upload.error)}</p>}
         <Button disabled={upload.isPending}>{upload.isPending ? "Uploading…" : "Upload PDF"}</Button>
       </form>

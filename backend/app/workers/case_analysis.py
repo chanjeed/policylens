@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.services.analysis.review import MIN_EXPEDITED_CONFIDENCE, MIN_FIELD_CONFIDENCE
 from app.services.cases import content_match
-from app.database.models import Analysis, Case, Document, Job
+from app.database.models import Analysis, Case, Document, Job, PolicyVersion
 from app.core.constants import URGENCY_HOURS
 from app.core.time import utc
 from app.services.audit import audit
@@ -81,6 +81,12 @@ def finish_job(db: Session, job_id: str, token: str, result: dict) -> None:
     if not isinstance(result, dict) or result.get("recommendation") not in {"approve", "manual_review"}:
         raise ValueError("invalid_analysis_result")
     json.dumps(result, allow_nan=False)
+    # Serialize with edition deletion. Retry with a fresh catalog if deletion won.
+    path = (result.get("policy") or {}).get("path")
+    if isinstance(path, str) and path.startswith("library/"):
+        edition = select(PolicyVersion.id).where(PolicyVersion.id == path.removeprefix("library/"))
+        if db.scalar(edition.with_for_update(read=True)) is None:
+            raise ValueError("policy_edition_deleted")
     extracted = result.get("extracted")
     if isinstance(extracted, dict):
         _shorten_deadline(case, extracted)

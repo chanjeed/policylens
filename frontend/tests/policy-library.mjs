@@ -21,6 +21,7 @@ try {
   await page.getByLabel("Find policy").fill("SYN-001");
   await page.getByRole("link", { name: "Lumbar MRI", exact: true }).first().click();
   await page.locator("iframe[title='Policy PDF']").waitFor();
+  assert.equal(await button("Delete").count(), 0);
   await button("Extracted text").click();
   await page.getByText(/Lumbar MRI/i).last().waitFor();
   await button("Test search").click();
@@ -51,6 +52,14 @@ try {
   console.log(await page.locator(".error-panel").count() ? "Manual input available" : "AI draft ready");
   await button("History").click();
   await page.getByText("Policy upload", { exact: true }).waitFor();
+  const draft = page.url();
+  page.once("dialog", dialog => dialog.dismiss());
+  await button("Delete").click();
+  assert.equal(page.url(), draft);
+  page.once("dialog", dialog => dialog.accept());
+  await button("Delete").click();
+  await heading("Policy library").waitFor();
+  assert.equal(await page.locator(`a[href="${new URL(draft).pathname}"]`).count(), 0);
   await signIn(page, "nurse");
   await heading("Review queue").waitFor();
   assert.equal(await page.getByRole("link", { name: "Policy library" }).count(), 0);

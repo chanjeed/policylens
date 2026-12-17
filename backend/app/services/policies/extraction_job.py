@@ -99,7 +99,12 @@ def save_draft(
         row.lease_until = None
         row.pages = pages
         row.error_code = error
-        row.definition = {**row.definition, **suggestions}
+        inherited = {}
+        if "base_edition_id" in row.definition:
+            inherited = {key: row.definition[key] for key in (
+                "base_edition_id", "plan_id", "policy_id", "version", "source",
+            )}
+        row.definition = {**row.definition, **suggestions, **inherited}
         row.status = "draft" if pages else "failed"
         save.set(status=row.status)
         audit(db, actor_id="analysis-worker", actor_role="system", action="policy_extract",

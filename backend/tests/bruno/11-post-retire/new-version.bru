@@ -1,0 +1,29 @@
+meta {
+  name: Upload another edition of the retired fixture
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/policies
+  body: multipartForm
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getEnvVar("reviewed") !== "yes" || bru.getEnvVar("newVersion") !== "yes") bru.runner.skipRequest();
+}
+
+body:multipart-form {
+  file: @file(../../../dataset/synthetic_policies/pdf/SYN-002_v1_Cataract_Extraction.pdf)
+  source: synthetic
+  base_edition_id: {{policyId}}
+}
+
+assert {
+  res.status: eq 202
+  res.body.base_edition_id: eq {{policyId}}
+  res.body.definition.plan_id: eq BRUNO-TEST
+  res.body.definition.policy_id: eq {{policyId}}
+  res.body.definition.version: eq 2
+}

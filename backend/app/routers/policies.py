@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -18,12 +18,12 @@ from app.dependencies.access import Authenticated, Database, deny, record
 from app.services.auth import Principal
 from app.services.documents.validation import MAX_DOCUMENT_BYTES, document_identity, safe_filename
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
-from app.database.models import Audit, PolicyVersion
+from app.database.models import Analysis, Audit, PolicyChunk, PolicyVersion
 from app.libs.ocr import MAX_PAGES
 from app.observability.telemetry import span
 from app.services.policies.extraction_job import EXTRACTION_LEASE, EXTRACTION_TIMEOUT_SECONDS
 from app.services.policies.index import index_status, search_index
-from app.services.policies.library import Definition, Source, blank_definition, publish
+from app.services.policies.library import Definition, Source, blank_definition, new_version_definition, publish
 from app.services.policies.search import bm25, embedding_functions, rank_passages
 from app.core.errors import WorkflowError
 from app.core.time import utc
@@ -93,9 +93,12 @@ def extraction_progress(db: Session, rows: list[PolicyVersion]) -> dict[str, dic
 
 
 def summary(row: PolicyVersion) -> dict:
+    definition = row.definition.copy()
+    base = definition.pop("base_edition_id", None)
     return {
+        **({"base_edition_id": base} if base else {}),
         "id": row.id, "filename": row.filename, "status": row.status, "revision": row.revision,
-        "created_at": utc(row.created_at), "error_code": row.error_code, "definition": row.definition,
+        "created_at": utc(row.created_at), "error_code": row.error_code, "definition": definition,
     }
 
 
@@ -120,7 +123,10 @@ def save(db: Session, admin: Principal, row: PolicyVersion, action: str) -> dict
     try:
         db.flush()
         result = summary(row)
-        record(db, admin, action, row.status, details={"policy_version_id": row.id, "revision": row.revision})
+        details = {"policy_version_id": row.id, "revision": row.revision}
+        if action in {"policy_upload", "policy_copy"} and "base_edition_id" in row.definition:
+            details["base_edition_id"] = row.definition["base_edition_id"]
+        record(db, admin, action, row.status, details=details)
         return result
     except (StaleDataError, IntegrityError):
         # Covers competing saves and concurrent claims on the same edition or date.
@@ -135,7 +141,8 @@ def list_policies(db: Database, admin: Admin) -> dict:
 
 
 @router.post("", status_code=202)
-def upload(db: Database, admin: Admin, source: Annotated[Source, Form()], file: Annotated[UploadFile, File()]) -> dict:
+def upload(db: Database, admin: Admin, source: Annotated[Source, Form()], file: Annotated[UploadFile, File()],
+           base_edition_id: Annotated[str | None, Form(max_length=36)] = None) -> dict:
     data = file.file.read(MAX_DOCUMENT_BYTES + 1)
     try:
         document_identity(data)
@@ -144,8 +151,15 @@ def upload(db: Database, admin: Admin, source: Annotated[Source, Form()], file: 
             raise ValueError("Unsupported PDF")
     except (PdfReadError, ValueError, OSError, EOFError, KeyError, TypeError, IndexError):
         deny(db, admin, "policy_upload", "invalid_pdf", status=422)
-    row = PolicyVersion(filename=safe_filename(file.filename or "policy.pdf"), data=data,
-                        definition=blank_definition(source))
+    definition = blank_definition(source)
+    if base_edition_id is not None:
+        base = db.get(PolicyVersion, base_edition_id, with_for_update=True)
+        if base is None:
+            deny(db, admin, "policy_upload", "policy_not_found", status=404)
+        if base.status not in {"published", "retired"} or source != base.definition["source"]:
+            deny(db, admin, "policy_upload", "invalid_policy_state", status=409)
+        definition = new_version_definition(db, base)
+    row = PolicyVersion(filename=safe_filename(file.filename or "policy.pdf"), data=data, definition=definition)
     db.add(row)
     return save(db, admin, row, "policy_upload")
 
@@ -176,11 +190,32 @@ def source_pdf(db: Database, admin: Admin, row: Edition) -> Response:
 def edit(db: Database, admin: Admin, row: Edition, body: Edit) -> dict:
     check_change(db, admin, row, body, {"draft"})
     try:
-        row.definition = body.definition.checked(row.pages)
+        checked = body.definition.checked(row.pages)
+        if "base_edition_id" in row.definition:
+            if any(checked[key] != row.definition[key] for key in ("plan_id", "policy_id")):
+                deny(db, admin, "policy_edit", "policy_identity_changed", status=409)
+            checked["base_edition_id"] = row.definition["base_edition_id"]
+        row.definition = checked
     except WorkflowError as error:
         deny(db, admin, "policy_edit", error.code, status=error.status_code)
     row.error_code = None
     return save(db, admin, row, "policy_edit")
+
+
+@router.post("/{policy_id}/copy", status_code=201)
+def copy_edition(db: Database, admin: Admin, policy_id: str, body: Revision) -> dict:
+    base = db.get(PolicyVersion, policy_id, with_for_update=True)
+    if base is None:
+        deny(db, admin, "policy_copy", "policy_not_found", status=404)
+    check_change(db, admin, base, body, {"published"})
+    proposed = new_version_definition(db, base)
+    # A published effective date is already reserved. Require an explicit new date.
+    definition = {**base.definition, "base_edition_id": base.id,
+                  "version": proposed["version"], "effective_date": ""}
+    draft = PolicyVersion(filename=base.filename, data=base.data, pages=base.pages,
+                          definition=definition, status="draft")
+    db.add(draft)
+    return save(db, admin, draft, "policy_copy")
 
 
 @router.post("/{policy_id}/publish")
@@ -205,6 +240,30 @@ def retire(db: Database, admin: Admin, row: Edition, body: Revision) -> dict:
     row.index_error = None
     row.effective_key = None
     return save(db, admin, row, "policy_retire")
+
+
+@router.post("/{policy_id}/delete", status_code=204)
+def delete_edition(db: Database, admin: Admin, policy_id: str, body: Confirmation) -> Response:
+    row = db.get(PolicyVersion, policy_id, with_for_update=True)
+    if row is None:
+        deny(db, admin, "policy_delete", "policy_not_found", status=404)
+    check_change(db, admin, row, body, {"pending", "draft", "failed", "retired"})
+    if not body.confirmed:
+        deny(db, admin, "policy_delete", "confirmation_required", status=422)
+    # Include older document versions, even when a case has since been reanalyzed.
+    reference = select(Analysis.id).where(
+        Analysis.result["policy"]["path"].as_string() == f"library/{row.id}"
+    ).limit(1)
+    if db.scalar(reference) is not None:
+        deny(db, admin, "policy_delete", "policy_in_use", status=409)
+    details = {"policy_version_id": row.id, "revision": row.revision, "status": row.status}
+    try:
+        db.execute(delete(PolicyChunk).where(PolicyChunk.edition == row.id))
+        db.delete(row)
+        record(db, admin, "policy_delete", "deleted", details=details)
+    except (StaleDataError, IntegrityError):
+        deny(db, admin, "policy_delete", "stale_revision", status=409)
+    return Response(status_code=204)
 
 
 @router.post("/{policy_id}/retry", status_code=202)

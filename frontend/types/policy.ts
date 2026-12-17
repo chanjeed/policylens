@@ -33,6 +33,7 @@ export interface PolicyDefinition {
 }
 
 export interface PolicySummary {
+  base_edition_id?: string;
   id: string;
   filename: string;
   status: typeof policyStatuses[number];
