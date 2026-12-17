@@ -22,6 +22,10 @@ test-results/
 /.fde/
 /docs/~$*.pptx
 /docs/customer/**/~$*.pptx
+/docs/customer/05-demo/PolicyLens_Demo_EN.mp4
+/docs/customer/05-demo/PolicyLens_Demo_EN.mp4.sb-*
+/docs/customer/05-demo/PolicyLens_Screen_Only.mp4
+/docs/customer/05-demo/PolicyLens_Screen_Only.mp4.sb-*
 /AI-Powered_Prior_Authorization_Copilot.pdf
 /Prior_Authorization_Copilot_JA.pdf
 
