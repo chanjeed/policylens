@@ -10,6 +10,8 @@ from ...privacy import as_date, known_identifiers, sanitize_text
 
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 FIELD_PREFIX = r"(?im)^[ \t]*"
+PLAN_LINE = re.compile(r"^[ \t]*plan[ \t_-]*id[ \t]*[:;#][ \t]*(.*)$", re.I | re.M)
+PLAN_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 MEMBER = re.compile(FIELD_PREFIX + r"(?:synthetic )?(?:patient|member) id\s*[:;#]?\s*(" + UUID + r"|SYN-MEMBER-[A-Z0-9-]+)\b")
 PROVIDER = re.compile(FIELD_PREFIX + r"(?:provider (?:id|npi)|ordering npi)\s*[:;#]?\s*(" + UUID + r"|\d{10})\b")
 DATE_OF_SERVICE = re.compile(
@@ -42,6 +44,23 @@ def _scalar(extracted: dict, name: str):
 def _safe_field(extracted: dict, name: str, value, confidence: float, source: str) -> None:
     if _scalar(extracted, name) in (None, "", [], ()) and value not in (None, "", [], ()):
         extracted[name] = {"value": value, "confidence": round(confidence, 3), "source": source}
+
+
+def fax_plan(source: list[tuple[str, SourcePage]]) -> dict | None:
+    """Read explicitly labelled fax values before choosing the service catalog."""
+    readings = {}
+    for document_id, page in source:
+        for raw in PLAN_LINE.findall(page.text):
+            value = raw.strip()
+            if not PLAN_CODE.fullmatch(value):
+                return {"value": None, "confidence": 0.0}
+            key = value.casefold()
+            if key not in readings or page.confidence > readings[key]["confidence"]:
+                readings[key] = {"value": value, "confidence": page.confidence,
+                                 "source": f"{page.source} page {page.number}", "document_id": document_id}
+    if len(readings) > 1:
+        return {"value": None, "confidence": 0.0}
+    return next(iter(readings.values()), None)
 
 
 def extract_fields(
@@ -100,7 +119,10 @@ def extract_fields(
 def extract_intake_fields(data: bytes, *, force_ocr: bool = True) -> dict:
     """Extract known intake fields locally for a protected review or OCR benchmark."""
     fields: dict = {}
-    extract_fields([("source", page) for page in read_pdf(data, force_ocr=force_ocr)], fields)
+    source = [("source", page) for page in read_pdf(data, force_ocr=force_ocr)]
+    if force_ocr and (plan := fax_plan(source)):
+        fields["plan_id"] = plan
+    extract_fields(source, fields)
     return fields
 
 

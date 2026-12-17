@@ -40,6 +40,8 @@ def field_projection(case: Case, result: dict[str, Any], principal: Principal) -
     identifiers = known_identifiers(case.member_id, case.provider_id, case.extracted)
     analysis_fields = result.get("extracted", {})
     combined = {**case.extracted, **analysis_fields}
+    if principal.role == "intake" and case.plan_id:
+        combined.setdefault("plan_id", case.plan_id)
     combined.setdefault("member_id", case.member_id)
     combined.setdefault("provider_id", case.provider_id)
     combined.setdefault("urgency", case.urgency)

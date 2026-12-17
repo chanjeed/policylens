@@ -54,7 +54,7 @@ def _shorten_deadline(case: Case, extracted: dict) -> None:
 
 
 def _hydrate_extracted_fields(case: Case, extracted: dict) -> None:
-    for key, size in (("service_code", 64), ("member_id", 128)):
+    for key, size in (("service_code", 64), ("member_id", 128), ("plan_id", 64)):
         field = extracted.get(key)
         if getattr(case, key) or not isinstance(field, dict):
             continue

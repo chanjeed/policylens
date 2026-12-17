@@ -171,7 +171,7 @@ def _merge_extracted_fields(case: Case, details: dict, channel: str) -> bool:
 
 def apply_corrections(db: Session, case_id: str, corrections: dict) -> tuple[Case, list[str]]:
     """Validate corrections and update the affected fields before a new analysis."""
-    allowed = {"member_id", "provider_npi", "service_code", "service_date", "diagnosis_codes", "urgency"}
+    allowed = {"member_id", "provider_npi", "plan_id", "service_code", "service_date", "diagnosis_codes", "urgency"}
     if not corrections or corrections.keys() - allowed:
         raise WorkflowError(422, "invalid_intake_correction")
     details = intake_details(corrections)
@@ -189,6 +189,8 @@ def apply_corrections(db: Session, case_id: str, corrections: dict) -> tuple[Cas
     changed = []
     for field in corrections:
         value = details[field]
+        if field == "plan_id" and case.plan_id == value:
+            continue
         corrected = {"value": value, "confidence": 1.0, "source": "intake_review"}
         if extracted.get(field) != corrected:
             extracted[field] = corrected
@@ -196,11 +198,11 @@ def apply_corrections(db: Session, case_id: str, corrections: dict) -> tuple[Cas
     if not changed:
         return case, changed
 
-    for field in ("member_id", "service_code", "urgency"):
+    for field in ("member_id", "plan_id", "service_code", "urgency"):
         if field in changed:
             old = getattr(case, field)
             setattr(case, field, details[field])
-            if field == "service_code" and old != details[field]:
+            if field in {"plan_id", "service_code"} and old != details[field]:
                 case.policy_id = None
             elif field == "urgency":
                 case.deadline_at = _deadline(case.received_at, case.urgency)

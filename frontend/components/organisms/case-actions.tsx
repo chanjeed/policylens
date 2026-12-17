@@ -46,6 +46,7 @@ export function DocumentUpload({ caseId, onComplete }: { caseId: string; onCompl
 }
 
 export const editableFields = {
+  plan_id: "Plan ID",
   service_code: "Service code",
   urgency: "Urgency",
   diagnosis_codes: "Diagnosis codes",
@@ -86,7 +87,8 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
     const raw = entry.fields?.[key];
     const lowConfidence = !!raw && typeof raw === "object" && "needs_review" in raw && raw.needs_review === true;
     const verifyUrgency = key === "urgency" && lowConfidence && draft?.edits[key] !== undefined;
-    if (trimmed !== initial.trim() || verifyUrgency) {
+    const verifyPlan = key === "plan_id" && lowConfidence && draft?.edits[key] !== undefined;
+    if (trimmed !== initial.trim() || verifyUrgency || verifyPlan) {
       if (!trimmed) {
         invalid = verifyUrgency ? "Select the verified urgency." : "Enter a replacement or discard your changes. Saved values cannot be cleared.";
       } else if (key === "diagnosis_codes") {
@@ -192,9 +194,10 @@ export function IntakeCorrection({ entry, onComplete, fieldPreview }: {
                   type={key === "service_date" ? "date" : "text"}
                   aria-describedby={hidden ? id + "-status" : undefined}
                   placeholder={hidden ? "Enter a new value" : key === "diagnosis_codes" ? "Separate codes with commas" : ""}
-                  maxLength={{ service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
+                  maxLength={{ plan_id: 64, service_code: 64, diagnosis_codes: 778, service_date: 10, member_id: 128, provider_npi: 24 }[key]}
                   onChange={event => edit(key, event.target.value)} />
               )}
+              {editing && key === "plan_id" && <small className="muted">Saving a new plan reruns policy matching and analysis.</small>}
               {!editing && confidence !== null && <small className={lowConfidence ? "deadline-risk" : "muted"}>
                 {Math.round(confidence * 100)}% confidence{lowConfidence ? " · review" : ""}
               </small>}
@@ -426,7 +429,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
 
   return (
     <section className="panel detail-panel copilot" aria-labelledby="copilot-heading">
-      <div className="section-heading"><h2 id="copilot-heading">{entry.external_id?.trim() ? `Case · ${entry.external_id}` : "Case Copilot"}</h2></div>
+      <div className="section-heading"><h2 id="copilot-heading">{entry.case_number || entry.external_id?.trim() ? `Case · ${caseId(entry)}` : "Case Copilot"}</h2></div>
       {exchanges.length > 0 && (
         <div className="exchanges" role="log" aria-live="polite">
           {exchanges.map(({ question, answer }, index) => (

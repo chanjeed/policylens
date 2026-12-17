@@ -58,6 +58,12 @@ def policy_diagnostic(db: Session, case: Case, result: dict) -> dict:
     plan_id = case.plan_id or DEFAULT_PLAN
     extracted = result.get("extracted", {})
     service_code = service_code_for_match(case.service_code, {**case.extracted, **extracted})
+    if not case.plan_id and "unverified_fax_plan" in result.get("review_flags", []):
+        return {
+            "code": "missing_plan", "plan_id": None, "service_code": None, "received_date": received_date,
+            "message": "The fax plan ID could not be verified. Policy matching is on hold.",
+            "next_step": "Have Intake confirm the plan ID against the original fax and save it.",
+        }
     if not service_code:
         code = "missing_service"
     elif not case.plan_id:

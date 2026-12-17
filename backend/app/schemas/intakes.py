@@ -53,6 +53,7 @@ class DuplicateDecision(BaseModel):
 class IntakeCorrection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    plan_id: ShortCode | None = None
     member_id: Reference | None = None
     provider_npi: Reference | None = None
     service_code: ShortCode | None = None

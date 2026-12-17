@@ -9,7 +9,7 @@ from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import select
 
 from app.services.analysis.intake import extract_intake_fields
-from app.database.models import Document, Submission
+from app.database.models import Case, Document, Submission
 from app.workers.processor import process_once
 
 
@@ -53,7 +53,7 @@ def test_fax_first_real_ocr_and_portal_without_reference(user, sessions):
     pdf.setFont("Helvetica", 16)
     for index, line in enumerate(["Member ID: SYN-MEMBER-004", "Provider NPI: 1234567890",
                                   "Service code: SYN-SVC-001", "Service date: 2026-12-14",
-                                  "Diagnosis codes: M54.50"]):
+                                  "Diagnosis codes: M54.50", "Plan ID: DEMO-HEALTH"]):
         pdf.drawString(48, 750 - index * 40, line)
     pdf.save()
     data = stream.getvalue()
@@ -63,6 +63,8 @@ def test_fax_first_real_ocr_and_portal_without_reference(user, sessions):
         return {"recommendation": "manual_review", "extracted": extract_intake_fields(documents[0]["data"])}
 
     assert process_once(sessions, analyzer=analyze)
+    with sessions() as db:
+        assert db.get(Case, fax["id"]).plan_id == "DEMO-HEALTH"
     portal = submit(user("provider"), diagnosis_codes=["M54.50"])
     assert portal["id"] == fax["id"]
     retry = clerk.post("/api/intakes/fax", data={"external_id": "RESEND"},

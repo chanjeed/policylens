@@ -1,0 +1,21 @@
+meta {
+  name: Resubmitting the current plan preserves the case version
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/cases/{{caseId}}/intake-fields
+  body: json
+  auth: none
+}
+
+body:json {
+  {"plan_id":"RFI-TRAINING"}
+}
+
+assert {
+  res.status: eq 200
+  res.body.fields.plan_id.value: eq RFI-TRAINING
+  res.body.document_version: eq 1
+}

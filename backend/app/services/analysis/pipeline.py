@@ -12,7 +12,7 @@ from app.privacy import known_identifiers
 from app.observability.telemetry import span
 from .assessment import Findings, assess_criteria
 from .clinical_summary import clinical_summary, selected_excerpts
-from .intake import scrub_pages
+from .intake import fax_plan, scrub_pages
 from .passages import MAX_PASSAGES, build_passages
 from .retrieval import retrieve
 from .review import finalize_review, initial_review, validate_criteria
@@ -66,8 +66,19 @@ def prepare_review(
         source, review_flags = _read_documents(documents, reader)
     extracted = dict(case.get("extracted") or {})
     plan_id = case.get("plan_id") or DEFAULT_PLAN
+    if not case.get("plan_id") and "document_instruction_blocked" not in review_flags:
+        fax_ids = {str(doc["id"]) for doc in documents if doc.get("kind", doc.get("source")) == "fax"}
+        reading = fax_plan([(key, page) for key, page in source if key in fax_ids])
+        if reading:
+            if reading["value"]:
+                extracted["plan_id"] = reading
+            if reading["value"] and reading["confidence"] >= MIN_FIELD_CONFIDENCE:
+                plan_id = reading["value"]
+            else:
+                plan_id = None
+                review_flags.append("unverified_fax_plan")
     catalog = load_policies() if policies is None else policies
-    effective = tuple(effective_policies(catalog, plan_id, case.get("received_at")))
+    effective = tuple(effective_policies(catalog, plan_id, case.get("received_at"))) if plan_id else ()
     _extract_fields(source, extracted, case=case, policies=effective)
 
     titles = demo_titles()
@@ -82,6 +93,8 @@ def prepare_review(
         policy_version=case.get("policy_version"),
     )
     result = initial_review(case, extracted, pages, review_flags, policy)
+    if plan_id is None:
+        result["missing_fields"] = sorted(set(result["missing_fields"]) | {"plan_id"})
     if policy is None:
         # Retain optional selection constraints absent from the Case table.
         for key in ("service_type", "policy_version"):

@@ -1,11 +1,44 @@
 """The load benchmark observes the same OCR and field extraction as the worker."""
 
+from dataclasses import replace
 from unittest.mock import Mock
+
+import pytest
 
 
 from app.libs.ocr import SourcePage
 from app.services.analysis import pipeline
 from app.services.policies.search import load_policies
+
+
+@pytest.mark.parametrize(("label", "confidence", "saved", "kind", "expected"), [
+    ("Plan ID: ALT-1", .82, None, "fax", "ALT-1"),
+    ("Plan ID: ALT-1", .81, None, "fax", None),
+    ("Plan ID: ALT-1\nPlan ID: OTHER", .99, None, "fax", None),
+    ("Plan ID: INVALID VALUE", .99, None, "fax", None),
+    ("Plan ID: ALT-1", .99, "DEMO-HEALTH", "fax", "DEMO-HEALTH"),
+    ("Plan ID: ALT-1", .99, None, "attachment", "DEMO-HEALTH"),
+    ("No plan provided", .99, None, "fax", "DEMO-HEALTH"),
+])
+def test_plan_before_service_lookup(label, confidence, saved, kind, expected):
+    base = next(p for p in load_policies() if p.id == "SYN-001")
+    alt = replace(base, plan_id="ALT-1", service_codes=("ALT-SVC",))
+    code = "ALT-SVC" if expected == "ALT-1" else base.service_codes[0]
+    page = SourcePage(1, f"{label}\nService code: {code}", confidence, "ocr")
+    review = pipeline.prepare_review(
+        {"plan_id": saved}, [{"id": "source", "kind": kind, "data": b"fax"}],
+        Mock(return_value=[page]), (base, alt),
+    )
+    if expected is None:
+        assert review.policy is None
+        assert "plan_id" in review.result["missing_fields"]
+        assert "unverified_fax_plan" in review.result["review_flags"]
+    else:
+        assert review.policy.plan_id == expected
+        if expected == "ALT-1":
+            assert review.result["extracted"]["plan_id"]["document_id"] == "source"
+        else:
+            assert "plan_id" not in review.result["extracted"]
 
 
 def test_fax_observed_before_missing_policy_stops_review(monkeypatch):
