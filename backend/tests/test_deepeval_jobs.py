@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 from app.services import deepeval_jobs as jobs
@@ -53,6 +55,27 @@ def test_admin_only_and_server_confirmation(user, pending):
     for size in (0, 201, True):
         assert admin.post(URL, json=dict(BODY, case_limit=size)).status_code == 422
     assert not pending
+
+
+def test_history_pages_keep_active_run_visible(user, pending, sessions):
+    admin = user("systemadmin")
+    empty = admin.get(URL, params={"page": 3}).json()
+    assert empty["page"] == 1 and empty["total"] == 0 and empty["history"] == []
+    for params in ({"page": 0}, {"page_size": 11}):
+        assert admin.get(URL, params=params).status_code == 422
+    with sessions.begin() as db:
+        for i in range(26):
+            db.add(jobs.DeepEvalRun(id=f"old-{i:02}", started_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
+                                    state="saved", total=1, generator="review", judge="test"))
+    run = admin.post(URL, json=BODY).json()
+    first = admin.get(URL).json()
+    assert first["total"] == 27 and first["page_size"] == len(first["history"]) == 10
+    assert first["history"][0]["id"] == run["id"]
+    last = admin.get(URL, params={"page": 3, "page_size": 10}).json()
+    assert last["active"]["id"] == run["id"]
+    assert [r["id"] for r in last["history"]] == [f"old-{i:02}" for i in range(6, -1, -1)]
+    assert len(admin.get(URL, params={"page": 2, "page_size": 25}).json()["history"]) == 2
+    assert len(admin.get(URL, params={"page_size": 50}).json()["history"]) == 27
 
 
 def test_progress_and_history(user, pending, monkeypatch):

@@ -77,7 +77,16 @@ try {
         deepHistory.unshift({ ...deepRun, id: "second", total: 2, completed: 1, criteria: 3, state: "running", error: null });
         return route.fulfill({ status: 202, json: deepHistory[0] });
       }
-      return route.fulfill({ json: { generator: "review", judge: "judge", history: deepHistory, blocked: null } });
+      const params = new URL(route.request().url()).searchParams;
+      const current = Number(params.get("page"));
+      const size = Number(params.get("page_size"));
+      assert(current >= 1 && [10, 25, 50].includes(size));
+      const runs = [...deepHistory, ...Array.from({ length: 24 }, (_, i) => ({
+        ...deepHistory[1], id: "older-" + i, state: "saved", error: null,
+      }))];
+      return route.fulfill({ json: { generator: "review", judge: "judge", blocked: null,
+        history: runs.slice((current - 1) * size, current * size), page: current, page_size: size,
+        total: runs.length, active: deepHistory.find(run => run.state === "running") ?? null } });
     }
     if (path === "/api/operations/quality/job/test-job/stop") {
       assert.equal(route.request().method(), "POST");
@@ -218,6 +227,18 @@ try {
   await button("Run DeepEval").click();
   await button("Accept charges and run").click();
   await panel.getByText(/1 \/ 2 cases/).waitFor();
+  const pages = panel.getByRole("navigation", { name: "DeepEval pages" });
+  const history = panel.getByLabel("DeepEval history");
+  await pages.getByRole("button", { name: /next/i }).click();
+  await history.locator('option[value="older-7"]').waitFor({ state: "attached" });
+  await panel.getByText(/1 \/ 2 cases/).waitFor();
+  await pages.getByRole("button", { name: /next/i }).click();
+  await history.locator('option[value="older-23"]').waitFor({ state: "attached" });
+  assert.equal(await history.locator("option").count(), 7);
+  assert(await pages.getByRole("button", { name: /next/i }).isDisabled());
+  await pages.getByRole("combobox").selectOption("25");
+  await history.locator('option[value="second"]').waitFor({ state: "attached" });
+  assert.equal(await history.locator("option").count(), 26);
   function distribution(...scores) {
     const bins = Array(101).fill(0);
     for (const score of scores) bins[score]++;

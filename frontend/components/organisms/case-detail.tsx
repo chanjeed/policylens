@@ -4,7 +4,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/reac
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { reviewAction } from "@/lib/review-action";
-import type { QueueView } from "./queue";
+import { queueQuery, queueView, type QueueView } from "@/services/queue";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaseChatTarget, LeaveContext } from "./workbench";
@@ -517,6 +517,21 @@ function DuplicateReview({ entry }: { entry: ReviewCase }) {
   );
 }
 
+function AdjacentPage({ view, page, caseId }: { view: QueueView; page: number; caseId: string }) {
+  const { account } = useWorkbenchSession();
+  const client = useQueryClient();
+  const query = useQuery(queueQuery(account, view, page));
+  useEffect(() => {
+    if (query.data?.cases.some(item => item.id === caseId)) {
+      client.setQueryData(["queue-view", account], queueView(view, query.data, 0));
+    }
+  }, [account, caseId, client, query.data, view]);
+  if (query.isError) {
+    return <button type="button" className="button" onClick={() => void query.refetch()}>Retry case navigation</button>;
+  }
+  return null;
+}
+
 function QueueNavigation({ caseId }: { caseId: string }) {
   const session = useWorkbenchSession();
   const { data: view } = useQuery<QueueView>({
@@ -524,7 +539,9 @@ function QueueNavigation({ caseId }: { caseId: string }) {
   });
   const order = view?.order ?? [];
   const index = order.indexOf(caseId);
-  function adjacent(id: string | undefined, text: string) {
+  const offset = view?.nextId === caseId ? 1 : view?.previousId === caseId ? -1 : 0;
+  const inbox = view?.inbox && (index >= 0 || offset !== 0);
+  function adjacent(id: string | null | undefined, text: string) {
     if (!id) return null;
     return (
       <Link className="button" href={`/cases/${encodeURIComponent(id)}`} prefetch={false}>{text}</Link>
@@ -532,12 +549,15 @@ function QueueNavigation({ caseId }: { caseId: string }) {
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link href="/" className="back-link"><Icon name="back" /> Review queue</Link>
-      {index >= 0 && order.length > 1 && (
+      <Link href={inbox ? "/?view=inbox" : "/"} className="back-link">
+        <Icon name="back" /> {inbox ? session.role === "provider" ? "Provider inbox" : "Request drafts" : "Review queue"}
+      </Link>
+      {view && offset !== 0 && <AdjacentPage view={view} page={view.page + offset} caseId={caseId} />}
+      {view && index >= 0 && view.total > 1 && (
         <nav aria-label="Case navigation" className="flex flex-wrap items-center gap-2">
-          {adjacent(order[index - 1], "Previous case")}
-          <span className="muted text-sm">Case {index + 1} of {order.length}</span>
-          {adjacent(order[index + 1], "Next case")}
+          {adjacent(order[index - 1] ?? view.previousId, "Previous case")}
+          <span className="muted text-sm">Case {(view.page - 1) * view.pageSize + index + 1} of {view.total}</span>
+          {adjacent(order[index + 1] ?? view.nextId, "Next case")}
         </nav>
       )}
     </div>

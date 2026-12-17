@@ -3,7 +3,7 @@
 from enum import IntEnum
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.dependencies.access import Authenticated, Database, deny
 from app.services.ai_quality import QualityHistory, quality_history
@@ -12,6 +12,7 @@ from app.services.ai_usage import Usage, usage
 from app.services.operations import Operations, snapshot
 from app.services.quality_evaluation import EvaluationStatus, Settings, evaluation
 from app.services.retrieval_quality import RetrievalQuality, retrieval_quality
+from .shared import PageSize
 
 router = APIRouter(tags=["Operations"])
 
@@ -24,10 +25,13 @@ def retrieval_benchmark(db: Database, principal: Authenticated) -> RetrievalQual
 
 
 @router.get("/api/operations/quality/deepeval")
-def deepeval_history(db: Database, principal: Authenticated) -> deepeval_jobs.History:
+def deepeval_history(
+    db: Database, principal: Authenticated, page: int = Query(1, ge=1),
+    page_size: PageSize = PageSize.TEN,
+) -> deepeval_jobs.History:
     if principal.role != "systemadmin":
         deny(db, principal, "operations_access", "permission_required")
-    return deepeval_jobs.history(db)
+    return deepeval_jobs.history(db, page, page_size)
 
 
 @router.post("/api/operations/quality/deepeval", status_code=202)

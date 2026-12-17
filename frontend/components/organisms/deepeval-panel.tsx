@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Pagination from "@/components/molecules/pagination";
 import { Button } from "@/components/ui/button";
 import { label, timestamp } from "@/lib/presentation";
 import { api } from "@/services/api";
@@ -12,7 +13,10 @@ type Run = {
   means: Record<string, number>; error: string | null;
   score_counts?: Record<string, number[]> | null;
 };
-type Overview = { generator: string; judge: string | null; blocked: string | null; history: Run[] };
+type Overview = {
+  generator: string; judge: string | null; blocked: string | null; history: Run[];
+  active: Run | null; page: number; page_size: number; total: number;
+};
 type Request = { case_limit: number; confirmed_generator: string; confirmed_judge: string };
 const url = "/api/operations/quality/deepeval";
 const queryKey = ["operations", "deepeval"];
@@ -79,11 +83,16 @@ export default function DeepEvalPanel() {
   const client = useQueryClient();
   const [limit, setLimit] = useState("1");
   const [id, setId] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [confirmation, setConfirmation] = useState<Request | null>(null);
   const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => api<Overview>(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) }),
-    refetchInterval: q => q.state.data?.history.some(run => run.state === "running") ? 2000 : 15000,
+    queryKey: [...queryKey, page, pageSize],
+    queryFn: ({ signal }) => api<Overview>(`${url}?page=${page}&page_size=${pageSize}`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    }),
+    placeholderData: keepPreviousData,
+    refetchInterval: q => q.state.data?.active ? 2000 : 15000,
   });
   const start = useMutation({
     mutationFn: (request: Request) => api<Run>(url, {
@@ -92,19 +101,20 @@ export default function DeepEvalPanel() {
     retry: false,
     onSuccess: async run => {
       await client.cancelQueries({ queryKey });
-      client.setQueryData<Overview>(queryKey, old => old && {
-        ...old, history: [run, ...old.history.filter(other => other.id !== run.id)],
+      client.setQueryData<Overview>([...queryKey, 1, pageSize], old => old && {
+        ...old, active: run, total: old.total + Number(!old.history.some(other => other.id === run.id)),
+        history: [run, ...old.history.filter(other => other.id !== run.id)].slice(0, pageSize),
       });
+      setPage(1);
       setId("");
     },
     onSettled: () => client.invalidateQueries({ queryKey }),
   });
-  const { generator, judge, blocked, history = [] } = query.data ?? {};
-  const active = history.find(run => run.state === "running");
+  const { generator, judge, blocked, active, history = [] } = query.data ?? {};
   const selected = id ? history.find(run => run.id === id) : history[0];
   const count = Number(limit);
   const valid = Number.isInteger(count) && count >= 1 && count <= 200;
-  const request = valid && generator && judge && !blocked && !query.isError && !query.isPaused
+  const request = valid && generator && judge && !blocked && !query.isError && !query.isPaused && !query.isPlaceholderData
     ? { case_limit: count, confirmed_generator: generator, confirmed_judge: judge } : null;
   const confirming = request && confirmation?.case_limit === count &&
     confirmation.confirmed_generator === generator && confirmation.confirmed_judge === judge;
@@ -148,16 +158,21 @@ export default function DeepEvalPanel() {
       </div>}
     </>}
     {start.isError && !active && <p role="alert">Could not confirm launch. Check DeepEval history before retrying.</p>}
-    {history.length ? <div className="grid min-w-0 gap-3 border-t pt-3">
+    {query.data && history.length ? <div className="grid min-w-0 gap-3 border-t pt-3" aria-busy={query.isPlaceholderData}>
       <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">DeepEval history
-        <select className="max-w-full" value={id} onChange={event => setId(event.target.value)}>
-          <option value="">Latest DeepEval run</option>
+        <select className="max-w-full" disabled={query.isPlaceholderData}
+          value={id || (query.data.page === 1 ? "" : history[0].id)} onChange={event => setId(event.target.value)}>
+          {query.data.page === 1 && <option value="">Latest DeepEval run</option>}
           {id && !selected && <option value={id}>Selected run unavailable</option>}
           {history.map(run => <option key={run.id} value={run.id}>
             {timestamp(run.started_at)} · {label(run.state)} · {run.completed}/{run.total} · {run.id.slice(0, 8)}
           </option>)}
         </select>
       </label>
+      <Pagination label="DeepEval pages" page={query.data.page} pageSize={query.data.page_size}
+        total={query.data.total} disabled={query.isPlaceholderData || start.isPending}
+        onPageChange={next => { setPage(next); setId(""); }}
+        onPageSizeChange={size => { setPageSize(size); setPage(1); setId(""); }} />
       {selected && <RunDetails key={selected.id} run={selected} />}
     </div> : query.data && <p className="muted text-sm">No DeepEval runs yet.</p>}
   </section>;

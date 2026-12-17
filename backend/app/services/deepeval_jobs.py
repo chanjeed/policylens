@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -54,6 +54,10 @@ class History(BaseModel):
     generator: str
     judge: str | None
     blocked: str | None
+    total: int
+    page: int
+    page_size: int
+    active: Run | None
     history: list[Run]
 
 
@@ -83,10 +87,17 @@ def configuration():
     return judge, None
 
 
-def history(db: Session):
+def history(db: Session, page: int, page_size: int):
     judge, blocked = configuration()
-    runs = db.scalars(select(DeepEvalRun).order_by(DeepEvalRun.started_at.desc()).limit(20))
+    total = db.scalar(select(func.count()).select_from(DeepEvalRun)) or 0
+    page = min(page, max(1, (total + page_size - 1) // page_size))
+    runs = db.scalars(select(DeepEvalRun)
+                      .order_by(DeepEvalRun.started_at.desc(), DeepEvalRun.id.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    # The launch guard and progress indicator must also work on older pages.
+    active = db.scalar(select(DeepEvalRun).where(DeepEvalRun.state == "running"))
     return History(generator=release.CHAT, judge=judge, blocked=blocked,
+                   page=page, page_size=page_size, total=total, active=active,
                    history=[Run.model_validate(row) for row in runs])
 
 

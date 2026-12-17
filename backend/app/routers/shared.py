@@ -1,5 +1,6 @@
 """Shared case access checks, identifier parsing, and bounded uploads."""
 
+from enum import IntEnum
 from uuid import UUID
 
 from fastapi import UploadFile
@@ -9,6 +10,12 @@ from app.dependencies.access import deny
 from app.services.auth import Principal
 from app.services.documents.validation import MAX_DOCUMENT_BYTES
 from app.database.models import Case
+
+
+class PageSize(IntEnum):
+    TEN = 10
+    TWENTY_FIVE = 25
+    FIFTY = 50
 
 
 def parse_identifier(value: str) -> str | None:

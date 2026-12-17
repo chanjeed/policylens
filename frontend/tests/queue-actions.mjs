@@ -1,4 +1,5 @@
 import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
+import { queuePage } from "./mock-queue.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -9,7 +10,7 @@ const cases = Array.from({ length: 30 }, (_, i) => ({
   case_number: `PA-${String(1042 + i).padStart(7, "0")}`,
   external_id: i ? `EXT-${100 + i}` : null,
   reason: i ? "Clinical review required" : "Processing",
-  due_at: new Date(Date.now() + i * 60000).toISOString(),
+  due_at: new Date(Date.now() + i * 30 * 60000).toISOString(),
 }));
 
 const browser = await chromium.launch();
@@ -32,13 +33,15 @@ try {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === failPath) return route.fulfill({ status: 503, json: {} });
-    if (request.url().endsWith("?assignment=mine")) return route.fulfill({ json: { cases: [] } });
     if (path === "/api/session") {
       if (request.method() === "POST") role = request.postDataJSON().username;
       const capabilities = role === "physician" ? ["review_documents", "decide"] : role === "nurse" ? ["review_documents"] : [];
       return route.fulfill({ json: { account: role, role, capabilities } });
     }
-    if (path === "/api/cases") return route.fulfill({ json: { cases } });
+    if (path === "/api/cases") {
+      const mine = new URL(request.url()).searchParams.get("assignment") === "mine";
+      return route.fulfill({ json: queuePage(request, mine ? [] : cases) });
+    }
     return route.fulfill({ json: cases.find(item => path === `/api/cases/${item.id}`) ?? {} });
   });
   await mockAccounts(page);
@@ -50,17 +53,53 @@ try {
   const search = page.getByPlaceholder("Find a case or service");
   const sort = page.getByRole("columnheader", { name: "Decision deadline" });
   const last = page.getByRole("link", { name: "Review criteria" }).last();
+  const pager = page.getByRole("navigation", { name: "Case pagination" });
+  const pageButton = name => pager.getByRole("button", { name, exact: true });
+  const size = pager.getByRole("combobox", { name: "Rows per page" });
+  const range = async (start, end, total) => {
+    await pager.getByText(`Showing ${start}–${end} of ${total}`, { exact: true }).waitFor();
+    assert.equal(await page.locator("tbody tr").count(), end - start + 1);
+  };
   await page.getByText("Processing", { exact: true }).waitFor();
   await page.getByText(/Last updated/).waitFor();
+  await range(1, 10, 30);
+  assert(await pageButton("Previous page").isDisabled());
+  await size.selectOption("25");
+  await range(1, 25, 30);
+  await pageButton("Next page").click();
+  await range(26, 30, 30);
+  assert(await pageButton("Next page").isDisabled());
+  await size.selectOption("50");
+  await range(1, 30, 30);
+  await size.selectOption("10");
+  await range(1, 10, 30);
+  await pageButton("Page 2").click();
+  await range(11, 20, 30);
+  const refresh = await page.waitForResponse(response => new URL(response.url()).pathname === "/api/cases",
+    { timeout: 20000 });
+  assert.equal(new URL(refresh.url()).searchParams.get("page"), "2");
+  await range(11, 20, 30);
+  await pageButton("Previous page").click();
+  await range(1, 10, 30);
+  await page.getByRole("link", { name: "PA-0001051", exact: true }).click();
+  await page.getByText("Case 10 of 30").waitFor();
+  await page.getByRole("link", { name: "Next case" }).click();
+  await page.getByRole("heading", { name: "PA-0001052" }).waitFor();
+  await page.getByText("Case 11 of 30").waitFor();
+  await page.locator(".back-link").click();
+  await range(11, 20, 30);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await search.fill("pa-0001042");
+  await range(1, 1, 1);
   const numberLink = page.getByRole("link", { name: "PA-0001042", exact: true });
   assert.equal(await numberLink.getAttribute("href"), "/cases/MRI-100");
   await page.getByRole("button", { name: "Copy case ID PA-0001042" }).click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "PA-0001042");
   await search.fill("EXT-101");
+  await page.getByRole("link", { name: "PA-0001043", exact: true }).waitFor();
   assert.equal(await page.locator(".queue-id a").innerText(), "PA-0001043");
   await search.clear();
+  await range(1, 10, 30);
   const updated = page.locator(".queue-context time");
   assert(await updated.evaluate(time => time.innerText === new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
@@ -91,7 +130,8 @@ try {
   for (const width of [320, 375, 768, 781, 1024, 1100, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
-    assert(await page.locator(".masthead").evaluate(el => el.offsetHeight < 75), String(width));
+    assert(await page.locator(".masthead").evaluate(el => el.offsetHeight < (innerWidth <= 900 ? 130 : 75)), String(width));
+    assert(await pager.evaluate(el => el.scrollWidth <= el.clientWidth), String(width));
     assert(await page.locator(".queue-panel .table-overflow").evaluate(el => el.scrollWidth <= el.clientWidth), String(width));
     const first = page.locator("tbody tr").first();
     assert(await first.locator("td").evaluateAll(cells => cells.every(cell =>
@@ -100,13 +140,15 @@ try {
       link.offsetHeight <= parseFloat(getComputedStyle(link).lineHeight) + 1), String(width));
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  await pageButton("Page 2").click();
+  await range(11, 20, 30);
   const filters = page.getByRole("button", { name: /^Filters/ });
   await filters.click();
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("needs_review");
   await page.getByRole("button", { name: "Filters (1)" }).click();
-  assert.equal(await page.locator("tbody tr").count(), 29);
+  await range(1, 10, 29);
   await page.getByRole("button", { name: /Remove status/ }).click();
-  assert.equal(await page.locator("tbody tr").count(), 30);
+  await range(1, 10, 30);
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("deadline:desc");
   await page.locator("tbody tr").first().getByRole("link", { name: "PA-0001071" }).click();
   const panels = page.getByRole("group", { name: "Case panels" });
@@ -120,24 +162,29 @@ try {
   const overdue = page.getByRole("button", { name: /^Overdue/ });
   const upcoming = page.getByRole("button", { name: /^Due within 24h/ });
   await overdue.click();
-  assert.equal(await page.locator("tbody tr").count(), 1);
+  await range(1, 1, 1);
   await upcoming.click();
-  assert.equal(await page.locator("tbody tr").count(), 29);
+  await range(1, 10, 29);
   await upcoming.click();
+  await range(1, 10, 30);
   const status = page.getByRole("combobox", { name: "Status", exact: true });
   await status.selectOption("needs_review");
   await page.getByRole("combobox", { name: "Assignment" }).selectOption("mine");
   await page.getByText(/No cases match/).waitFor();
   assert.equal(await status.inputValue(), "needs_review");
   await page.getByRole("button", { name: "Clear filters" }).click();
+  await range(1, 10, 30);
   await available.click();
-  assert.equal(await page.locator("tbody tr").count(), 29);
+  await range(1, 10, 29);
   await search.fill("MRI");
   await sort.getByRole("button").click();
   await search.fill("no-such-case");
   await page.getByText(/No cases match/).waitFor();
   await search.fill("MRI");
+  await range(1, 10, 29);
   assert.equal(await sort.getAttribute("aria-sort"), "ascending");
+  await pageButton("Page 3").click();
+  await range(21, 29, 29);
   await last.scrollIntoViewIfNeeded();
   const offset = await page.evaluate(() => scrollY);
   assert(offset > 0);
@@ -155,6 +202,7 @@ try {
   await next.click();
   await page.getByRole("heading", { name: "PA-0001071" }).waitFor();
   await page.getByRole("navigation").getByRole("link", { name: "Review queue" }).click();
+  await range(21, 29, 29);
   await page.waitForFunction(y => Math.abs(scrollY - y) < 5, offset);
   assert.equal(await available.getAttribute("aria-pressed"), "true");
   assert.equal(await search.inputValue(), "MRI");
@@ -180,6 +228,8 @@ try {
   assert.equal(await page.locator('.queue-sort option[value="assignment:asc"]').count(), 0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await switchMockAccount(page, "physician");
+  await pageButton("Page 3").click();
+  await range(21, 30, 30);
   await last.click();
   const reason = page.getByLabel("Reason", { exact: true });
   await reason.fill("Synthetic draft");

@@ -1,4 +1,5 @@
 import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
+import { queuePage } from "./mock-queue.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -21,7 +22,7 @@ try {
     if (pathname === "/api/cases") {
       const filter = searchParams.get("assignment");
       const show = !filter || entry.assigned_to === (filter === "mine" ? role : null);
-      return json({ cases: show ? [entry] : [] });
+      return json(queuePage(request, show ? [entry] : []));
     }
     if (pathname === "/api/cases/assignees") {
       return json({ assignees: ["nurse", "physician"].map(account => ({ account, role: account })) });

@@ -76,7 +76,7 @@ Operate a synthetic prior-authorization prototype and retain evidence against th
 - Next.js App Router and TypeScript for the review queue, case details and System Admin policy library.
 - M20 local Debian update uses Next.js 16.4.6 and sharp 0.35.6. The standalone UI runs on Debian 12 with Node 22 copied from the build stage. Python 3.12 on Debian 13 uses Poppler and Tesseract. The security gate requires the migrated pgvector database for privacy tests.
 - M20 keeps the raw Trivy image reports and applies ops/m20.openvex.json via ops/check_vex.py. Decisions are scoped to a Compose file hash paired with both immutable Docker image IDs, role, Debian package URL and CVE. Unknown and pending findings block promotion. The lockfile is checked separately.
-- The frontend uses Geist, Radix UI, Lucide and Sonner. CSS animates the workbench entrance when reduced motion is off. TanStack Table v8 handles queue sorting. React Resizable Panels keeps the review workspace adjustable. Three.js loads only on sign-in with a static SVG fallback.
+- The frontend uses Geist, Radix UI, Lucide and Sonner. CSS animates the workbench entrance when reduced motion is off. TanStack Table v8 delegates sorting to the queue API. Queue and DeepEval history use server pages of 10, 25 or 50 items. Queue searches use the URL-encoded X-Queue-Search header and the API matches visible values within the authorized scope. React Resizable Panels keeps the review workspace adjustable. Three.js loads only on sign-in with a static SVG fallback.
 - FastAPI, SQLAlchemy, Alembic, PostgreSQL and pgvector for intake, evidence, reviews and audit.
 - A separate database-backed worker with Tesseract and a local Ollama model adapter.
 

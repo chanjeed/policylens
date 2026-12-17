@@ -5,9 +5,13 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/cases?inbox=true
+  url: {{baseUrl}}/api/cases?inbox=true&page=1&page_size=10
   body: none
   auth: none
+}
+
+headers {
+  X-Queue-Search: {{caseId}}
 }
 
 script:post-response {
@@ -16,4 +20,7 @@ script:post-response {
 
 assert {
   res.status: eq 200
+  res.body.page: eq 1
+  res.body.page_size: eq 10
+  res.body.total: eq 1
 }

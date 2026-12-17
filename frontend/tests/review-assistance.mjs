@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { queuePage } from "./mock-queue.mjs";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.POLICYLENS_UI_URL || "http://127.0.0.1:3000");
@@ -158,9 +159,9 @@ try {
     { ...timed("closed", -5), status: "approved" }];
   const queueReads = [];
   await page.route("**/api/cases*", route => {
-    const search = new URL(route.request().url()).search;
-    queueReads.push(search);
-    return route.fulfill({ json: { cases: search ? [] : cases } });
+    const params = new URL(route.request().url()).searchParams;
+    queueReads.push(params);
+    return route.fulfill({ json: queuePage(route.request(), params.get("inbox") === "true" ? [] : cases) });
   });
   const examples = [
     ["Which cases should I review first?", ["late", "soon", "later", "synthetic"]],
@@ -209,8 +210,10 @@ try {
   await button("Filters (0)").click();
   const urgencyFilter = page.getByRole("combobox", { name: "Urgency", exact: true });
   await urgencyFilter.selectOption("unverified");
+  await page.getByText("1 of 5 cases", { exact: true }).waitFor();
   await page.getByText("Possible expedited", { exact: true }).first().waitFor();
   await urgencyFilter.selectOption("standard");
+  await page.getByText(/No cases match/).waitFor();
   assert.equal(await page.getByText("Possible expedited", { exact: true }).count(), 0);
   await urgencyFilter.selectOption("all");
   const drafts = page.getByRole("navigation", { name: "Workbench" }).getByRole("link", { name: "Request drafts" });
@@ -256,11 +259,12 @@ try {
   assert.ok(await page.locator("#copilot-drawer").evaluate(drawer => drawer.scrollWidth <= drawer.clientWidth));
   assert.equal(requests.at(-1).previous, "opaque-plan");
   await question.fill("Draft question");
-  await button("Next page").click();
+  const nextResult = page.locator("#copilot-drawer").getByRole("button", { name: "Next page", exact: true });
+  await nextResult.click();
   await log.getByText("Showing 2 of 2.").waitFor();
   assert.deepEqual(requests.at(-1), { scope: "queue", question: "Next page", next_page: true, timezone, previous: "page-one" });
   await log.getByText("Results", { exact: true }).waitFor();
-  assert.equal(await button("Next page").count(), 0);
+  assert.equal(await nextResult.count(), 0);
   assert.equal(await question.inputValue(), "Draft question");
   await button(followUp).click();
   assert.equal(requests.length, 6);
@@ -276,7 +280,7 @@ try {
   await button("Ask copilot").click();
   await log.getByText("0 matching cases.").waitFor();
   assert.equal(requests.at(-1).previous, "expedited");
-  assert.ok(queueReads.slice(readsBeforeChat).every(search => search === "?inbox=true"));
+  assert.ok(queueReads.slice(readsBeforeChat).every(params => params.get("inbox") === "true"));
   await button("New conversation").click();
   assert.equal(await page.locator(".exchange").count(), 0);
   assert.equal(await button(followUp).count(), 0);

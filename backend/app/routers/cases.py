@@ -1,19 +1,20 @@
 """Case queue, case details, and analysis retries."""
 
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import unquote
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header, Query
 from sqlalchemy import case as sql_case, literal, select
 
 from app.core.errors import WorkflowError
-from app.services.cases import analysis_jobs, assignments, policy_change
+from app.services.cases import analysis_jobs, assignments, policy_change, queue
 from app.schemas.review import CaseAssignment, PolicyReanalysis
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
 from app.schemas import AnalysisRetry
 from app.database.models import Analysis, Case, Document, InformationRequest
 from app.presenters.fields import urgency_review
-from .shared import require_capability, require_case
+from .shared import PageSize, require_capability, require_case
 
 
 router = APIRouter(prefix="/api/cases")
@@ -46,10 +47,23 @@ def assign_case(case_id: str, body: CaseAssignment, db: Database, principal: Aut
 
 
 @router.get("")
-def cases(db: Database, principal: Authenticated, inbox: bool = False,
-          assignment: Literal["mine", "unassigned"] | None = None) -> dict:
+def cases(
+    db: Database, principal: Authenticated, inbox: bool = False,
+    assignment: Literal["mine", "unassigned"] | None = None,
+    page: Annotated[int | None, Query(ge=1)] = None,
+    page_size: PageSize | None = None,
+    search: Annotated[str, Header(alias="X-Queue-Search", max_length=2048)] = "",
+    urgency: Literal["standard", "expedited", "unverified"] | None = None,
+    status: Annotated[str | None, Query(max_length=32)] = None,
+    actionable: bool = False,
+    metric: Literal["open", "expedited", "overdue", "upcoming", "needs_review"] | None = None,
+    sort: Literal["case", "service", "urgency", "deadline", "status", "assignment"] | None = None,
+    direction: Literal["asc", "desc"] = "asc",
+) -> dict:
     if principal.role == "systemadmin":
         deny(db, principal, "queue_view", "permission_required")
+    if assignment or sort == "assignment":
+        require_assignment_access(db, principal, "queue_view")
     current_request = ((Case.id == InformationRequest.case_id)
                        & (Case.document_version == InformationRequest.document_version))
     if principal.role == "intake":
@@ -60,7 +74,6 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False,
     if principal.provider_id:
         query = query.where(Case.provider_id == principal.provider_id)
     if assignment:
-        require_assignment_access(db, principal, "queue_view")
         query = query.where(Case.assigned_to == (principal.account if assignment == "mine" else None))
     if inbox:
         query = query.where(Case.status == "pended_info" if principal.provider_id else (
@@ -70,15 +83,26 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False,
     else:
         query = query.order_by(
             sql_case((Case.status.in_(FINAL_STATUSES), 1), else_=0), Case.deadline_at, Case.received_at, Case.id,
-        ).limit(100)
+        )
     reading, has_fax = literal(None), literal(False)
     if principal.role != "provider":
         reading = select(Analysis.result["extracted"]["urgency"]).where(
             Analysis.case_id == Case.id, Analysis.document_version == Case.document_version,
         ).scalar_subquery()
         has_fax = select(Document.id).where(Document.case_id == Case.id, Document.kind == "fax").exists()
+    query = query.add_columns(reading, has_fax)
+    metadata = {}
+    if page or page_size or search or urgency or status or actionable or metric or sort:
+        rows, metadata = queue.paginate(
+            db, principal, query, page=page or 1, size=page_size or 10,
+            search=unquote(search).strip().casefold(), urgency=urgency, status=status,
+            actionable=actionable, metric=metric, sort=sort, descending=direction == "desc",
+        )
+    else:
+        # Preserve the original contract for non-paginated API clients.
+        rows = db.execute(query if inbox else query.limit(100))
     results = []
-    for item, due_at, sent_at, field, fax in db.execute(query.add_columns(reading, has_fax)):
+    for item, due_at, sent_at, field, fax in rows:
         summary = case_summary(item)
         if principal.role != "provider":
             summary["assigned_to"] = item.assigned_to
@@ -97,7 +121,7 @@ def cases(db: Database, principal: Authenticated, inbox: bool = False,
                 summary["reason"] = f"{notice} {summary['reason']}"
         results.append(summary)
     record(db, principal, "queue_view", "allowed", details={"case_count": len(results)})
-    return {"cases": results}
+    return {"cases": results, **metadata}
 
 
 @router.get("/{case_id}")
