@@ -245,6 +245,10 @@ export default function Workbench({ children, inbox = false, library = false }: 
                 )}
               </nav>
               <div className="session-controls">
+                {available && <button type="button" className="copilot-toggle" ref={trigger}
+                  aria-label="Copilot" title="Ask Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
+                  <LensMascot size={32} /><span>Copilot</span>
+                </button>}
                 {available && !library && <ReviewHelp session={session} />}
                 <span className="session-user" title={session.account}>{session.account}</span>
                 <Tooltip.Provider>
@@ -287,10 +291,6 @@ export default function Workbench({ children, inbox = false, library = false }: 
                 <div key={session.account} className="workbench-content" hidden={paused} inert={paused}>{children}</div>
               </LeaveContext.Provider>
             </CaseChatTarget.Provider>
-            {available && <button type="button" className="copilot-toggle" ref={trigger}
-              aria-label="Copilot" title="Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
-              <LensMascot size={46} />
-            </button>}
             <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open || paused}
               tabIndex={-1} aria-labelledby="drawer-title">
               <div className="drawer-heading">

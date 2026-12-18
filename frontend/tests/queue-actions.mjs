@@ -62,6 +62,15 @@ try {
   };
   await page.getByText("Processing", { exact: true }).waitFor();
   await page.getByText(/Last updated/).waitFor();
+  const density = page.getByRole("button", { name: "Compact rows" });
+  const rowHeight = () => page.locator("tbody tr").first().evaluate(row => row.offsetHeight);
+  const compactHeight = await rowHeight();
+  await density.click();
+  await page.locator('.queue-panel[data-compact="false"]').waitFor();
+  assert(await rowHeight() > compactHeight);
+  await density.click();
+  await page.locator('.queue-panel[data-compact="true"]').waitFor();
+  assert.equal(await rowHeight(), compactHeight);
   await range(1, 10, 30);
   assert(await pageButton("Previous page").isDisabled());
   await size.selectOption("25");

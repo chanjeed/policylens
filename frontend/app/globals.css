@@ -32,7 +32,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 a:hover { color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
-button:disabled { cursor: wait; opacity: .65; }
+button:disabled { cursor: not-allowed; opacity: .65; }
 :where(button, a, input, select, textarea, iframe, summary):focus-visible {
   outline: 2px solid #6366f1;
   outline-offset: 3px;
@@ -166,9 +166,12 @@ p + p { margin-top: .65rem; }
   font-weight: 550;
   white-space: nowrap;
 }
-.button:hover { background: #f8fafc; border-color: #cbd5e1; }
+.button:enabled:hover, a.button:hover { background: #f8fafc; border-color: #cbd5e1; }
 .button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-.button.primary:hover { border-color: #4338ca; background: #4338ca; }
+.button.primary:enabled:hover { border-color: #4338ca; background: #4338ca; }
+.button.danger { border-color: var(--red); background: var(--red); color: white; }
+.button.danger:enabled:hover { background: #912018; border-color: #912018; }
+.button:disabled { opacity: 1; color: #64748b; background: #f1f5f9; border-color: var(--line); }
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .blank { padding: 30px; text-align: center; color: var(--subdued); }
 .sign-in { max-width: 490px; margin: 5vh auto; padding: 32px; }
@@ -204,7 +207,8 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 tbody tr:hover { background: #f5f7ff; }
 td strong { font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td small, .document-list small { display: block; color: var(--subdued); font-size: .74rem; margin-top: 4px; }
-.deadline-risk { color: var(--red); }
+.deadline-risk, .case-timing > span.deadline-risk { color: var(--red); font-weight: 600; }
+.deadline-soon, .case-timing > span.deadline-soon { color: #b45309; font-weight: 600; }
 .case-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 550; overflow-wrap: anywhere; }
 .case-link svg { flex: 0 0 auto; }
 .badge {
@@ -219,6 +223,8 @@ td small, .document-list small { display: block; color: var(--subdued); font-siz
   white-space: nowrap;
 }
 .badge-neutral { background: #f1f5f9; color: #475569; }
+.badge-recommendation { background: #ede9fe; color: #5b21b6; }
+.badge-progress { background: #dbeafe; color: #1e40af; }
 .badge-ok { background: var(--mint); color: #166534; }
 .badge-attention { background: var(--warm); color: #92400e; }
 .badge-critical { background: var(--red-bg); color: #b42318; }

@@ -27,7 +27,27 @@
   box-shadow: 0 4px 14px #3730a340;
   cursor: pointer;
 }
-.copilot-toggle:hover { background: #eef2ff; }
+.copilot-toggle span { display: none; }
+.copilot-toggle:hover, .copilot-toggle[aria-expanded="true"] { background: #eef2ff; }
+@media (min-width: 1101px) {
+  .copilot-toggle {
+    position: static;
+    display: flex;
+    gap: 6px;
+    width: auto;
+    height: 38px;
+    padding: 0 12px 0 5px;
+    color: #4338ca;
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: none;
+  }
+  .copilot-toggle span { display: inline; }
+  .workspace .copilot-drawer {
+    bottom: var(--edge);
+    max-height: calc(100dvh - 72px - var(--edge));
+  }
+}
 .copilot-drawer {
   bottom: calc(var(--edge) + 68px + env(safe-area-inset-bottom));
   width: min(400px, 100vw - 2 * var(--edge));

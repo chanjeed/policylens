@@ -43,7 +43,7 @@ try {
   entry.due_at = new Date(Date.now() - 60000).toISOString();
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await page.locator(".request-panel .error-panel").filter({ hasText: "decision deadline has passed" }).waitFor();
-  assert.equal(await page.locator(".case-timing .deadline-risk").innerText(), "Overdue");
+  assert.equal(await page.locator(".case-timing .deadline-risk").innerText(), "Overdue by 1 min");
   await outcome.selectOption("denied");
   await reason.fill("Synthetic draft");
   const reloadDialog = page.waitForEvent("dialog");
@@ -68,6 +68,7 @@ try {
   for (const version of [1, 2]) {
     await record.click();
     await button("Confirm denial").waitFor();
+    assert(await button("Confirm denial").evaluate(node => node.classList.contains("danger")));
     status = 503;
     await refresh();
     await button("Retry loading case").waitFor({ timeout: 13000 });

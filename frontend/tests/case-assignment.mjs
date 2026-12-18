@@ -49,6 +49,7 @@ try {
   const filter = page.getByRole("combobox", { name: "Assignment", exact: true });
   const open = () => page.getByRole("link", { name: entry.id }).click();
   const assign = async account => {
+    await detail.getByText("Change reviewer").click();
     await detail.getByLabel("Assign reviewer").selectOption(account);
     await button("Assign").click();
   };

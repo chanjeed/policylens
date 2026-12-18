@@ -4,7 +4,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/atoms/icon";
-import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
+import { AnswerMode, copilotNotice, CopilotQuestion, SuggestedQuestions } from "@/components/molecules/copilot-fields";
 import { errorText } from "@/lib/presentation";
 import { useCopilotStream } from "@/hooks/use-copilot-stream";
 import type { PolicyRecord } from "@/types/policy";
@@ -90,10 +90,7 @@ function Chat({ scope, policyId, description, prompts }: ChatProps) {
         setNotice("");
       }}>New conversation</button>
     </div>}
-    <p className="sr-only">Suggested questions</p>
-    <div className="prompt-options">
-      {suggestions.map(prompt => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
-    </div>
+    <SuggestedQuestions prompts={suggestions} pending={pending} setQuestion={setQuestion} />
     <form className="stack" onSubmit={event => { event.preventDefault(); void ask(); }}>
       {stream.progress}
       <CopilotQuestion question={question} setQuestion={setQuestion} pending={pending} />
@@ -107,8 +104,8 @@ export default function ContextChat({ pathname }: { pathname: string }) {
   const id = pathname.startsWith("/policies/") ? decodeURIComponent(pathname.slice(10)) : "";
   const policy = useQuery<PolicyRecord>({ queryKey: ["policies", id], queryFn: skipToken });
   if (pathname === "/") return <Chat scope="queue" description="Search all cases you can access, regardless of table filters."
-    prompts={["Which cases have 6d left before deadline?", "Count cases by status",
-      "Which cases should I review first?", "Which cases are overdue?", "Which expedited cases are at risk?"]} />;
+    prompts={["Which cases should I review first?", "Which cases are overdue?", "What is due in the next 24 hours?",
+      "Which expedited cases are at risk?", "Count cases by status"]} />;
   if (pathname === "/operations") return <Chat scope="operations" description="Operations dashboard"
     prompts={["What is the current backlog?", "How is analysis volume trending?"]} />;
   if (pathname === "/policies") return <Chat scope="library" description="Search by title, plan ID, status or service code."

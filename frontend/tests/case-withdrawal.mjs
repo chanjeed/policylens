@@ -36,6 +36,7 @@ try {
     await button("Withdraw request").click();
     const reason = page.getByLabel("Reason for withdrawal");
     const confirm = button("Confirm withdrawal");
+    assert(await confirm.evaluate(node => node.classList.contains("danger")));
     await reason.fill("  ");
     assert(await confirm.isDisabled());
     await reason.fill("  Duplicate  ");

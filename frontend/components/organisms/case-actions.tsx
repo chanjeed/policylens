@@ -8,7 +8,7 @@ import Icon from "@/components/atoms/icon";
 import { caseId, caseService, errorText, label } from "@/lib/presentation";
 import { api, casePath, post } from "@/services/api";
 import { feedbackCategories, type Citation, type CopilotAnswer, type ReviewCase } from "@/types/workbench";
-import { AnswerMode, copilotNotice, CopilotQuestion } from "@/components/molecules/copilot-fields";
+import { AnswerMode, copilotNotice, CopilotQuestion, SuggestedQuestions } from "@/components/molecules/copilot-fields";
 import { CaseAnswer } from "@/components/molecules/case-answer";
 
 export function DocumentUpload({ caseId, onComplete }: { caseId: string; onComplete: () => void }) {
@@ -251,7 +251,9 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
         </div>}
         <div className="button-row">
           <button type="button" className="button" onClick={() => dialog.current?.close()}>Back to editing</button>
-          <button type="submit" name="confirm-decision" className="button primary">Confirm {preview.outcome.toLowerCase()}</button>
+          <button type="submit" name="confirm-decision" className={preview.outcome === "Denial" ? "button danger" : "button primary"}>
+            Confirm {preview.outcome.toLowerCase()}
+          </button>
         </div>
       </div>
     </dialog>
@@ -393,13 +395,13 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const stream = useCopilotStream(entry.id);
   const prompts = [
-    "What is this case about?",
-    "Summarize the clinical evidence with source pages.",
-    ...(showPatientHistory ? ["What prior authorization decisions did this patient have?"] : []),
-    entry.criteria?.some(item => item.status === "not_met" || item.status === "unclear")
+    ...(entry.criteria?.length ? [entry.criteria.some(item => item.status === "not_met" || item.status === "unclear")
       ? "Which criteria are not met or unclear, and what documentation is missing?"
-      : "What evidence supports the policy criteria?",
-    "Which expedited cases are at risk, and what is holding them up?",
+      : "What evidence supports the policy criteria?"] : []),
+    "Summarize the clinical evidence with source pages.",
+    ...(entry.applied_policy ? ["What does the applied policy require for this service?"] : []),
+    "What is this case about?",
+    ...(showPatientHistory ? ["What prior authorization decisions did this patient have?"] : []),
   ];
 
   async function ask(event: FormEvent<HTMLFormElement>) {
@@ -446,10 +448,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
           ))}
         </div>
       )}
-      <p className="muted mb-1 text-sm">Suggested questions</p>
-      <div className="prompt-options">
-        {prompts.map((prompt) => <button type="button" key={prompt} disabled={pending} onClick={() => setQuestion(prompt)}>{prompt}</button>)}
-      </div>
+      <SuggestedQuestions prompts={prompts} pending={pending} setQuestion={setQuestion} />
       <form className="stack" onSubmit={ask}>
         {stream.progress}
         <CopilotQuestion question={question} setQuestion={setQuestion} pending={pending} />

@@ -11,7 +11,8 @@ import Pagination from "@/components/molecules/pagination";
 import { queueQuery, queueView, type QueueView, type QueueFilters } from "@/services/queue";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { closedStatuses, deadline, errorText, label, remaining, caseId, caseReference, caseService, timestamp } from "@/lib/presentation";
+import { closedStatuses, deadline, deadlineDisplay, errorText, label, caseId, caseReference, caseService, timestamp } from "@/lib/presentation";
+import { useDeadlineClock } from "@/hooks/use-deadline-clock";
 import { reviewAction } from "@/lib/review-action";
 import { assigneeLabel } from "@/lib/assignment";
 import { api, casePath as caseApiPath } from "@/services/api";
@@ -21,7 +22,6 @@ import { LeaveContext, useWorkbenchSession } from "./workbench";
 import "./queue.css";
 
 const isOpen = ({ status }: ReviewCase) => !closedStatuses.has(status);
-const hour = 3_600_000;
 const casePath = (id: string) => `/cases/${encodeURIComponent(id)}`;
 
 async function copyId(id: string) {
@@ -81,10 +81,11 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
       cell: ({ row }) => {
         const entry = row.original;
         if (entry.status === "withdrawn") return "—";
+        const due = deadlineDisplay(entry.due_at, now);
         return (
           <>
-            <strong className={isOpen(entry) && deadline(entry.due_at) <= now + 24 * hour ? "deadline-risk" : ""}>
-              {isOpen(entry) ? remaining(entry.due_at, now) : "Completed"}
+            <strong className={isOpen(entry) ? due.className : ""}>
+              {isOpen(entry) ? due.text : "Completed"}
             </strong>
             {entry.due_at && <small><time dateTime={entry.due_at}>{timestamp(entry.due_at)}</time></small>}
           </>
@@ -106,7 +107,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
               {action?.label ?? "View"}
             </Link>
             {item.reason && <small>{item.reason}</small>}
-            {isOpen(item) && item.response_due_at && <small className={deadline(item.response_due_at) <= now ? "deadline-risk" : ""}>
+            {isOpen(item) && item.response_due_at && <small className={deadlineDisplay(item.response_due_at, now).className}>
               Response due · {timestamp(item.response_due_at)}
             </small>}
           </>
@@ -195,6 +196,8 @@ export default function Queue({ inbox }: { inbox: boolean }) {
   const saved = previous?.inbox === inbox ? previous : undefined;
   const [search, setSearch] = useState(saved?.search ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const compactKey = ["queue-compact", session.account];
+  const { data: compact = true } = useQuery<boolean>({ queryKey: compactKey, queryFn: skipToken, gcTime: Infinity });
   const searchInput = useRef<HTMLInputElement>(null);
   const shortcutKey = ["queue-search-shortcut", session.account];
   const { data: savedShortcut } = useQuery<boolean>({ queryKey: shortcutKey, queryFn: skipToken, gcTime: Infinity });
@@ -221,7 +224,7 @@ export default function Queue({ inbox }: { inbox: boolean }) {
   const [intakeOpen, setIntakeOpen] = useState(false);
   const intake = useContext(LeaveContext);
   const [receivedCaseId, setReceivedCaseId] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now);
+  const now = useDeadlineClock();
   const query = useQuery({
     ...queueQuery(session.account, filters, page),
     placeholderData: keepPreviousData,
@@ -247,11 +250,6 @@ export default function Queue({ inbox }: { inbox: boolean }) {
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
   }, [shortcut, intakeOpen]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (!query.isSuccess || !restoreY) return;
@@ -282,14 +280,36 @@ export default function Queue({ inbox }: { inbox: boolean }) {
 
   return (
     <>
-      <section className="page-heading">
+      <section className="page-heading queue-heading">
         <div>
           <h1>{inbox ? inboxName : "Review queue"}</h1>
-          <p>{!inbox ? "Prior authorization requests" : session.role === "provider"
+          {inbox && <p>{session.role === "provider"
             ? "Open a case to respond. The earliest response deadline comes first."
-            : "Review saved drafts here. To start a new request, open the case overview."}</p>
+            : "Review saved drafts here. To start a new request, open the case overview."}</p>}
         </div>
+        {query.isSuccess && (
+          <div className="queue-context">
+            <details className="workflow-help">
+              <summary>Queue help</summary>
+              <p>Counts show open requests before search and filters. Select a count to filter the list. Select it again to remove that filter.</p>
+              <p>Overdue includes deadlines already reached. Due within 24h covers the next 24 hours.</p>
+              <p>Search by PA number, external ID, service name or code. Press <kbd>Esc</kbd> in search to clear only the search text.</p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={shortcut} onChange={event => {
+                  setShortcut(event.target.checked);
+                  client.setQueryData(shortcutKey, event.target.checked);
+                }} />
+                Use <kbd>/</kbd> to focus search when intake is closed
+              </label>
+            </details>
+            {query.dataUpdatedAt > 0 && <span>Last updated <time dateTime={new Date(query.dataUpdatedAt).toISOString()}>
+              {timestamp(new Date(query.dataUpdatedAt).toISOString(), true)}
+            </time></span>}
+          </div>
+        )}
         <div className="button-row">
+          <button type="button" className="button queue-density" aria-pressed={compact}
+            onClick={() => client.setQueryData(compactKey, !compact)}>Compact rows</button>
           <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
             <Icon name="refresh" /> {query.isFetching ? "Refreshing…" : query.isError ? "Retry queue" : "Refresh"}
           </button>
@@ -321,24 +341,6 @@ export default function Queue({ inbox }: { inbox: boolean }) {
         <p className="panel blank" role="status">Loading requests…</p>
       ) : (
         <>
-          <div className="queue-context">
-            <details className="workflow-help">
-              <summary>Queue help</summary>
-              <p>Counts show open requests before search and filters. Select a count to filter the list. Select it again to remove that filter.</p>
-              <p>Overdue includes deadlines already reached. Due within 24h covers the next 24 hours.</p>
-              <p>Search by PA number, external ID, service name or code. Press <kbd>Esc</kbd> in search to clear only the search text.</p>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={shortcut} onChange={event => {
-                  setShortcut(event.target.checked);
-                  client.setQueryData(shortcutKey, event.target.checked);
-                }} />
-                Use <kbd>/</kbd> to focus search when intake is closed
-              </label>
-            </details>
-            {query.dataUpdatedAt > 0 && <span>Last updated <time dateTime={new Date(query.dataUpdatedAt).toISOString()}>
-              {timestamp(new Date(query.dataUpdatedAt).toISOString(), true)}
-            </time></span>}
-          </div>
           <div role="group" className="queue-summary" aria-label="Filter open requests">
             {metrics.map(({ id, name, icon: MetricIcon }) => (
               <button type="button" key={id} aria-pressed={metric === id}
@@ -349,11 +351,11 @@ export default function Queue({ inbox }: { inbox: boolean }) {
               </button>
             ))}
           </div>
-          <section ref={panel} tabIndex={-1} className="panel queue-panel" aria-label="Prior authorization cases">
+          <section ref={panel} tabIndex={-1} className="panel queue-panel" data-compact={compact} aria-label="Prior authorization cases">
             <div className="queue-toolbar">
               <span className="queue-total" role="status">{query.data.total} of {query.data.unfiltered_total} cases</span>
               {!inbox && session.role !== "provider" && (
-                <button type="button" aria-pressed={actionable} className={actionable ? "button primary" : "button"}
+                <button type="button" aria-pressed={actionable} className="button"
                   onClick={() => update({ actionable: !actionable })}>Available to review</button>
               )}
               {filtered && cases.length > 0 && (

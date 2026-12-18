@@ -89,7 +89,10 @@ export function tone(value: string | null | undefined) {
   if (value === "possible_expedited" || value === "not_detected") return "attention";
   if (value === "draft" || value === "extracting" || value === "pending") return "attention";
   if (value === "failed") return "critical";
-  if (["approved", "met", "satisfied", "approve", "approval_recommended", "approve_recommended"].includes(value ?? "")) return "ok";
+  if (["approved", "met", "satisfied"].includes(value ?? "")) return "ok";
+  if (["ready", "approve", "approval_recommended", "approve_recommended"].includes(value ?? "")) return "recommendation";
+  if (["received", "analyzing", "queued", "in_review"].includes(value ?? "")) return "progress";
+  if (["partial", "partially_approved"].includes(value ?? "")) return "attention";
   if (["denied", "not_met", "expedited", "urgent"].includes(value ?? "")) return "critical";
   if (["pended_info", "unclear", "needs_review", "pending_second_review", "awaiting_second_review", "pend_for_review", "pend"].includes(value ?? "")) return "attention";
   return "neutral";
@@ -99,15 +102,21 @@ export function deadline(value: string | null | undefined) {
   return value ? Date.parse(value) : Number.POSITIVE_INFINITY;
 }
 
-export function remaining(value: string | null | undefined, now: number) {
-  if (!value) return "Unassigned";
+export function deadlineDisplay(value: string | null | undefined, now: number) {
   const delta = deadline(value) - now;
-  if (!Number.isFinite(delta)) return "Unassigned";
-  if (delta <= 0) return "Overdue";
-  const minutes = Math.ceil(delta / 60_000);
-  if (minutes < 60) return `${minutes}m left`;
+  if (!Number.isFinite(delta)) return { text: "Deadline unavailable", className: "deadline-soon" };
+  const overdue = delta <= 0;
+  const minutes = overdue ? Math.floor(-delta / 60_000) : Math.ceil(delta / 60_000);
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h ${minutes % 60}m left` : `${Math.floor(hours / 24)}d ${hours % 24}h left`;
+  const days = hours >= 48 ? Math.floor(hours / 24) : 0;
+  const remainingHours = hours - days * 24;
+  const duration = [
+    days && `${days}d`,
+    remainingHours && `${remainingHours}h`,
+    minutes % 60 && `${minutes % 60} min`,
+  ].filter(Boolean).join(" ");
+  if (overdue) return { text: duration ? `Overdue by ${duration}` : "Overdue", className: "deadline-risk" };
+  return { text: `Due in ${duration}`, className: delta <= 86_400_000 ? "deadline-soon" : "" };
 }
 
 export function timestamp(value: string | null | undefined, includeSeconds = false) {

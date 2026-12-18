@@ -64,7 +64,7 @@ export default function CaseWithdrawal({ entry, offline }: { entry: ReviewCase; 
           {offline && <p role="alert">Refresh this case before withdrawing.</p>}
           <div className="button-row">
             <button type="button" className="button" disabled={withdraw.isPending} onClick={() => dialog.current?.close()}>Cancel</button>
-            <button type="submit" className="button primary" disabled={disabled}>
+            <button type="submit" className="button danger" disabled={disabled}>
               {withdraw.isPending ? "Withdrawing…" : "Confirm withdrawal"}
             </button>
           </div>

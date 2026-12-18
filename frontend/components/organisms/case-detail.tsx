@@ -13,7 +13,8 @@ import { toast } from "sonner";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import Badge from "@/components/atoms/badge";
 import Icon from "@/components/atoms/icon";
-import { caseReference, caseService, closedStatuses, errorText, label, remaining, serviceLabel, timestamp } from "@/lib/presentation";
+import { caseReference, caseService, closedStatuses, deadlineDisplay, errorText, label, serviceLabel, timestamp } from "@/lib/presentation";
+import { useDeadlineClock } from "@/hooks/use-deadline-clock";
 import { api, ApiError, casePath, documentPath, post } from "@/services/api";
 import type { CaseDocument, CaseEvent, Citation, Criterion, ReviewCase } from "@/types/workbench";
 import { Copilot, DecisionForm, DocumentUpload, IntakeCorrection, editableFields } from "./case-actions";
@@ -140,8 +141,10 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
   const policyCheck = review.includes("applicable_policy") && entry.policy_change?.reason !== "new_match";
   const blocked = role === "intake" && !entry.information_request_fields?.length &&
     !entry.clinical_draft_pending && !entry.information_requests?.some(item => !item.sent_at);
+  const summary = openCitation && <ClinicalSummary citations={entry.clinical_summary ?? []} openCitation={openCitation} />;
   return (
     <>
+      {!entry.second_review && summary}
       <section className="panel detail-panel">
         <div className="section-heading"><h2 id="overview-title" tabIndex={-1}>Case overview</h2></div>
         <dl className="field-grid">
@@ -163,7 +166,7 @@ function Overview({ entry, viewDocuments, openCitation, onCorrect }: {
           </div>
         )}
       </section>
-      {openCitation && <ClinicalSummary citations={entry.clinical_summary ?? []} openCitation={openCitation} />}
+      {entry.second_review && summary}
       {review.length > 0 && (
         <section className="panel detail-panel" aria-labelledby="intake-review">
           <div className="section-heading"><h2 id="intake-review" tabIndex={-1}>Intake review required</h2></div>
@@ -323,26 +326,48 @@ function Criteria({ groups, filter, setFilter, openCitation, openPolicy }: {
   );
 }
 
-function RecommendationDetails({ groups, onReview }: { groups: CriteriaGroups; onReview: () => void }) {
+function RecommendationDetails({ groups, onReview, openCitation }: {
+  groups: CriteriaGroups;
+  onReview: () => void;
+  openCitation: (citation: Citation) => void;
+}) {
   const { all, attention, not_met, unclear, met } = groups;
   if (!all.length) return null;
-  if (met.length === all.length) return <p>All policy criteria met ({met.length}).</p>;
-  if (!attention.length) return null;
+  const single = attention.length === 1 ? attention[0] : null;
+  const source = single?.citation;
+  const other = all.length - met.length - attention.length;
 
   return (
     <div className="my-2 space-y-2">
-      <p>{not_met.length} not met · {unclear.length} unclear</p>
-      <details className="text-sm">
+      <div className="criteria-distribution" aria-hidden="true">
+        <span style={{ flexGrow: met.length }} />
+        <span style={{ flexGrow: not_met.length }} />
+        <span style={{ flexGrow: unclear.length }} />
+        {other > 0 && <span className="bg-slate-400" style={{ flexGrow: other }} />}
+      </div>
+      {met.length === all.length ? <p>All policy criteria met ({met.length}).</p> : (
+        <p className="text-sm">{met.length} met · {not_met.length} not met · {unclear.length} unclear{other > 0 && ` · ${other} other`}</p>
+      )}
+      {single && (
+        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          <strong>{single.description || single.criterion_id} ({label(single.status)})</strong>
+          {single.reason && <p>{single.reason}</p>}
+          {source && <button type="button" className="citation-link" onClick={() => openCitation(source)}>
+            View source · p. {source.page}
+          </button>}
+        </div>
+      )}
+      {attention.length > 1 && <details className="text-sm">
         <summary className="cursor-pointer">Flagged items ({attention.length})</summary>
         <ul className="mt-2 list-disc pl-4">
           {attention.map(item => (
             <li key={item.criterion_id}>{item.description || item.criterion_id} ({label(item.status)})</li>
           ))}
         </ul>
-      </details>
-      <button type="button" className="citation-link" onClick={onReview}>
+      </details>}
+      {attention.length > 0 && <button type="button" className="citation-link" onClick={onReview}>
         Review flagged criteria ({attention.length})
-      </button>
+      </button>}
     </div>
   );
 }
@@ -570,6 +595,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const router = useRouter();
   const panel = useSearchParams().get("panel");
   const [selectedTab, setTab] = useState<Tab | null>(null);
+  const now = useDeadlineClock();
   const [citation, setCitation] = useState<Citation | null>(null);
   const [criteriaFilter, setCriteriaFilter] = useState<CriteriaFilter>("all");
   const [policySelection, setPolicySelection] = useState<PolicySelection | null>(null);
@@ -631,7 +657,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const showRecommendation = !withdrawn && canReview && Boolean(entry.ai_recommendation);
   const groups = groupCriteria(entry.criteria ?? []);
   const canJump = canDecide && (!nurse || entry.nurse_approval_blocker === null);
-  const overdue = !closed && Date.parse(entry.due_at ?? "") <= Date.now();
+  const due = deadlineDisplay(entry.due_at, now);
   const reason = entry.reason?.trim();
   const genericReason = !reason || reason === label(entry.status) || reason === action?.label ||
     (entry.status === "needs_review" && action?.tab === "evidence" && reason === "Clinical review required");
@@ -675,7 +701,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         </div>
       )}
       <section className="page-heading case-heading">
-        <div>
+        <div className="case-identity">
           <h1>{caseReference(entry)}</h1>
           <p>{caseService(entry)}</p>
         </div>
@@ -685,7 +711,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
               ? <span className="badge badge-attention">Verify policy</span>
               : <Badge value={entry.final_decision || entry.status} />}
           </div>
-          {!withdrawn && <span className={overdue ? "deadline-risk" : undefined}><Icon name="clock" /> {closed ? "Review complete" : remaining(entry.due_at, Date.now())}</span>}
+          {!withdrawn && <span className={closed ? undefined : due.className} title={timestamp(entry.due_at)}>
+            <Icon name="clock" /> {closed ? "Review complete" : due.text}
+          </span>}
           {!closed && (session.role === "provider" || session.role === "intake") &&
             <CaseWithdrawal key={`${session.account}-${entry.id}`} entry={entry} offline={refreshFailed} />}
           {canJump && (
@@ -716,7 +744,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             {guidance && <p>{guidance}</p>}
           </div>
           {action && (
-            <button type="button" className="button" onClick={() => {
+            <button type="button" className="button primary" onClick={() => {
               if (action.tab === "evidence") return reviewCriteria(criteriaFilter);
               setTab("overview");
               requestAnimationFrame(() => {
@@ -821,7 +849,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                 {entry.policy_change && <p>{entry.policy_version && `Version ${entry.policy_version} · `}{label(entry.ai_recommendation)}</p>}
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
                   <>
-                    <RecommendationDetails groups={groups} onReview={() => reviewCriteria("attention")} />
+                    <RecommendationDetails groups={groups} openCitation={openCitation} onReview={() => reviewCriteria("attention")} />
                     {groups.all.length > 0 && (
                       <button type="button" className="citation-link" onClick={() => reviewCriteria("all")}>
                         Review all criteria ({groups.all.length})

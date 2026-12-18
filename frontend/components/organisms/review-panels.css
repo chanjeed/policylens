@@ -1,4 +1,30 @@
-.case-timing > span.deadline-risk { color: var(--red); font-weight: 600; }
+.workspace:has(.case-heading) { padding-top: 12px; }
+.page-heading.case-heading { align-items: center; padding-block: 8px; gap: 8px; }
+.case-identity, .case-heading .case-timing, .case-guidance > div {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.case-heading .case-identity p { margin: 0; }
+.case-heading .case-timing > div { flex-wrap: wrap; }
+.notice.case-guidance { padding: 6px 12px; margin-bottom: 6px; }
+.tab-row[aria-label="Case panels"] { margin-bottom: 10px; }
+.criteria-distribution { display: flex; height: 8px; border-radius: 6px; overflow: hidden; }
+.criteria-distribution span:nth-child(1) { background: #15803d; }
+.criteria-distribution span:nth-child(2) { background: #be123c; }
+.criteria-distribution span:nth-child(3) { background: #d97706; }
+@media (min-width: 781px) {
+  .review-panels[data-group] { overflow: clip !important; }
+  .review-panels #case-review {
+    position: sticky;
+    top: 12px;
+    align-self: flex-start;
+    max-height: calc(100dvh - 24px);
+  }
+}
 .deadline-warning {
   padding: 10px 13px;
   border: 1px solid #fcd34d;

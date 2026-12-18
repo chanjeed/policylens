@@ -35,6 +35,7 @@ try {
     if (url.pathname === "/api/session") return route.fulfill({
       json: { role, account: role, capabilities: role === "provider" ? [] : ["review_documents"] },
     });
+    if (url.pathname === "/api/demo-accounts") return route.fulfill({ json: [] });
     if (url.pathname === "/api/cases/synthetic") return route.fulfill({ json: entry });
     if (url.pathname === "/api/cases/synthetic/documents/chart") return route.fulfill({ status: 204 });
     assert.equal(url.pathname, "/api/cases/synthetic/policy/pdf");
@@ -56,7 +57,7 @@ try {
   };
   await page.goto("/cases/synthetic");
   const recommendation = page.locator(".recommendation");
-  await recommendation.getByText("1 not met · 1 unclear").waitFor();
+  await recommendation.getByText("1 met · 1 not met · 1 unclear").waitFor();
   await page.getByText("Check the evidence for 2 flagged criteria.").waitFor();
   assert.equal(await button("Go to decision").count(), 0);
   assert(await recommendation.getByText("Duration (Not met)").isHidden());
@@ -150,6 +151,15 @@ try {
   await button("View policy").waitFor({ state: "detached" });
   assert.equal(await button("Policy p.4").count(), 0);
   await button("Evidence · p. 2").waitFor();
+  entry.criteria.push({
+    criterion_id: "C4", description: "Exam", status: "unclear",
+    reason: "Exam date not verified.", citation: entry.criteria[0].citation,
+  });
+  await page.reload();
+  await recommendation.getByText("Exam date not verified.").waitFor();
+  await button("View source · p. 2").click();
+  await page.locator("#evidence-title:focus").waitFor();
+  entry.criteria.pop();
   entry.second_review_pending = true;
   await page.reload();
   await human.getByText("Awaiting second review").waitFor();

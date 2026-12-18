@@ -16,6 +16,24 @@ export function AnswerMode({ mode, provider, fallback_reason }: Pick<WorkspaceAn
   return <small className="muted">AI assisted{name && ` · ${name}`}</small>;
 }
 
+export function SuggestedQuestions({ prompts, pending, setQuestion }: {
+  prompts: string[];
+  pending: boolean;
+  setQuestion: (value: string) => void;
+}) {
+  return <>
+    <p className="muted mb-1 text-sm">Suggested questions</p>
+    <div className="prompt-options">
+      {prompts.map(prompt => (
+        <button type="button" key={prompt} disabled={pending} onClick={() => {
+          setQuestion(prompt);
+          document.getElementById("question")?.focus();
+        }}>{prompt}</button>
+      ))}
+    </div>
+  </>;
+}
+
 export function CopilotQuestion({ question, setQuestion, pending }: {
   question: string;
   setQuestion: (value: string) => void;

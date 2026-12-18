@@ -125,6 +125,7 @@ try {
   const question = page.getByLabel("Question", { exact: true });
   await button("Copilot").click();
   await button("Summarize the clinical evidence with source pages.").click();
+  assert(await question.evaluate(node => node === document.activeElement));
   const warning = page.getByText("Synthetic demo only. Do not enter real patient data.", { exact: true });
   await warning.waitFor();
   assert.equal(await question.getAttribute("aria-describedby"), await warning.getAttribute("id"));
@@ -249,7 +250,9 @@ try {
   await page.getByRole("alert").filter({ hasText: /couldn’t verify/ }).waitFor();
   assert.equal(await question.inputValue(), "Show overdue cases");
   assert.equal(await page.locator(".exchange").count(), 2);
-  await button(sixDays).click();
+  await button("What is due in the next 24 hours?").click();
+  assert(await question.evaluate(node => node === document.activeElement));
+  await question.fill(sixDays);
   assert.equal(await question.inputValue(), sixDays);
   assert.equal(requests.length, 4);
   await button("Ask copilot").click();
@@ -297,8 +300,7 @@ try {
   assert.equal(await button(followUp).count(), 0);
   await button("New conversation").click();
   for (const [prompt, ids] of examples) {
-    if (prompt.startsWith("Which")) await button(prompt).click();
-    else await question.fill(prompt);
+    await button(prompt).click();
     await button("Ask copilot").click();
     await page.getByRole("log").getByText(prompt, { exact: true }).waitFor();
     const answer = page.locator(".exchange-answer").last();
