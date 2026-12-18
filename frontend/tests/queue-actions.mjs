@@ -136,8 +136,25 @@ try {
   await page.keyboard.press("/");
   assert(await help.evaluate(summary => summary === document.activeElement));
   await help.click();
-  for (const width of [320, 375, 768, 781, 1024, 1100, 1280]) {
+  for (const width of [320, 375, 768, 781, 1024, 1100, 1200, 1280, 1366]) {
     await page.setViewportSize({ width, height: 720 });
+    const toggle = page.getByRole("button", { name: "Copilot", exact: true });
+    const scroller = page.locator(".workbench-scroll");
+    const initial = await toggle.boundingBox();
+    assert(initial.x + initial.width <= width && initial.y + initial.height <= 720);
+    assert.equal(await toggle.locator("span").isVisible(), width > 640);
+    await scroller.evaluate(node => node.scrollTop = node.scrollHeight);
+    assert.deepEqual(await toggle.boundingBox(), initial);
+    assert((await scroller.boundingBox()).height <= initial.y);
+    await toggle.click();
+    const drawer = await page.locator("#copilot-drawer").boundingBox();
+    const content = await scroller.boundingBox();
+    assert(content.width <= drawer.x || content.height <= drawer.y, String(width));
+    assert(drawer.y + drawer.height <= initial.y);
+    assert(await page.locator(".queue-panel").evaluate(node =>
+      node.querySelector(".case-table").getBoundingClientRect().right <= node.getBoundingClientRect().right + 1));
+    await toggle.click();
+    await scroller.evaluate(node => node.scrollTop = 0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
     assert(await page.locator(".masthead").evaluate(el => el.offsetHeight < (innerWidth <= 900 ? 130 : 75)), String(width));
     assert(await pager.evaluate(el => el.scrollWidth <= el.clientWidth), String(width));
@@ -195,7 +212,7 @@ try {
   await pageButton("Page 3").click();
   await range(21, 29, 29);
   await last.scrollIntoViewIfNeeded();
-  const offset = await page.evaluate(() => scrollY);
+  const offset = await page.locator(".workbench-scroll").evaluate(node => node.scrollTop);
   assert(offset > 0);
   await last.click();
   await page.getByRole("heading", { name: "Policy criteria" }).waitFor();
@@ -212,7 +229,7 @@ try {
   await page.getByRole("heading", { name: "PA-0001071" }).waitFor();
   await page.getByRole("navigation").getByRole("link", { name: "Review queue" }).click();
   await range(21, 29, 29);
-  await page.waitForFunction(y => Math.abs(scrollY - y) < 5, offset);
+  await page.waitForFunction(y => Math.abs(document.querySelector(".workbench-scroll").scrollTop - y) < 5, offset);
   assert.equal(await available.getAttribute("aria-pressed"), "true");
   assert.equal(await search.inputValue(), "MRI");
   await help.click();

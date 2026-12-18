@@ -22,7 +22,7 @@
     position: sticky;
     top: 12px;
     align-self: flex-start;
-    max-height: calc(100dvh - 24px);
+    max-height: calc(var(--content-height, 100dvh) - 24px);
   }
 }
 .deadline-warning {

@@ -123,7 +123,6 @@ p + p { margin-top: .65rem; }
 @media (max-width: 540px) {
   .masthead-content:has(.review-help-toggle) .wordmark span:last-child { display: none; }
   .session-controls:has(.review-help-toggle) { gap: 5px; }
-  .session-controls .button.copilot-toggle { width: 37px; padding: 0; }
 }
 .icon-button {
   display: inline-grid;

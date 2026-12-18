@@ -109,7 +109,8 @@
 .case-table td[data-field="action"] small { display: block; white-space: normal; }
 .case-table td[data-field="service"] { min-width: 120px; overflow-wrap: anywhere; }
 
-@media (min-width: 1101px) {
+.workbench-content:has(.queue-heading) { container: queue / inline-size; }
+@container queue (width > 1032px) {
   .queue-panel.panel { overflow: clip; }
   .queue-panel .table-overflow { overflow: visible; }
   .case-table th { position: sticky; top: 0; z-index: 1; }
@@ -120,20 +121,20 @@
   .case-table td[data-field="assignment"] { overflow-wrap: anywhere; }
   .queue-panel[data-compact="true"] .case-table :is(th, td) { padding: 4px 10px; }
 }
-@media (max-width: 1100px) {
+@container queue (width <= 1032px) {
   .queue-heading .queue-density { display: none; }
   .queue-heading .queue-context { order: 3; width: 100%; font-size: 12px; }
 }
-@media (max-width: 1200px) {
+@container queue (width <= 1132px) {
   .queue-summary button { grid-template-columns: 1fr auto; padding: 10px; }
   .queue-summary button span:first-child { display: none; }
 }
-@media (max-width: 980px) {
+@container queue (width <= 912px) {
   .queue-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .queue-summary button:first-child { grid-column: 1 / -1; }
   .queue-summary button { min-height: 42px; padding: 5px 10px; }
 }
-@media (max-width: 1100px) {
+@container queue (width <= 1032px) {
   .queue-summary button { grid-template-columns: 1fr auto; gap: 6px; font-size: 12px; }
   .queue-summary strong { font-size: 21px; }
   .queue-panel .queue-toolbar { padding: 12px; gap: 8px; }

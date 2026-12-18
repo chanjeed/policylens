@@ -9,49 +9,57 @@
   font-size: 0.875rem;
 }
 
+/* Keep scrolling records and sticky controls outside the fixed chat area. */
+.workbench-scroll {
+  --edge: clamp(12px, 1.5vw, 24px);
+  --dock: calc(68px + env(safe-area-inset-bottom));
+  --chat-width: min(380px, 30vw);
+  --content-height: calc(100dvh - var(--dock));
+  height: var(--content-height);
+  overflow: auto;
+  scroll-padding-block: 12px;
+}
+.workbench-scroll[data-chat-open="true"] {
+  margin-right: calc(var(--chat-width) + 2 * var(--edge));
+}
 .copilot-toggle, .copilot-drawer {
-  --edge: clamp(12px, 2vw, 24px);
   position: fixed;
   right: var(--edge);
-  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
   z-index: 40;
 }
 .copilot-toggle {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: white;
-  border: 1px solid #c7d2fe;
-  box-shadow: 0 4px 14px #3730a340;
-  cursor: pointer;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 9px;
+  border-radius: 999px;
+  background: #4338ca;
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 3px 10px #3730a333;
 }
-.copilot-toggle span { display: none; }
-.copilot-toggle:hover, .copilot-toggle[aria-expanded="true"] { background: #eef2ff; }
-@media (min-width: 1101px) {
-  .copilot-toggle {
-    position: static;
-    display: flex;
-    gap: 6px;
-    width: auto;
-    height: 38px;
-    padding: 0 12px 0 5px;
-    color: #4338ca;
-    border-radius: 10px;
-    font-weight: 600;
-    box-shadow: none;
+.copilot-toggle svg { background: white; border-radius: 50%; padding: 2px; }
+.copilot-toggle:hover, .copilot-toggle[aria-expanded="true"] { background: #3730a3; }
+@media (max-width: 1199px) {
+  .workbench-scroll[data-chat-open="true"] {
+    margin-right: 0;
+    --chat-height: min(54dvh, 520px);
+    --content-height: calc(100dvh - var(--dock) - var(--chat-height) - 8px);
+    --chat-width: calc(100vw - 2 * var(--edge));
   }
-  .copilot-toggle span { display: inline; }
-  .workspace .copilot-drawer {
-    bottom: var(--edge);
-    max-height: calc(100dvh - 72px - var(--edge));
-  }
+}
+@media (max-width: 640px) {
+  .copilot-toggle { width: 48px; padding: 0; }
+  .copilot-toggle span { display: none; }
 }
 .copilot-drawer {
-  bottom: calc(var(--edge) + 68px + env(safe-area-inset-bottom));
-  width: min(400px, 100vw - 2 * var(--edge));
-  max-height: calc(100dvh - 68px - 2 * var(--edge) - env(safe-area-inset-bottom));
+  bottom: var(--dock);
+  width: var(--chat-width);
+  height: var(--chat-height, auto);
+  max-height: calc(100dvh - var(--dock) - var(--edge));
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;

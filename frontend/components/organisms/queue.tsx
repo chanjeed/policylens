@@ -254,7 +254,7 @@ export default function Queue({ inbox }: { inbox: boolean }) {
   useEffect(() => {
     if (!query.isSuccess || !restoreY) return;
     const frame = requestAnimationFrame(() => {
-      window.scrollTo(0, restoreY);
+      panel.current?.closest(".workbench-scroll")?.scrollTo(0, restoreY);
       setRestoreY(undefined);
     });
     return () => cancelAnimationFrame(frame);
@@ -424,7 +424,8 @@ export default function Queue({ inbox }: { inbox: boolean }) {
               <div inert={changing} aria-busy={changing} className={changing ? "opacity-60" : undefined}>
                 <CaseTable cases={cases} now={now} sorting={sorting}
                   setSorting={next => update({ sorting: typeof next === "function" ? next(sorting) : next })}
-                  remember={() => client.setQueryData(viewKey, queueView(filters, query.data, window.scrollY))} />
+                  remember={() => client.setQueryData(viewKey, queueView(filters, query.data,
+                    panel.current?.closest(".workbench-scroll")?.scrollTop ?? 0))} />
               </div>
             )}
             <Pagination label="Case pagination" page={currentPage} pageSize={query.data.page_size ?? pageSize}
