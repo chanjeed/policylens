@@ -717,7 +717,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
           {!closed && (session.role === "provider" || session.role === "intake") &&
             <CaseWithdrawal key={`${session.account}-${entry.id}`} entry={entry} offline={refreshFailed} />}
           {canJump && (
-            <button type="button" className="citation-link" onClick={() => {
+            <button type="button" className="citation-link decision-jump" onClick={() => {
               const heading = document.getElementById("decision-heading");
               heading?.focus({ preventScroll: true });
               heading?.scrollIntoView({ block: "start" });
@@ -780,7 +780,8 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
         }}>
         <span className="sr-only" id="panel-keys">Use left and right arrows to move between panels. Press Enter or Space to open.</span>
         {tabs.filter(({ id }) => (id !== "evidence" || canReview) && (id !== "notes" || canUseNotes)).map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => {
+          <button key={id} type="button" aria-pressed={tab === id} onClick={event => {
+            event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" });
             if (id !== "evidence") setPolicySelection(null);
             setTab(id);
           }}>{label}</button>

@@ -264,7 +264,7 @@ export default function Workbench({ children, inbox = false, library = false }: 
           )}
         </div>
       </header>
-      <main id="main-content" className="workspace" onKeyDown={event => {
+      <main id="main-content" tabIndex={-1} className="workspace" onKeyDown={event => {
         if (open && event.key === "Escape" && drawer.current?.contains(event.target as Node)) dismiss();
       }}>
         {notice && <p className="error-panel" role="alert">{notice}</p>}
@@ -292,7 +292,10 @@ export default function Workbench({ children, inbox = false, library = false }: 
               <LensMascot size={40} /><span>Copilot</span>
             </button>}
             <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open || paused}
-              tabIndex={-1} aria-labelledby="drawer-title">
+              tabIndex={-1} aria-labelledby="drawer-title" onBlur={event => {
+                const next = event.relatedTarget;
+                if (next instanceof Node && next !== trigger.current && !event.currentTarget.contains(next)) setOpen(false);
+              }}>
               <div className="drawer-heading">
                 <h2 id="drawer-title"><LensMascot size={30} /><span><span className="sr-only">PolicyLens </span>Copilot</span></h2>
                 <Button variant="icon" aria-label="Close Copilot" onClick={dismiss}><X size={18} /></Button>

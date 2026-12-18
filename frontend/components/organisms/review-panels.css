@@ -57,10 +57,11 @@
 
 @media (max-width: 900px) {
   .tab-row[aria-label="Case panels"] {
-    flex-wrap: wrap;
-    overflow: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-padding-inline: 6px;
     gap: 4px;
-    padding: 4px 0 8px;
+    padding: 5px;
   }
   .tab-row[aria-label="Case panels"] button {
     min-height: 44px;
@@ -72,6 +73,23 @@
     background: #eef2ff;
     border-color: var(--accent);
   }
+}
+
+@media (max-width: 780px) {
+  .case-timing .decision-jump {
+    position: fixed;
+    left: 16px;
+    bottom: calc(var(--launcher-bottom) + 6px);
+    z-index: 30;
+    min-height: 44px;
+    padding: 8px 14px;
+    background: white;
+    border: 1px solid var(--accent);
+    border-radius: 22px;
+    color: #3730a3;
+    text-decoration: none;
+  }
+  .review-panels .detail-panel { padding: 12px; }
 }
 
 .review-panels .request-panel {

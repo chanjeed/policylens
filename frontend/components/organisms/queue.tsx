@@ -41,6 +41,11 @@ const metrics = [
   { id: "needs_review", name: label("needs_review"), icon: ClipboardCheck },
 ];
 
+const sortLabels = {
+  case: "Case", service: "Service", urgency: "Urgency", deadline: "Decision deadline",
+  status: "Status", assignment: "Assigned to",
+};
+
 function CaseTable({ cases, now, sorting, setSorting, remember }: {
   cases: ReviewCase[];
   now: number;
@@ -53,7 +58,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   const session = useWorkbenchSession();
   const columns: ColumnDef<ReviewCase>[] = [
     {
-      id: "case", header: "Case", accessorFn: caseReference,
+      id: "case", header: sortLabels.case, accessorFn: caseReference,
       cell: ({ row }) => {
         const id = caseId(row.original);
         return (
@@ -68,15 +73,15 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
         );
       },
     },
-    { id: "service", header: "Service", accessorFn: caseService,
+    { id: "service", header: sortLabels.service, accessorFn: caseService,
       cell: ({ row }) => <span title={row.original.service_code ?? undefined}>{caseService(row.original)}</span>,
     },
     {
-      id: "urgency", header: "Urgency", accessorFn: item => item.urgency_review ?? item.urgency,
+      id: "urgency", header: sortLabels.urgency, accessorFn: item => item.urgency_review ?? item.urgency,
       cell: ({ row }) => <Badge value={row.original.urgency_review ?? row.original.urgency} fallback="Pending" />,
     },
     {
-      id: "deadline", header: "Decision deadline", accessorFn: (entry) => deadline(entry.due_at),
+      id: "deadline", header: sortLabels.deadline, accessorFn: (entry) => deadline(entry.due_at),
       sortDescFirst: false,
       cell: ({ row }) => {
         const entry = row.original;
@@ -93,7 +98,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
       },
     },
     {
-      accessorKey: "status", header: "Status",
+      accessorKey: "status", header: sortLabels.status,
       cell: ({ row }) => <Badge value={row.original.status} />,
     },
     {
@@ -103,7 +108,8 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
         const path = casePath(item.id);
         return (
           <>
-            <Link className="case-link" href={action ? `${path}?panel=${action.tab}` : path}>
+            <Link className="case-link" aria-description={`Case ${caseId(item)}`}
+              href={action ? `${path}?panel=${action.tab}` : path}>
               {action?.label ?? "View"}
             </Link>
             {item.reason && <small>{item.reason}</small>}
@@ -117,7 +123,7 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   ];
   if (session.role !== "provider") {
     columns.splice(-1, 0, {
-      id: "assignment", header: "Assigned to", accessorFn: entry => assigneeLabel(session.accounts, entry.assigned_to),
+      id: "assignment", header: sortLabels.assignment, accessorFn: entry => assigneeLabel(session.accounts, entry.assigned_to),
       cell: ({ row }) => assigneeLabel(session.accounts, row.original.assigned_to),
     });
   }
@@ -128,22 +134,6 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
   });
   return (
     <div className="table-overflow">
-      <label className="queue-mobile queue-sort">
-        Sort by
-        <select value={sorting[0] ? sorting[0].id + (sorting[0].desc ? ":desc" : ":asc") : ""}
-          onChange={event => {
-            const [id, direction] = event.target.value.split(":");
-            setSorting(id ? [{ id, desc: direction === "desc" }] : []);
-          }}>
-          <option value="">Default order</option>
-          {table.getFlatHeaders().filter(({ column }) => column.getCanSort()).map(({ column }) => (
-            <optgroup key={column.id} label={String(column.columnDef.header)}>
-              <option value={column.id + ":asc"}>{String(column.columnDef.header)} ↑</option>
-              <option value={column.id + ":desc"}>{String(column.columnDef.header)} ↓</option>
-            </optgroup>
-          ))}
-        </select>
-      </label>
       <table className="case-table">
         <caption className="sr-only">Prior authorization review queue</caption>
         <thead><tr>
@@ -173,9 +163,8 @@ function CaseTable({ cases, now, sorting, setSorting, remember }: {
             }}>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} data-field={cell.column.id}>
-                  {["deadline", "assignment", "action"].includes(cell.column.id) && (
-                    <span className="queue-mobile card-label">{String(cell.column.columnDef.header)}</span>
-                  )}
+                  <span className={["deadline", "assignment", "action"].includes(cell.column.id)
+                    ? "queue-mobile card-label" : "queue-mobile sr-only"}>{String(cell.column.columnDef.header)}</span>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}
@@ -195,7 +184,7 @@ export default function Queue({ inbox }: { inbox: boolean }) {
   const { data: previous } = useQuery<QueueView>({ queryKey: viewKey, queryFn: skipToken, gcTime: Infinity });
   const saved = previous?.inbox === inbox ? previous : undefined;
   const [search, setSearch] = useState(saved?.search ?? "");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const sheet = useRef<HTMLDialogElement>(null);
   const compactKey = ["queue-compact", session.account];
   const { data: compact = true } = useQuery<boolean>({ queryKey: compactKey, queryFn: skipToken, gcTime: Infinity });
   const searchInput = useRef<HTMLInputElement>(null);
@@ -273,6 +262,34 @@ export default function Queue({ inbox }: { inbox: boolean }) {
   const caseStatuses = Array.from(statuses).sort();
   const filterCount = [urgency, status, assignment].filter(value => value !== "all").length;
   const filtered = Boolean(metric || search || actionable || filterCount);
+  const filterFields = (
+    <>
+      <label>
+        <span className="filter-label">Urgency</span>
+        <select value={urgency} onChange={(event) => update({ urgency: event.target.value })}>
+          <option value="all">All urgency levels</option><option value="expedited">Expedited</option><option value="standard">Standard</option>
+          <option value="unverified">Unverified urgency</option>
+        </select>
+      </label>
+      <label>
+        <span className="filter-label">Status</span>
+        <select value={status} onChange={(event) => update({ status: event.target.value })}>
+          <option value="all">All statuses</option>
+          {caseStatuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}
+        </select>
+      </label>
+      {!inbox && session.role !== "provider" && (
+        <label>
+          <span className="filter-label">Assignment</span>
+          <select value={assignment} onChange={event => update({ assignment: event.target.value })}>
+            <option value="all">All assignments</option>
+            {session.role !== "intake" && <option value="mine">My cases</option>}
+            <option value="unassigned">Unassigned</option>
+          </select>
+        </label>
+      )}
+    </>
+  );
   function clearFilters() {
     setSearch("");
     update({ assignment: "all", metric: "", search: "", urgency: "all", status: "all", actionable: false });
@@ -310,8 +327,8 @@ export default function Queue({ inbox }: { inbox: boolean }) {
         <div className="button-row">
           <button type="button" className="button queue-density" aria-pressed={compact}
             onClick={() => client.setQueryData(compactKey, !compact)}>Compact rows</button>
-          <button type="button" className="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <Icon name="refresh" /> {query.isFetching ? "Refreshing…" : query.isError ? "Retry queue" : "Refresh"}
+          <button type="button" className="button queue-refresh" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            <Icon name="refresh" /> <span>{query.isFetching ? "Refreshing…" : query.isError ? "Retry queue" : "Refresh"}</span>
           </button>
           {!inbox && session.capabilities.includes("intake") && (
             <button type="button" className="button primary" aria-expanded={intakeOpen} onClick={() => {
@@ -353,7 +370,7 @@ export default function Queue({ inbox }: { inbox: boolean }) {
           </div>
           <section ref={panel} tabIndex={-1} className="panel queue-panel" data-compact={compact} aria-label="Prior authorization cases">
             <div className="queue-toolbar">
-              <span className="queue-total" role="status">{query.data.total} of {query.data.unfiltered_total} cases</span>
+              <span className="queue-total" role="status" aria-atomic="true">{query.data.total} of {query.data.unfiltered_total} cases</span>
               {!inbox && session.role !== "provider" && (
                 <button type="button" aria-pressed={actionable} className="button"
                   onClick={() => update({ actionable: !actionable })}>Available to review</button>
@@ -371,38 +388,46 @@ export default function Queue({ inbox }: { inbox: boolean }) {
                   onChange={(event) => setSearch(event.target.value)} />
                 {shortcut && !intakeOpen && !search && <kbd aria-hidden="true">/</kbd>}
               </label>
-              <button type="button" className="button queue-mobile" aria-expanded={filtersOpen}
-                aria-controls="queue-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+              <button type="button" className="button queue-mobile queue-filter-toggle" aria-haspopup="dialog"
+                aria-controls="queue-filters" onClick={() => sheet.current?.showModal()}>
                 Filters ({filterCount})
               </button>
-              <div id="queue-filters" className="queue-filters" data-open={filtersOpen}>
-                <label>
-                  <span className="filter-label">Urgency</span>
-                  <select value={urgency} onChange={(event) => update({ urgency: event.target.value })}>
-                    <option value="all">All urgency levels</option><option value="expedited">Expedited</option><option value="standard">Standard</option>
-                    <option value="unverified">Unverified urgency</option>
+              <div className="queue-filters">{filterFields}</div>
+              <dialog ref={sheet} id="queue-filters" className="queue-sheet" aria-labelledby="queue-filter-title">
+                <h2 id="queue-filter-title">Filter and sort cases</h2>
+                <p className="muted text-sm" role="status">{changing ? "Updating…" : `${query.data.total} matching cases`}</p>
+                {filterFields}
+                <label className="queue-sort">
+                  Sort by
+                  <select value={sorting[0] ? sorting[0].id + (sorting[0].desc ? ":desc" : ":asc") : ""}
+                    onChange={event => {
+                      const [id, direction] = event.target.value.split(":");
+                      update({ sorting: id ? [{ id, desc: direction === "desc" }] : [] });
+                    }}>
+                    <option value="">Default order</option>
+                    {Object.entries(sortLabels).map(([id, title]) => id === "assignment" && session.role === "provider" ? null : (
+                      <optgroup key={id} label={title}>
+                        <option value={id + ":asc"}>{title} ascending</option>
+                        <option value={id + ":desc"}>{title} descending</option>
+                      </optgroup>
+                    ))}
                   </select>
                 </label>
-                <label>
-                  <span className="filter-label">Status</span>
-                  <select value={status} onChange={(event) => update({ status: event.target.value })}>
-                    <option value="all">All statuses</option>
-                    {caseStatuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}
-                  </select>
-                </label>
-                {!inbox && session.role !== "provider" && (
-                  <label>
-                    <span className="filter-label">Assignment</span>
-                    <select value={assignment} onChange={event => update({ assignment: event.target.value })}>
-                      <option value="all">All assignments</option>
-                      {session.role !== "intake" && <option value="mine">My cases</option>}
-                      <option value="unassigned">Unassigned</option>
-                    </select>
-                  </label>
-                )}
-              </div>
-              {!filtersOpen && filterCount > 0 && (
+                <div className="button-row">
+                  <button type="button" className="button" onClick={() => update({
+                    urgency: "all", status: "all", assignment: "all", sorting: [],
+                  })}>Reset filters and sort</button>
+                  <button type="button" className="button primary" onClick={() => sheet.current?.close()}>Done</button>
+                </div>
+              </dialog>
+              {(filterCount > 0 || sorting.length > 0) && (
                 <div className="queue-mobile filter-chips">
+                  {sorting.map(({ id, desc }) => (
+                    <button key={id} type="button" onClick={() => update({ sorting: [] })}>
+                      <span className="sr-only">Remove sorting by </span>
+                      {sortLabels[id as keyof typeof sortLabels]} {desc ? "descending" : "ascending"} ×
+                    </button>
+                  ))}
                   {urgency !== "all" && <button type="button" onClick={() => update({ urgency: "all" })}>
                     <span className="sr-only">Remove urgency </span>{urgency === "unverified" ? "Unverified urgency" : label(urgency)} ×
                   </button>}

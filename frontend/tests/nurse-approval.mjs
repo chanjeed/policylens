@@ -37,8 +37,12 @@ try {
   assert.equal(await jump.count(), 0);
   entry.nurse_approval_blocker = null;
   entry.ai_recommendation = "approve";
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await approve.waitFor();
+  const rect = await jump.boundingBox();
+  assert(rect.height >= 44 && rect.y > 720);
+  assert(rect.x + rect.width < (await page.locator(".copilot-toggle").boundingBox()).x);
   await jump.click();
   await page.locator("#decision-heading:focus").waitFor();
   assert.equal(await page.getByLabel("Outcome", { exact: true }).count(), 0);

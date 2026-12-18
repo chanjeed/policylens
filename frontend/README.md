@@ -1,5 +1,13 @@
 # PolicyLens workbench
 
+## Mobile review and keyboard navigation
+
+Swipe the queue counts to see more filters. Open **Filters** to change urgency, status, assignment or sort order. Available fields depend on your role. Changes apply immediately. **Done** or Escape closes the panel and returns focus to the filter button.
+
+In a case, swipe the panel names or use the arrow keys, Home and End. Press Enter or Space to open the focused panel. When available, **Go to decision** moves focus to the review form without recording a decision.
+
+Run `node tests/queue-actions.mjs` and `node tests/case-policy.mjs` against a local frontend for keyboard, layout and selected contrast checks. The tests intercept API requests and do not establish WCAG conformance.
+
 ## Reviewer Notes
 
 Open a case as a nurse or physician and select **Reviewer Notes**. Write up to 2,000 characters and select **Add note**. Notes appear oldest first with the author, role and UTC time. They are permanent and separate from the decision reason. Changing tabs keeps an unsaved draft. Changing accounts clears it.

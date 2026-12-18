@@ -73,7 +73,11 @@ try {
   await reason.fill("   ");
   await button("Record decision").click();
   await page.getByText("Enter a reason for your decision.").waitFor();
+  assert(await reason.evaluate(node => node === document.activeElement));
+  assert.equal(await reason.getAttribute("aria-invalid"), "true");
+  assert.equal(await reason.getAttribute("aria-describedby"), "decision-reason-error");
   await reason.fill("Synthetic denial");
+  assert.equal(await reason.getAttribute("aria-invalid"), null);
   await button("Record decision").click();
   await button("Confirm denial").waitFor();
   const dialog = page.getByRole("dialog");

@@ -1,5 +1,6 @@
 import { mockAccounts, switchMockAccount } from "./mock-accounts.mjs";
 import { queuePage } from "./mock-queue.mjs";
+import { checkContrast } from "./check-contrast.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -62,6 +63,12 @@ try {
   };
   await page.getByText("Processing", { exact: true }).waitFor();
   await page.getByText(/Last updated/).waitFor();
+  await checkContrast(page, [".queue-summary strong", ".case-link", ".badge", ".copilot-toggle"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert((await page.locator("tbody tr").first().boundingBox()).y <= 350);
+  assert((await page.locator(".queue-filter-toggle").boundingBox()).height >= 44);
+  await checkContrast(page, [".queue-total", ".card-label", ".queue-filter-toggle"]);
+  await page.setViewportSize({ width: 1280, height: 720 });
   const density = page.getByRole("button", { name: "Compact rows" });
   const rowHeight = () => page.locator("tbody tr").first().evaluate(row => row.offsetHeight);
   const compactHeight = await rowHeight();
@@ -136,7 +143,7 @@ try {
   await page.keyboard.press("/");
   assert(await help.evaluate(summary => summary === document.activeElement));
   await help.click();
-  for (const width of [320, 375, 768, 781, 1024, 1100, 1200, 1280, 1366]) {
+  for (const width of [320, 375, 390, 768, 781, 1024, 1100, 1200, 1280, 1366]) {
     await page.setViewportSize({ width, height: 720 });
     const toggle = page.getByRole("button", { name: "Copilot", exact: true });
     const scroller = page.locator(".workbench-scroll");
@@ -169,28 +176,45 @@ try {
     const first = page.locator("tbody tr").first();
     assert(await first.locator("td").evaluateAll(cells => cells.every(cell =>
       cell.clientWidth > 0 && cell.scrollWidth <= cell.clientWidth + 1)), String(width));
-    assert(await first.locator(".queue-id a").evaluate(link =>
-      link.offsetHeight <= parseFloat(getComputedStyle(link).lineHeight) + 1), String(width));
+    assert(await first.locator(".queue-id a").evaluate(link => {
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      return text.getClientRects().length === 1 && link.offsetHeight >= 24;
+    }), String(width));
   }
   await page.setViewportSize({ width: 375, height: 812 });
   await pageButton("Page 2").click();
   await range(11, 20, 30);
   const filters = page.getByRole("button", { name: /^Filters/ });
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await filters.press("Enter");
+  await page.getByRole("dialog", { name: "Filter and sort cases" }).waitFor();
+  assert(await page.locator("dialog[open] select").first().evaluate(el => el === document.activeElement));
+  await page.keyboard.press("Escape");
+  assert(await filters.evaluate(el => el === document.activeElement));
   await filters.click();
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("needs_review");
-  await page.getByRole("button", { name: "Filters (1)" }).click();
+  await done.click();
+  await page.getByRole("button", { name: "Filters (1)" }).waitFor();
   await range(1, 10, 29);
   await page.getByRole("button", { name: /Remove status/ }).click();
   await range(1, 10, 30);
+  await filters.click();
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("deadline:desc");
+  await done.click();
   await page.locator("tbody tr").first().getByRole("link", { name: "PA-0001071" }).click();
   const panels = page.getByRole("group", { name: "Case panels" });
   await panels.waitFor();
-  assert(await panels.evaluate(el => el.scrollWidth <= el.clientWidth));
-  await panels.getByRole("button", { name: "History" }).click();
+  assert(await panels.evaluate(el => el.scrollWidth > el.clientWidth));
+  await panels.getByRole("button", { name: "Overview" }).press("End");
+  const history = panels.getByRole("button", { name: "History" });
+  assert(await history.evaluate(el => el === document.activeElement && el.getBoundingClientRect().right <= innerWidth));
+  await history.press("Enter");
   await page.getByRole("heading", { name: "Case history" }).waitFor();
   await page.locator(".back-link").click();
+  await filters.click();
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("");
+  await done.click();
   await page.setViewportSize({ width: 1280, height: 720 });
   const overdue = page.getByRole("button", { name: /^Overdue/ });
   const upcoming = page.getByRole("button", { name: /^Due within 24h/ });
@@ -259,6 +283,7 @@ try {
   assert.equal(await page.locator('td[data-field="assignment"]').count(), 0);
   assert.equal(await page.getByRole("combobox", { name: "Assignment" }).count(), 0);
   assert.equal(await page.locator('.queue-sort option[value="assignment:asc"]').count(), 0);
+  await done.click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await switchMockAccount(page, "physician");
   await pageButton("Page 3").click();

@@ -1,5 +1,6 @@
 // Review an applied edition without a database or a live API.
 import assert from "node:assert/strict";
+import { checkContrast } from "./check-contrast.mjs";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -59,6 +60,7 @@ try {
   const recommendation = page.locator(".recommendation");
   await recommendation.getByText("1 met · 1 not met · 1 unclear").waitFor();
   await page.getByText("Check the evidence for 2 flagged criteria.").waitFor();
+  await checkContrast(page, [".case-guidance .primary", ".recommendation .badge", ".recommendation .citation-link"]);
   assert.equal(await button("Go to decision").count(), 0);
   assert(await recommendation.getByText("Duration (Not met)").isHidden());
   await recommendation.getByText("Flagged items (2)").click();

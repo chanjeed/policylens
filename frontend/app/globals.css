@@ -33,10 +33,13 @@ a:hover { color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .65; }
-:where(button, a, input, select, textarea, iframe, summary):focus-visible {
-  outline: 2px solid #6366f1;
-  outline-offset: 3px;
+:where(button, a, input, select, textarea, iframe, summary, [tabindex]):focus-visible {
+  outline: 3px solid #3730a3;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
 }
+input::placeholder, textarea::placeholder { color: #526078; opacity: 1; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--red); }
 h1, h2, h3, p { margin: 0; }
 h1, h2 { font-family: var(--heading); font-weight: 600; line-height: 1.13; }
 h1 { font-size: clamp(1.35rem, 3vw, 1.65rem); letter-spacing: -.035em; }
@@ -210,6 +213,7 @@ td small, .document-list small { display: block; color: var(--subdued); font-siz
 .deadline-soon, .case-timing > span.deadline-soon { color: #b45309; font-weight: 600; }
 .case-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 550; overflow-wrap: anywhere; }
 .case-link svg { flex: 0 0 auto; }
+.workbench-content :is(.case-link, .back-link, .citation-link, summary) { min-height: 24px; }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -233,7 +237,7 @@ input, select, textarea {
   padding: 7px 10px;
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid #748197;
   border-radius: 6px;
 }
 .file-input {
@@ -379,6 +383,17 @@ textarea { min-width: 0; width: 100%; resize: vertical; }
 .exchange .citation-link + .citation-link { margin-left: 8px; }
 
 @media (max-width: 780px) {
+  .masthead .masthead-content:has(.primary-nav) { flex-wrap: wrap; gap: 2px; padding: 4px 12px; }
+  .masthead .wordmark, .masthead .primary-nav a { min-height: 44px; }
+  .masthead .session-user { max-width: 32vw; }
+  .masthead .session-controls :is(.review-help-toggle, .icon-button), .drawer-heading .icon-button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .workspace :is(.button, .citation-link, .back-link, .prompt-options button) { min-height: 44px; }
+  .workspace summary:not(.queue-context summary) { min-height: 44px; align-content: center; }
+  .workspace :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; min-height: 44px; }
+  .workspace:has(.queue-heading) { padding-block: 6px 16px; }
   .masthead-content { gap: 12px; padding: 0 16px; min-height: 58px; }
   .primary-nav a { font-size: .84rem; gap: 5px; }
   .workspace { padding: 29px 16px 45px; }
@@ -391,7 +406,7 @@ textarea { min-width: 0; width: 100%; resize: vertical; }
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes workbench-enter {
-    from { opacity: 0; transform: translateY(5px); }
+    from { opacity: 0; }
   }
   .workbench-content { animation: workbench-enter 180ms ease-out; }
   button { transition: background-color 130ms ease, border-color 130ms ease; }

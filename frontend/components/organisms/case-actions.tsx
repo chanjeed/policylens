@@ -261,6 +261,7 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+  const [reasonMissing, setReasonMissing] = useState(false);
 
   const blocked = refreshFailed || stale || (nurse && entry.nurse_approval_blocker !== null);
   useEffect(() => {
@@ -285,8 +286,8 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
     if (pending || blocked) return;
     const reason = String(data.get("reason") ?? "").trim();
     if (!nurse && !reason) {
-      setFailed(true);
-      setNotice("Enter a reason for your decision.");
+      setReasonMissing(true);
+      form.querySelector<HTMLTextAreaElement>("#decision-reason")?.focus();
       return;
     }
     const outcome = nurse ? "Approval" : data.get("outcome") === "denied" ? "Denial"
@@ -358,7 +359,11 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
           <option value="partial">Partially approve</option>
         </select>
         <label htmlFor="decision-reason">Reason</label>
-        <textarea id="decision-reason" name="reason" rows={3} maxLength={3000} required />
+        <textarea id="decision-reason" name="reason" rows={3} maxLength={3000} required
+          aria-invalid={reasonMissing || undefined} aria-describedby={reasonMissing ? "decision-reason-error" : undefined}
+          onInvalid={() => setReasonMissing(true)}
+          onChange={event => { if (event.target.value.trim()) setReasonMissing(false); }} />
+        {reasonMissing && <p id="decision-reason-error" className="deadline-risk" role="alert">Enter a reason for your decision.</p>}
         <label htmlFor="feedback-code">Feedback category (optional)</label>
         <select id="feedback-code" name="feedback_code" defaultValue="" aria-describedby="feedback-help">
           <option value="">Unclassified</option>

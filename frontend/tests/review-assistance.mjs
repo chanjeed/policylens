@@ -217,6 +217,7 @@ try {
   await page.getByText(/No cases match/).waitFor();
   assert.equal(await page.getByText("Possible expedited", { exact: true }).count(), 0);
   await urgencyFilter.selectOption("all");
+  await button("Done").click();
   const drafts = page.getByRole("navigation", { name: "Workbench" }).getByRole("link", { name: "Request drafts" });
   await drafts.click();
   await page.getByRole("heading", { name: "Request drafts" }).waitFor();
