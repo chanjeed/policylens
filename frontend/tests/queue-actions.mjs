@@ -142,18 +142,25 @@ try {
     const scroller = page.locator(".workbench-scroll");
     const initial = await toggle.boundingBox();
     assert(initial.x + initial.width <= width && initial.y + initial.height <= 720);
+    assert(initial.height >= 56 && initial.width >= 56);
+    assert(720 - initial.y - initial.height >= 24);
     assert.equal(await toggle.locator("span").isVisible(), width > 640);
     await scroller.evaluate(node => node.scrollTop = node.scrollHeight);
     assert.deepEqual(await toggle.boundingBox(), initial);
     assert((await scroller.boundingBox()).height <= initial.y);
+    const layout = () => scroller.evaluate(node => ({
+      width: node.clientWidth, height: node.clientHeight, scrollTop: node.scrollTop,
+      row: node.querySelector("tbody tr:last-child").getBoundingClientRect().toJSON(),
+    }));
+    const before = await layout();
     await toggle.click();
     const drawer = await page.locator("#copilot-drawer").boundingBox();
-    const content = await scroller.boundingBox();
-    assert(content.width <= drawer.x || content.height <= drawer.y, String(width));
+    assert.deepEqual(await layout(), before, "Opening Copilot at " + width);
     assert(drawer.y + drawer.height <= initial.y);
     assert(await page.locator(".queue-panel").evaluate(node =>
       node.querySelector(".case-table").getBoundingClientRect().right <= node.getBoundingClientRect().right + 1));
     await toggle.click();
+    assert.deepEqual(await layout(), before, "Closing Copilot at " + width);
     await scroller.evaluate(node => node.scrollTop = 0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
     assert(await page.locator(".masthead").evaluate(el => el.offsetHeight < (innerWidth <= 900 ? 130 : 75)), String(width));

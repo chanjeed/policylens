@@ -220,7 +220,7 @@ export default function Workbench({ children, inbox = false, library = false }: 
   }
 
   return (
-    <div className={available ? "workbench-scroll" : undefined} data-chat-open={open}>
+    <div className={available ? "workbench-scroll" : undefined}>
       <Toaster position="top-left" />
       <header className="masthead">
         <div className="masthead-content">
@@ -289,7 +289,7 @@ export default function Workbench({ children, inbox = false, library = false }: 
             </CaseChatTarget.Provider>
             {available && <button type="button" className="copilot-toggle" ref={trigger}
               aria-label="Copilot" title="Ask Copilot" aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
-              <LensMascot size={32} /><span>Copilot</span>
+              <LensMascot size={40} /><span>Copilot</span>
             </button>}
             <aside id="copilot-drawer" className="copilot-drawer" ref={drawer} hidden={!open || paused}
               tabIndex={-1} aria-labelledby="drawer-title">
