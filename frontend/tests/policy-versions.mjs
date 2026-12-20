@@ -62,6 +62,7 @@ try {
   assert.match(upload, /name="base_edition_id"\r\n\r\nold/);
   assert.match(upload, /name="source"\r\n\r\nsynthetic/);
   for (const name of ["Plan ID", "Policy ID"]) assert.equal(await page.getByLabel(name, { exact: true }).isEditable(), false);
+  assert(await page.locator('select[name="source"]').isDisabled());
   const version = page.getByLabel("Version", { exact: true });
   assert.equal(await version.inputValue(), "2");
   await version.fill("v2");
@@ -69,6 +70,7 @@ try {
   await page.getByText("Save the draft to include your latest edits.").waitFor();
   await button("Save draft").click();
   await page.getByText("Draft saved", { exact: true }).first().waitFor();
+  assert.equal(draft.definition.source, old.definition.source);
   await page.getByText("Compare versions", { exact: true }).click();
   await page.getByText("C1 · Changed", { exact: true }).waitFor();
   await page.getByText("Saved draft v2", { exact: true }).waitFor();
@@ -82,6 +84,7 @@ try {
   await page.getByRole("heading", { name: "Review draft" }).waitFor();
   assert.equal(await button("Edit as new version").count(), 0);
   assert.equal(await version.inputValue(), "v3");
+  assert(await page.locator('select[name="source"]').isDisabled());
   assert.equal(await page.getByLabel("Criterion text").inputValue(), "New rule");
   assert.equal(await page.getByLabel("Effective date").inputValue(), "");
   assert(await button("Publish").isDisabled());
@@ -93,6 +96,7 @@ try {
   assert.equal(await page.getByLabel("Compare against").inputValue(), "new");
   await page.locator("details p").filter({ hasText: "Corrected rule" }).waitFor();
   assert.equal(draft.definition.criteria[0].text, "New rule");
+  assert.equal(copied.definition.source, old.definition.source);
   console.log("Policy version upload, comparison, publication and history passed.");
 } finally {
   await browser.close();

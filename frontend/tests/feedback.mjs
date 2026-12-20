@@ -28,10 +28,12 @@ try {
     const json = data => route.fulfill({ json: data });
     if (path === "/api/session") return json({ account, role, capabilities: role === "physician" ?
       ["review_documents", "decide"] : ["review_documents"] });
-    if (path === "/api/cases/synthetic") return json(entry);
+    if (path === "/api/cases/synthetic") return json({ ...entry, approval_reason_optional: true,
+      already_signed: entry.second_review_pending && account === "physician" });
     if (path === "/api/cases/synthetic/decisions") {
       signatures.push(request.postDataJSON());
       entry.second_review_pending = signatures.length === 1;
+      if (entry.second_review_pending) entry.first_outcome = "approved";
       if (!entry.second_review_pending) entry.final_decision = entry.status = "approved";
       return json(entry);
     }
@@ -76,6 +78,9 @@ try {
   assert(await reason.evaluate(node => node === document.activeElement));
   assert.equal(await reason.getAttribute("aria-invalid"), "true");
   assert.equal(await reason.getAttribute("aria-describedby"), "decision-reason-error");
+  await reason.fill(" Denied ");
+  await button("Record decision").click();
+  await page.getByText("Enter at least 8 characters.").waitFor();
   await reason.fill("Synthetic denial");
   assert.equal(await reason.getAttribute("aria-invalid"), null);
   await button("Record decision").click();
@@ -88,12 +93,19 @@ try {
   assert.equal(await reason.inputValue(), "Synthetic denial");
   assert.equal(signatures.length, 0);
   await sign();
-  await page.getByRole("heading", { name: "Second reviewer decision" }).waitFor();
+  await page.getByText(/Waiting for another physician/).waitFor();
+  assert.equal(await button("Record decision").count(), 0);
   assert.equal(reads, 0);
   const signature = { document_version: 2, outcome: "approved", reason: "Synthetic review" };
   assert.deepEqual(signatures, [signature]);
   account = "second-physician";
   await page.reload();
+  await page.getByRole("heading", { name: "Second reviewer decision" }).waitFor();
+  assert.deepEqual(await page.locator("#outcome option:enabled").allTextContents(), ["Approve"]);
+  await page.locator("#outcome").selectOption("approved");
+  await button("Record decision").click();
+  await button("Confirm approval").waitFor();
+  await button("Back to editing").click();
   await sign("missing_evidence");
   await button("Select for evaluation").click();
   assert.equal(await button("Go to decision").count(), 0);

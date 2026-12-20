@@ -26,6 +26,7 @@ Examples:
 deadline={op:display,value:6,unit:day,upper:0,date:""}. Display means matching the countdown.
 'within 6 days' -> within, excludes overdue. Less than -> lt. More than -> gt.
 Overdue -> overdue. At risk -> risk (overdue or due within 24h); urgent -> expedited.
+Pending or unconfirmed urgency (including possible expedited) -> unverified.
 For unused deadline numbers use 0, unit day and date "". For calendar dates use only the provided
 date slots (D1, D2...) in deadline.date or received=range with start/end slots. Never guess dates.
 'Only MRI cases' after a search -> search, follow_up=true, service=MRI, other filters null.

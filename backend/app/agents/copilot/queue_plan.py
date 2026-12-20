@@ -34,7 +34,7 @@ class Deadline(Strict):
 
 Status = Literal["open", "all", "closed", "received", "analyzing", "needs_review", "ready", "in_review",
                  "pended_info", "awaiting_second_review", "approved", "denied", "partially_approved", "withdrawn"]
-Urgency = Literal["all", "expedited", "standard"]
+Urgency = Literal["all", "expedited", "standard", "unverified"]
 Documents = Literal["all", "no_attachment", "requested_pdf", "clinical_gap"]
 Received = Literal["any", "today", "yesterday", "this_week", "last_week", "this_month",
                    "last_month", "last_days", "range"]

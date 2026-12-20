@@ -14,5 +14,8 @@ tests {
   test("Only the nurse can view cases", function () {
     const nurse = bru.getEnvVar("account") === "nurse";
     expect(res.getStatus()).to.equal(nurse ? 200 : 403);
+    if (nurse) for (const row of res.getBody().cases) {
+      if (row.status === "needs_review") expect(row.review_panel).to.be.oneOf(["overview", "evidence"]);
+    }
   });
 }

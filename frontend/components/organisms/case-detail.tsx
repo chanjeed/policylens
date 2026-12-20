@@ -630,7 +630,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const editable = !closed && entry?.status !== "pended_info";
   const physician = session.role === "physician" && session.capabilities.includes("decide");
   const nurse = session.role === "nurse" && canReview && session.capabilities.includes("approve_clear");
-  const canDecide = (physician && editable) || (nurse && !closed);
+  const canDecide = (physician && editable && !entry?.already_signed) || (nurse && !closed);
   const canUpload = session.capabilities.includes("upload") && editable;
   const canCorrect = session.role === "intake" && editable;
 
@@ -835,7 +835,9 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             {showDecision && (
               <section className="panel detail-panel human-review" aria-labelledby="review-result">
                 <h2 id="review-result">Human review</h2>
-                {entry.second_review_pending ? <p>Awaiting second review</p>
+                {entry.second_review_pending ? <p>{entry.already_signed
+                  ? "You signed this decision. Waiting for another physician."
+                  : "Awaiting second review"}</p>
                   : entry.final_decision ? <p>Final decision <Badge value={entry.final_decision} /></p>
                   : <p>No final decision recorded</p>}
               </section>
@@ -894,6 +896,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
       </Group>
       {canAsk && chatTarget && createPortal(
         <Copilot key={`${session.account}-${entry.id}-${entry.document_version}`} entry={entry}
+          refresh={() => void query.refetch()}
           showPatientHistory={isReviewer(session) && !!entry.patient_context}
           openCitation={value => { setChatOpen(false); openCitation(value); }} />, chatTarget)}
     </>

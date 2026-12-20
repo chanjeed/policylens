@@ -128,7 +128,7 @@ export default function PolicyEditor({ definition, fixedIdentity, policyId, page
     const field = (name: string) => String(form.get(name) ?? "").trim();
     const list = (name: string, separator: RegExp) => field(name).split(separator).map(value => value.trim()).filter(Boolean);
     onSave({
-      source: field("source") as PolicyDefinition["source"],
+      source: fixedIdentity ? definition.source : field("source") as PolicyDefinition["source"],
       title: field("title"),
       policy_id: field("policy_id"),
       version: field("version"),
@@ -156,7 +156,7 @@ export default function PolicyEditor({ definition, fixedIdentity, policyId, page
         <p className="muted">AI suggestions may omit criteria. Check every page before publishing.</p>
         <label>Title<input name="title" required maxLength={200} defaultValue={definition.title} /></label>
         <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
-          <label>Source<select name="source" defaultValue={definition.source}>
+          <label>Source<select name="source" disabled={fixedIdentity} defaultValue={definition.source}>
             {Object.entries(policySources).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select></label>
           <label>Plan ID<input name="plan_id" {...code} readOnly={fixedIdentity} defaultValue={definition.plan_id} /></label>

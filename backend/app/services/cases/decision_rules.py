@@ -47,7 +47,7 @@ def validate_reason(reason: str | None, matches_recommendation: bool) -> str | N
     reason = reason.strip() if reason else None
     if not matches_recommendation and not reason:
         raise WorkflowError(422, "decision_reason_required")
-    if reason and (len(reason) > 4000 or len(reason) < 8):
+    if reason and not 8 <= len(reason) <= 3000:
         raise WorkflowError(422, "decision_reason_length")
     return reason
 

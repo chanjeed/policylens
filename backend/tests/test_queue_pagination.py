@@ -3,7 +3,7 @@
 from datetime import timedelta
 from urllib.parse import quote
 
-from app.database.models import Case, Document, InformationRequest, now
+from app.database.models import Case, Document, InformationRequest, Job, now
 
 
 def page(client, *, search="", **params):
@@ -16,7 +16,7 @@ def page(client, *, search="", **params):
 def test_page_boundaries_beyond_legacy_limit(user, sessions):
     nurse = user("nurse")
     due = now() + timedelta(hours=3)
-    # Equal timestamps force a stable tie-break across requests.
+    # Case numbers determine the default order even when timestamps tie.
     rows = [Case(number=i, provider_id="provider-demo", deadline_at=due, received_at=due,
                  status="needs_review" if i == 105 else "ready") for i in range(1, 106)]
     with sessions.begin() as db:
@@ -33,10 +33,25 @@ def test_page_boundaries_beyond_legacy_limit(user, sessions):
     assert first["next_id"] == second["cases"][0]["id"]
     assert second["previous_id"] == first["cases"][-1]["id"]
     pages = [page(nurse, page=p, page_size=50) for p in (1, 2, 99)]
-    assert [item["id"] for batch in pages for item in batch["cases"]] == sorted(row.id for row in rows)
+    assert [item["id"] for batch in pages for item in batch["cases"]] == [row.id for row in rows]
     assert pages[-1]["page"] == 3 and pages[-1]["next_id"] is None
     descending = page(nurse, page_size=25, sort="case", direction="desc")
     assert [item["id"] for item in descending["cases"]] == [row.id for row in reversed(rows[-25:])]
+
+
+def test_queue_defaults_to_case_number_across_deadlines_and_decisions(user, sessions):
+    nurse = user("nurse")
+    due = now() + timedelta(hours=1)
+    with sessions.begin() as db:
+        for number in reversed(range(1042, 1053)):
+            db.add(Case(number=number, provider_id="provider-demo",
+                        deadline_at=due + timedelta(hours=1052 - number),
+                        status="approved" if number == 1045 else "ready"))
+    assert [row["case_number"] for row in page(nurse)["cases"]] == [
+        f"PA-{number:07d}" for number in range(1042, 1052)
+    ]
+    assert page(nurse, sort="deadline")["cases"][0]["case_number"] == "PA-0001052"
+    assert nurse.get("/api/cases").json()["cases"][0]["case_number"] == "PA-0001052"
 
 
 def test_filters_apply_before_paging_and_search_uses_visible_values(user, sessions):
@@ -88,6 +103,19 @@ def test_display_sort_and_unverified_fax_urgency_across_pages(user, sessions):
     assert page(user("provider"), urgency="unverified")["total"] == 0
 
 
+def test_review_panel_for_failed_analysis_visible_gaps_and_clinical_review(user, sessions):
+    with sessions.begin() as db:
+        rows = [Case(number=i, deadline_at=now(), status="needs_review", provider_id="provider-demo",
+                     missing_fields=["attachments"] if i == 2 else []) for i in range(1, 4)]
+        db.add_all(rows)
+        db.flush()
+        db.add(Job(case_id=rows[0].id, document_version=1, status="failed"))
+    assert [row["review_panel"] for row in page(user("physician"))["cases"]] == [
+        "overview", "overview", "evidence",
+    ]
+    assert all("review_panel" not in row for row in page(user("provider"))["cases"])
+
+
 def test_inboxes_and_counts_respect_role_and_provider_scope(user, sessions):
     due = now() + timedelta(hours=1)
     with sessions.begin() as db:
@@ -102,6 +130,7 @@ def test_inboxes_and_counts_respect_role_and_provider_scope(user, sessions):
                                       due_at=due - timedelta(minutes=i)))
     drafts = page(user("nurse"), inbox=True, page=2)
     assert drafts["total"] == 12
+    assert all(row["review_panel"] == "overview" for row in drafts["cases"])
     assert [item["case_number"] for item in drafts["cases"]] == ["PA-0000002", "PA-0000001"]
     assert page(user("intake"), inbox=True)["total"] == 11
     provider = user("provider")

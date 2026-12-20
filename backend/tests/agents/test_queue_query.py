@@ -33,6 +33,30 @@ def ids(result):
     return [link["id"] for link in result[1]]
 
 
+def test_unverified_urgency_in_search_count_and_groups(db):
+    add(db, "pending")
+    add(db, "possible")
+    add(db, "confirmed", extracted={"urgency": "standard"})
+    add(db, "standard")
+    db.flush()
+    for key in ("pending", "possible", "confirmed"):
+        db.add(Document(case_id=key, kind="fax", version=1, filename="sample.pdf",
+                        data=b"synthetic", sha256="a" * 64))
+    for key in ("possible", "confirmed"):
+        db.add(Analysis(case_id=key, document_version=1, result={
+            "extracted": {"urgency": {"value": "expedited", "confidence": 0.83}},
+        }))
+    assert ids(ask(db, urgency="standard")) == ["confirmed", "standard"]
+    result = ask(db, urgency="unverified")
+    assert ids(result) == ["pending", "possible"]
+    assert all("Unverified urgency" in link["label"] for link in result[1])
+    assert "2 open standard cases" in ask(db, action="count", urgency="standard")[0]
+    breakdown = ask(db, action="group", group_by="urgency")[0]
+    assert "Unverified urgency · 2" in breakdown and "Standard · 2" in breakdown
+    assert not ids(ask(db, account="provider", urgency="unverified"))
+    assert len(ids(ask(db, account="provider", urgency="standard"))) == 4
+
+
 def test_display_boundaries_and_exact_durations(db):
     for name, seconds in (("before", -60), ("rounded", -59), ("exact", 0),
                           ("last", 86340), ("after", 86341)):

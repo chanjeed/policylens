@@ -10,6 +10,7 @@ from app.agents.copilot.queue_plan import QueuePlan
 from app.database.models import Analysis, Case, Document, InformationRequest
 from app.presenters import FINAL_STATUSES
 from app.services.auth import Principal
+from app.services.cases.queue import visible_urgency
 from app.services.policies.search import demo_titles
 
 
@@ -26,7 +27,7 @@ LABELS = {
     "approved": "Approved", "denied": "Denied", "withdrawn": "Withdrawn",
     "partial": "Partially approved", "partially_approved": "Partially approved",
 }
-URGENCIES = {"standard": "Standard", "expedited": "Expedited", "urgent": "Expedited"}
+URGENCIES = {"standard": "Standard", "expedited": "Expedited", "unverified": "Unverified urgency"}
 DAY = timedelta(days=1)
 MINUTES = {"day": 1440, "hour": 60, "minute": 1}
 
@@ -181,9 +182,8 @@ def case_filters(db, principal: Principal, plan: QueuePlan):
         raise Clarify("Please specify a queue status.")
     if plan.urgency != "all":
         if plan.urgency not in URGENCIES:
-            raise Clarify("Choose standard or expedited urgency.")
-        urgency = URGENCIES[plan.urgency]
-        filters.append(Case.urgency.in_([code for code, label in URGENCIES.items() if label == urgency]))
+            raise Clarify("Choose standard, expedited or unverified urgency.")
+        filters.append(visible_urgency(principal) == plan.urgency)
     if plan.service:
         predicate, label = _service(plan.service)
         filters.append(predicate)

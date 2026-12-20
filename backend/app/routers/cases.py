@@ -12,8 +12,8 @@ from app.schemas.review import CaseAssignment, PolicyReanalysis
 from app.dependencies.access import Authenticated, Database, deny, record
 from ..presenters import FINAL_STATUSES, case_detail, case_summary, utc
 from app.schemas import AnalysisRetry
-from app.database.models import Analysis, Case, Document, InformationRequest
-from app.presenters.fields import urgency_review
+from app.database.models import Analysis, Case, Document, InformationRequest, Job
+from app.presenters.fields import VISIBLE_GAPS, urgency_review
 from .shared import PageSize, require_capability, require_case
 
 
@@ -90,9 +90,20 @@ def cases(
             Analysis.case_id == Case.id, Analysis.document_version == Case.document_version,
         ).scalar_subquery()
         has_fax = select(Document.id).where(Document.case_id == Case.id, Document.kind == "fax").exists()
-    query = query.add_columns(reading, has_fax)
+    failed = signed = literal(False)
+    if principal.permits("review_documents"):
+        failed = select(Job.id).where(
+            Job.case_id == Case.id, Job.document_version == Case.document_version, Job.status == "failed",
+        ).exists() & ~select(Analysis.id).where(
+            Analysis.case_id == Case.id, Analysis.document_version == Case.document_version,
+        ).exists()
+    if principal.permits("decide"):
+        signed = queue.already_signed(principal)
+    query = query.add_columns(failed, signed, reading, has_fax)
     metadata = {}
     if page or page_size or search or urgency or status or actionable or metric or sort:
+        if not inbox and sort is None:
+            sort = "case"
         rows, metadata = queue.paginate(
             db, principal, query, page=page or 1, size=page_size or 10,
             search=unquote(search).strip().casefold(), urgency=urgency, status=status,
@@ -102,8 +113,15 @@ def cases(
         # Preserve the original contract for non-paginated API clients.
         rows = db.execute(query if inbox else query.limit(100))
     results = []
-    for item, due_at, sent_at, field, fax in rows:
+    for item, due_at, sent_at, analysis_failed, signed_by_me, field, fax in rows:
         summary = case_summary(item)
+        if signed_by_me:
+            summary["already_signed"] = True
+        if item.status == "needs_review" and principal.permits("review_documents"):
+            needs_details = analysis_failed or any(key in VISIBLE_GAPS for key in item.missing_fields) or (
+                due_at is not None and sent_at is None
+            )
+            summary["review_panel"] = "overview" if needs_details else "evidence"
         if principal.role != "provider":
             summary["assigned_to"] = item.assigned_to
         if sent_at and item.status == "pended_info":

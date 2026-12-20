@@ -2,18 +2,44 @@
 
 from datetime import timedelta
 
-from sqlalchemy import Select, case, func, literal, true
+from sqlalchemy import Select, case, func, literal, select, true
 from sqlalchemy.orm import Session, load_only
 
 from app.core.constants import FINAL_STATUSES
-from app.database.models import Case, now
+from app.database.models import Analysis, Case, Decision, Document, now
 from app.presenters import display_external_id, redact
 from app.presenters.fields import urgency_review
+from app.services.analysis.review import field_threshold
 from app.services.auth import Principal, active_users, demo_accounts_enabled
 from app.services.policies.search import demo_titles
 
 
 SERVICES = {f"SYN-SVC-{index:03}": name for index, name in enumerate(demo_titles(), 1)}
+
+
+def visible_urgency(principal: Principal):
+    """SQL counterpart of urgency_review for filters, aggregates and Copilot links."""
+    scheduled = case((Case.urgency == "urgent", "expedited"), else_=Case.urgency)
+    if principal.role == "provider":
+        return scheduled
+    reading = Analysis.result["extracted"]["urgency"]
+    value = reading["value"].as_string()
+    threshold = case(
+        (value.in_(("urgent", "expedited")), field_threshold("urgency", "expedited")),
+        else_=field_threshold("urgency", "standard"),
+    )
+    current = select(Analysis.id).where(
+        Analysis.case_id == Case.id, Analysis.document_version == Case.document_version,
+        func.coalesce(value, "") != "",
+    ).correlate(Case)
+    uncertain = current.where(func.coalesce(reading["confidence"].as_float(), 0) < threshold).exists()
+    fax = select(Document.id).where(Document.case_id == Case.id, Document.kind == "fax").correlate(Case).exists()
+    return case(
+        (Case.urgency == "expedited", scheduled),
+        (func.coalesce(Case.extracted["urgency"].as_string(), "") != "", scheduled),
+        (uncertain | (fax & ~current.exists()), "unverified"),
+        else_=scheduled,
+    )
 
 
 def _service_label(item: Case, code: str | None) -> str:
@@ -26,12 +52,12 @@ def _service_label(item: Case, code: str | None) -> str:
     return "Service identification required"
 
 
-def _visible_keys(db: Session, query: Select, search: str, urgency: str | None,
+def _visible_keys(db: Session, query: Select, search: str,
                   sort: str | None, descending: bool) -> list[str]:
     # Raw external IDs and codes may contain masked identifiers. Neither search
     # counts nor ordering may reveal them. Stream only the projection inputs and
     # keep compact keys, not every case summary, for these display-only fields.
-    if not urgency and sort != "urgency":
+    if sort != "urgency":
         # Avoid loading correlated analysis and fax data for text-only searches.
         query = query.with_only_columns(Case, literal(None), literal(False))
     query = query.options(load_only(
@@ -41,10 +67,6 @@ def _visible_keys(db: Session, query: Select, search: str, urgency: str | None,
     matches = []
     for item, *_, reading, fax in db.execute(query):
         verification = urgency_review(item, reading, fax)
-        if urgency:
-            level = "unverified" if verification else item.urgency
-            if ("expedited" if level == "urgent" else level) != urgency:
-                continue
         key = verification or item.urgency
         if search or sort == "service":
             code = redact(item, item.service_code) if item.service_code else None
@@ -59,6 +81,13 @@ def _visible_keys(db: Session, query: Select, search: str, urgency: str | None,
     if sort in {"urgency", "service"}:
         matches.sort(key=lambda pair: pair[0].casefold(), reverse=descending)
     return [case_id for _, case_id in matches]
+
+
+def already_signed(principal: Principal):
+    return (Case.status == "awaiting_second_review") & select(Decision.id).where(
+        Decision.case_id == Case.id, Decision.document_version == Case.document_version,
+        Decision.reviewer_id == principal.account,
+    ).exists()
 
 
 def _actionable(principal: Principal) -> set[str]:
@@ -97,11 +126,15 @@ def paginate(db: Session, principal: Principal, query: Select, *, page: int, siz
         "needs_review": Case.status == "needs_review",
     }
     predicate = metrics[metric] if metric else true()
+    if urgency:
+        predicate &= visible_urgency(principal) == urgency
     if status:
         aliases = ("partial", "partially_approved") if status == "partial" else (status,)
         predicate &= Case.status.in_(aliases)
     if actionable:
         predicate &= Case.status.in_(_actionable(principal))
+        if principal.permits("decide"):
+            predicate &= ~already_signed(principal)
 
     # Counts and status options respect provider, assignment and inbox scope,
     # but precede toolbar filters. Grouping avoids loading every case for cards.
@@ -121,8 +154,8 @@ def paginate(db: Session, principal: Principal, query: Select, *, page: int, siz
 
     query = _order(db, query.where(predicate), sort, descending)
     keys = None
-    if search or urgency or sort in {"service", "urgency"}:
-        keys = _visible_keys(db, query, search, urgency, sort, descending)
+    if search or sort in {"service", "urgency"}:
+        keys = _visible_keys(db, query, search, sort, descending)
         total = len(keys)
     page = min(page, max(1, (total + size - 1) // size))
     offset = (page - 1) * size

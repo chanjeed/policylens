@@ -18,6 +18,11 @@ body:json {
   {"revision":{{revision}}}
 }
 
+script:post-response {
+  bru.setVar("copyId", res.getBody().id);
+  bru.setVar("copyRevision", res.getBody().revision);
+}
+
 assert {
   res.status: eq 201
   res.body.status: eq draft

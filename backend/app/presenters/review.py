@@ -55,7 +55,7 @@ def criteria_projection(case: Case, result: dict[str, Any]) -> list[dict[str, An
     return output
 
 
-def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[str, Any]:
+def review_projection(db: Session, case: Case, result: dict[str, Any], account: str) -> dict[str, Any]:
     workflow_events = {
         "submit", "intake", "intake_fax", "intake_json", "add_document",
         "information_request", "information_response", "analysis", "clinical_analysis",
@@ -69,6 +69,8 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
         Decision.created_at.desc(), Decision.id,
     )).all()
     final = next((decision for decision in decisions if decision.confirmed), None)
+    first = next((d for d in decisions if d.document_version == case.document_version
+                  and case.status == "awaiting_second_review" and not d.confirmed), None)
     decisions_by_id = {decision.id: decision for decision in decisions}
     history = []
     for record in records:
@@ -99,5 +101,8 @@ def review_projection(db: Session, case: Case, result: dict[str, Any]) -> dict[s
         criteria=criteria_projection(case, result),
         final_decision=("partial" if final.outcome == "partially_approved" else final.outcome) if final else None,
         second_review_pending=case.status == "awaiting_second_review",
+        approval_reason_optional=result.get("recommendation") in ("approve", "approved"),
+        **({"first_outcome": "partial" if first.outcome == "partially_approved" else first.outcome,
+            "already_signed": first.reviewer_id == account} if first else {}),
         history=history,
     )

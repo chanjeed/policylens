@@ -1,0 +1,36 @@
+meta {
+  name: Reject a different source on the copied edition
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/policies/{{copyId}}
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getEnvVar("reviewed") !== "yes" || bru.getEnvVar("copyEdition") !== "yes") bru.runner.skipRequest();
+}
+
+body:json {
+  {
+    "revision": {{copyRevision}},
+    "definition": {
+      "source": "public",
+      "policy_id": "{{policyId}}",
+      "version": "2",
+      "title": "Cataract Extraction",
+      "plan_id": "BRUNO-TEST",
+      "service_codes": ["SYN-SVC-002"],
+      "effective_date": "2027-01-01",
+      "criteria": [{"id": "C1", "text": "Cataract Extraction", "page": 1}]
+    }
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.detail: eq policy_identity_changed
+}

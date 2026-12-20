@@ -129,6 +129,10 @@ export interface ReviewCase {
   final_decision?: string | null;
   nurse_approval_blocker?: string | null;
   second_review_pending?: boolean;
+  first_outcome?: "approved" | "denied" | "partial";
+  already_signed?: boolean;
+  review_panel?: "overview" | "evidence";
+  approval_reason_optional?: boolean;
   missing_fields?: string[];
   intake_review_fields?: string[];
   policy_diagnostic?: {

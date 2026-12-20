@@ -192,7 +192,7 @@ def edit(db: Database, admin: Admin, row: Edition, body: Edit) -> dict:
     try:
         checked = body.definition.checked(row.pages)
         if "base_edition_id" in row.definition:
-            if any(checked[key] != row.definition[key] for key in ("plan_id", "policy_id")):
+            if any(checked[key] != row.definition[key] for key in ("plan_id", "policy_id", "source")):
                 deny(db, admin, "policy_edit", "policy_identity_changed", status=409)
             checked["base_edition_id"] = row.definition["base_edition_id"]
         row.definition = checked

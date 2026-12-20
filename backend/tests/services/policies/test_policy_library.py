@@ -211,8 +211,10 @@ def test_upload_new_version(sessions, user, monkeypatch, version, next_version):
     assert process_policy_once(sessions)
     draft = admin.get(path).json()
     assert draft["definition"] == {**RULE, "version": next_version, "scope": "", "limitations": ""}
-    changed = {**draft["definition"], "plan_id": "OTHER"}
-    assert admin.put(path, json={"revision": draft["revision"], "definition": changed}).status_code == 409
+    for field, value in (("plan_id", "OTHER"), ("policy_id", "OTHER"), ("source", "synthetic")):
+        changed = {**draft["definition"], field: value}
+        rejected = admin.put(path, json={"revision": draft["revision"], "definition": changed})
+        assert rejected.status_code == 409 and rejected.json()["detail"] == "policy_identity_changed"
 
     def save_and_publish(number, date):
         fields = {**RULE, "version": number, "effective_date": date}
@@ -488,6 +490,8 @@ def test_copy_published_edition_without_extraction(sessions, user):
     assert admin.post(path + "/copy", json=revision).json()["definition"]["version"] == "3"
     fields = {**copy["definition"], "effective_date": "2026-02-01",
               "criteria": [{**RULE["criteria"][0], "text": "Corrected criterion"}]}
+    rejected = admin.put(draft, json={"revision": copy["revision"], "definition": {**fields, "source": "synthetic"}})
+    assert rejected.status_code == 409 and rejected.json()["detail"] == "policy_identity_changed"
     saved = admin.put(draft, json={"revision": copy["revision"], "definition": fields}).json()
     assert admin.post(draft + "/publish", json={"revision": saved["revision"], "confirmed": False}).status_code == 422
     published = admin.post(draft + "/publish", json={"revision": saved["revision"], "confirmed": True}).json()
