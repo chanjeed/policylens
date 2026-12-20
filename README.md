@@ -89,6 +89,53 @@ Compose waits for PostgreSQL and runs `alembic upgrade head` before the API star
 
 ### Prepare the full demo
 
+Run `make demo` with the API and worker running and synthetic policies SYN-001 through SYN-011 published.
+Every run **resets the four scripted MRI cases**, discarding their edits, notes, attachments and signatures.
+They keep numbers `PA-0001042` through `PA-0001045` and receive new internal IDs and deadlines.
+If another case holds any of those numbers, the command stops without changing the database.
+The paginated review queue opens in ascending case number order. The next six cases are:
+
+| PA number | Intake | Scenario |
+| --- | --- | --- |
+| 0001046 | Fax OCR | Cataract extraction without a visual assessment report |
+| 0001047 | Portal | Knee replacement with simulated physician approval |
+| 0001048 | Fax OCR | Home oxygen with a simulated request for the assessment report |
+| 0001049 | Normalized FHIR | Wheelchair seating without attachments, no model call |
+| 0001050 | Portal | Wound measurements at two visits |
+| 0001051 | Portal | Epidural injection without radiating pain |
+
+The command waits up to ten minutes for these six jobs before recording the two simulated reviewer actions locally.
+It also fills 38 other portal cases asynchronously. **An OpenAI-configured worker can incur charges immediately.**
+The worker makes its own
+recommendations. **Use synthetic data only.** With demo accounts and OpenAI generation enabled,
+masked evidence from any uploaded PDF or fax and masked policy text can leave the machine.
+The worker does not check PDF hashes to decide where to send text. Masking can miss identifiers.
+For those 44 cases, reruns preserve decisions and skip queued, running, completed and failed submissions. Use the case review
+screen to retry a failed analysis. A full replacement removes the AI cases and their receipts, so the next
+`make demo` will submit all 44 again.
+
+Only for the original six MRI cases in slots 1046–1051, `make demo REPLACE_FRONT=1` verifies a backup in
+`.artifacts/demo-backups/` and replaces those six cases including their decisions and requests.
+Check the cohort first. Restore the dump only into an isolated empty database with the same schema.
+Fresh installations and subsequent runs use plain `make demo`.
+
+The worker cohort includes synthetic ICD-10-CM codes for 40 cases. These are demo inputs, not clinically
+validated diagnoses. The four submissions `demo-ai-001-F` through `demo-ai-004-F` intentionally omit
+the code for intake correction exercises.
+
+For the previous 40-case set, finish pending jobs and run `make demo-rebalance` before `make demo`.
+It verifies a backup under `.artifacts/demo-backups/`, replaces 14 untouched demo cases and queues
+new analyses for 003-A, 004-A and 007-A while retaining their earlier results. It leaves the four
+scripted cases untouched. A partial old set or reviewer activity on affected cases blocks migration.
+Once migrated, repeating the command queues no jobs. Normal `make demo` runs never repeat the migration.
+
+For installations predating the diagnosis fields, run `make demo-repair-diagnoses` after migration.
+It corrects eligible first-version demo submissions missing only the diagnosis, retains the original
+analysis and queues a new version. **OpenAI charges may apply.** It leaves the scripted cases alone
+and skips previously corrected cases. Check current-version job counts with `make demo-status`.
+
+### Prepare the scripted demo only
+
 With the local stack running and the synthetic **SYN-001** policy published, choose one command.
 
 | Command | When to use it |

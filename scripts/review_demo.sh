@@ -37,7 +37,7 @@ run_demo() {
     docker exec -i "$api" python -B - "$@" < scripts/review_demo.py
 }
 
-if [[ $1 != replace && $1 != reset-all ]]; then
+if [[ $1 != replace && $1 != reset-all && $1 != rebalance && $1 != demo-migrate ]]; then
     run_demo "$1"
     exit
 fi
@@ -48,8 +48,10 @@ fi
 db=$(compose_service_id db)
 ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$db")
 [[ -n $ip && $(docker exec "$api" getent hosts db | awk '{print $1}') == "$ip" ]] || fail "Database address mismatch."
-if [[ $1 == reset-all ]]; then
-    echo "Replacing ALL cases with four demos and deleting ALL policy editions except published SYN-001 through SYN-011."
+if [[ $1 == reset-all || $1 == rebalance || $1 == demo-migrate ]]; then
+    if [[ $1 == reset-all ]]; then
+        echo "Replacing ALL cases with four demos and deleting ALL policy editions except published SYN-001 through SYN-011."
+    fi
     result=$(run_demo snapshot)
     count=${result%%:*}
     stamp=${result#*:}
@@ -74,6 +76,8 @@ docker exec -i "$db" pg_restore --file=/dev/null < "$archive"
 echo "Verified backup: $archive"
 if [[ $1 == reset-all ]]; then
     run_all reset-all "$count" "$stamp"
+elif [[ $1 == rebalance || $1 == demo-migrate ]]; then
+    run_demo "$1" "$count" "$stamp"
 else
     run_demo replace "$CONFIRM" "$stamp"
 fi

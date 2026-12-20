@@ -1,5 +1,6 @@
 """The manual scenarios must be repeatable without changing unrelated cases."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,170 @@ def demo(sessions, monkeypatch):
             db.add(PolicyVersion(filename=path.name, data=path.read_bytes(), status=status,
                                  definition={**definition, "version": version, "effective_date": "2020-01-01"}))
     return review_demo
+
+
+def test_demo_ai_missing_policy_rolls_back_batch(demo, sessions):
+    with sessions.begin() as db:
+        demo.apply(db, "seed")
+        original = set(db.scalars(select(Case.id)))
+    with pytest.raises(ValueError, match="Missing published policy SYN-002"), sessions.begin() as db:
+        demo.prepare_demo(db)
+    with sessions.begin() as db:
+        assert set(db.scalars(select(Case.id))) == original
+        assert db.scalar(select(func.count()).select_from(Job)) == 0
+
+
+def test_demo_preserves_unrelated_case_with_reserved_number(demo, sessions):
+    with sessions.begin() as db:
+        db.add(Case(provider_id="other", deadline_at=now()))
+    with pytest.raises(ValueError, match="PA-0001042 belongs"), sessions.begin() as db:
+        demo.prepare_demo(db)
+    with sessions.begin() as db:
+        assert db.scalars(select(Case.provider_id)).all() == ["other"]
+
+
+@pytest.fixture
+def demo_library(demo, sessions):
+    with sessions.begin() as db:
+        for path, fields in initial_policies(dataset_root()):
+            if fields["policy_id"] == "SYN-001":
+                continue
+            db.add(PolicyVersion(filename=path.name, data=path.read_bytes(), status="published",
+                                 definition=Definition.model_validate(fields).model_dump(mode="json")))
+            if fields["policy_id"] == "SYN-011":
+                break
+        db.flush()
+    return demo
+
+
+def test_showcase_first_page(demo_library, sessions):
+    demo = demo_library
+    with sessions.begin() as db:
+        assert demo.prepare_demo(db, showcase=True) == 44
+        rows = db.scalars(select(Case).order_by(Case.number)).all()
+        assert len(rows) == 48
+        assert [c.number for c in rows[:10]] == list(range(1042, 1052))
+        assert [c.external_id for c in rows[4:10]] == [f"demo-front-{n}" for n in range(1046, 1052)]
+        assert not demo.RETIRED.intersection(c.external_id for c in rows)
+        ids = [c.id for c in rows[4:]]
+        assert not demo.finish_front(db)
+    with sessions.begin() as db:
+        assert demo.prepare_demo(db, showcase=True) == 0
+        assert db.scalars(select(Case.id).order_by(Case.number).offset(4)).all() == ids
+        assert db.scalar(select(func.count()).select_from(Job)) == 44
+
+
+@pytest.fixture
+def ai_demo(demo_library, sessions):
+    with sessions.begin() as db:
+        assert demo_library.prepare_demo(db) == 40
+        db.flush()
+    return demo_library
+
+
+def test_demo_mix(demo):
+    root = dataset_root() / "synthetic_policies/evaluation"
+    labels = {row["case_id"]: row["expected_recommendation"]
+              for filename in ("labelled_cases.json", "edge_cases.json")
+              for row in json.loads((root / filename).read_text())}
+    targets = set(demo.AI_TARGETS.values())
+    assert len(targets) == 40
+    assert sum(labels[key] == "approve" for key in targets) == 24
+    assert len(targets.intersection(demo.LEGACY_TARGETS.values())) == 26
+
+
+def test_rebalance_legacy_demo(demo_library, sessions, monkeypatch):
+    demo = demo_library
+    monkeypatch.setattr(demo, "snapshot", lambda *args, **kwargs: "verified")
+    with monkeypatch.context() as old, sessions.begin() as db:
+        old.setattr(demo, "AI_TARGETS", demo.LEGACY_TARGETS)
+        assert demo.prepare_demo(db) == 40
+        db.flush()
+        for job in db.scalars(select(Job)):
+            job.status = "completed"
+            db.get(Case, job.case_id).status = "needs_review"
+            db.add(Analysis(case_id=job.case_id, document_version=1, result={}))
+        before = dict(db.execute(select(Case.external_id, Case.id)).all())
+    with pytest.raises(ValueError, match="reviewer activity"), sessions.begin() as db:
+        db.add(ReviewerNote(case_id=before["demo-ai-011-C"], account="nurse", role="nurse", text="Review"))
+        db.flush()
+        demo.rebalance(db, 44, "verified")
+    with sessions.begin() as db:
+        assert demo.rebalance(db, 44, "verified") == 17
+    with sessions.begin() as db:
+        assert demo.rebalance(db, 44, "verified") == 0
+        after = dict(db.execute(select(Case.external_id, Case.id)).all())
+        assert set(after) == demo.AI_TARGETS.keys() | demo.SCENARIOS.keys()
+        assert sum(before.get(k) == v for k, v in after.items()) == 30
+        assert db.scalar(select(func.count()).select_from(Job).where(Job.status == "queued")) == 17
+        assert set(db.scalars(select(Case.external_id).where(Case.document_version == 2))) == demo.RECHECK
+        assert demo.prepare_demo(db) == 0
+
+
+def test_demo_diagnosis_repair(ai_demo, sessions):
+    with sessions.begin() as db:
+        cases = db.scalars(select(Case).where(Case.external_id.in_(ai_demo.AI_TARGETS.keys()))).all()
+        gaps = {c.external_id for c in cases if "diagnosis_codes" in c.missing_fields}
+        assert gaps == {f"demo-ai-{i:03}-F" for i in range(1, 5)}
+        expected = {c.id: c.extracted["diagnosis_codes"]["value"] for c in cases if c.external_id not in gaps}
+        assert len(expected) == 36
+        assert next(c.extracted["diagnosis_codes"]["value"] for c in cases
+                    if c.external_id == "demo-ai-004-B") == ["M54.50"]
+        for case in cases:
+            case.extracted = {k: v for k, v in case.extracted.items() if k != "diagnosis_codes"}
+            case.missing_fields = ["diagnosis_codes"]
+            case.status = "needs_review"
+            db.add(Analysis(case_id=case.id, document_version=1, result={"recommendation": "manual_review"}))
+        for job in db.scalars(select(Job)):
+            job.status = "completed"
+    with sessions.begin() as db:
+        assert ai_demo.repair_diagnoses(db) == 36
+    with sessions.begin() as db:
+        assert db.scalar(select(func.count()).select_from(Audit).where(Audit.action == "intake_correction")) == 36
+        assert db.scalar(select(func.count()).select_from(Analysis)) == 44
+    with sessions.begin() as db:
+        assert ai_demo.repair_diagnoses(db) == 0
+        assert ai_demo.prepare_demo(db) == 0
+        assert {c.id: c.extracted["diagnosis_codes"]["value"] for c in db.scalars(
+            select(Case).where(Case.document_version == 2)
+        )} == expected
+        assert db.scalar(select(func.count()).select_from(Job).where(Job.status == "queued")) == 36
+        assert db.scalar(select(func.count()).select_from(Analysis)) == 44
+
+
+def test_demo_ai_only_queues_missing_submissions(ai_demo, sessions, capsys):
+    demo = ai_demo
+    with sessions.begin() as db:
+        scripted = set(db.scalars(select(Case.id).where(Case.external_id.in_(demo.SCENARIOS.keys()))))
+        assert len(scripted) == 4
+        assert db.scalar(select(func.count()).select_from(Case)) == 44
+        assert db.scalar(select(func.count()).select_from(Analysis)) == 4
+        assert db.scalar(select(func.count()).select_from(Job)) == 40
+        assert len(set(db.scalars(select(Case.policy_id)))) == 11
+        jobs = db.scalars(select(Job)).all()
+        jobs[0].status = "failed"
+        jobs[1].status = "running"
+        jobs[-1].status = "completed"
+        db.flush()
+        demo.remove(db, {jobs[-1].case_id})
+    with sessions.begin() as db:
+        assert demo.prepare_demo(db) == 1
+        db.flush()
+        assert scripted.isdisjoint(db.scalars(select(Case.id)))
+        ai_ids = set(db.scalars(select(Job.case_id)))
+        last = db.scalar(select(demo.CaseNumberCounter.last_number))
+        assert demo.prepare_demo(db) == 0
+        db.flush()
+        assert db.scalar(select(demo.CaseNumberCounter.last_number)) == last
+        assert dict(db.execute(select(Case.external_id, Case.number).where(
+            Case.external_id.in_(demo.SCENARIOS.keys())
+        )).all()) == {f"MRI-{n}": n for n in range(1042, 1046)}
+        assert set(db.scalars(select(Job.case_id))) == ai_ids
+        assert db.scalar(select(func.count()).select_from(Case)) == 44
+        demo.status(db)
+        assert "failed" in capsys.readouterr().out
+        assert db.scalar(select(func.count()).select_from(Job)) == 40
+        assert db.scalar(select(func.count()).select_from(demo.Submission)) == 40
 
 
 def test_backfill_patient_context_and_preserve_signatures(demo, sessions, user):

@@ -5,7 +5,7 @@ export COMPOSE_FILE ?= compose.yaml
 
 .PHONY: help setup build stop logs smoke demo-files test test-backend test-frontend quality
 .PHONY: fax-demo fax-up fax-send fax-logs fax-stop
-.PHONY: demo-status demo-seed demo-reset demo-replace
+.PHONY: demo demo-repair-diagnoses demo-status demo-seed demo-reset demo-replace
 .PHONY: demo-seed-all demo-reset-all
 .PHONY: demo-policy-status demo-policy-seed demo-policy-reset
 .PHONY: start restart status
@@ -80,6 +80,18 @@ demo-files: ## Prepare synthetic review files in .artifacts/demo
 	$(COMPOSE) exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
 	mkdir -p .artifacts/demo
 	$(COMPOSE) cp api:/tmp/m26-demo/. .artifacts/demo/
+
+.PHONY: demo-rebalance
+demo-rebalance: ## Back up, swap 14 legacy demo cases and reanalyze three (paid with OpenAI)
+	@$(COMPOSE) exec -T worker python -c 'import os; print("Analysis worker:", os.getenv("POLICYLENS_GENERATION_PROVIDER", "ollama"))'
+	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh rebalance
+
+demo-repair-diagnoses: ## Correct legacy demo diagnoses and queue reanalysis (paid with OpenAI)
+	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh repair-diagnoses
+
+demo: ## Reset four scripted cases and fill 44 worker cases (paid with OpenAI)
+	@$(COMPOSE) exec -T worker python -c 'import os; print("Analysis worker:", os.getenv("POLICYLENS_GENERATION_PROVIDER", "ollama"))'
+	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh $(if $(filter 1,$(REPLACE_FRONT)),demo-migrate,demo)
 
 demo-seed-all: ## Add missing demo cases and TR-MRI without losing progress
 demo-reset-all: ## Back up cases and policies, replace ALL cases with PA-0001042..45 and keep ONLY published SYN-001 through SYN-011
