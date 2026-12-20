@@ -1,184 +1,188 @@
 # PolicyLens | Speaker notes
 
-Allow 11 minutes for slides 1–12 and 5 minutes for the demo. Aim for about 100 words per minute. Pause at each diagram. Slides 13–43 are for questions only.
+Plan for 8 minutes 55 seconds of speaking and pauses, plus a separate 5-minute live demo after Slide 10. The timestamps include the demo. Aim for 100 words per minute and keep 65 seconds in reserve. Slides 13–44 are for questions only.
 
 ## 1. Introduction and prior authorization
 
-0:00 – 0:40
+0:00 – 0:35
 
-Hello everyone. Today, I’ll show you how PolicyLens helps review medical requests.
+Hello everyone. This is PolicyLens, an AI copilot for prior authorization.
 
-For example, a doctor orders an MRI. The patient may need approval from their health plan before the scan. In the US, we call this prior authorization, or PA.
+Imagine a patient needs an MRI. Before the scan, their health plan may need to approve it.
 
-The doctor sends the request and medical records. The health plan checks its rules. PolicyLens helps the team find the facts. A nurse or doctor makes the decision.
+Reviewers need to know which policy requirements the record supports. PolicyLens helps reviewers find the passages that support each one. AI finds the evidence. Clinicians decide.
 
-## 2. Review teams face heavy workloads and tight deadlines
+## 2. 20,000 requests a day. Every minute matters.
 
-0:40 – 1:30
+0:35 – 1:15
 
-Let’s look at a health plan with four million members. Three numbers show the size of the job.
+Imagine a health plan with four million members.
 
-First, the plan gets twenty thousand requests a day. Some arrive online. Others come by fax.
+It receives twenty thousand requests a day by fax, portal or FHIR.
 
-Second, one request can include twenty to two hundred pages. A nurse may need only a few lines.
+A single request can span twenty to two hundred pages.
 
-Third, there are deadlines. Under this rule, urgent cases usually have a limit of seventy-two hours. Standard cases have seven calendar days.
+For eligible urgent requests, reviewers have just seventy-two hours. For eligible standard requests, they have seven calendar days.
 
-Let’s see where the work slows down.
+Saving one minute per request could free up over three hundred staff-hours a day. Where does that time go?
 
-## 3. Staff retype requests and search records by hand
+## 3. Manual review creates four major bottlenecks
 
-1:30 – 2:30
+1:15 – 1:55
 
-Start at the top left. A clinic sends a fax to request an MRI of the lower back.
+A clinic submits the same MRI request online and by fax.
 
-Look at the first red box. Staff read the fax and type in the patient and test details. Then they check the records.
+Staff retype the fax details.
 
-The notes say the patient had physical therapy. But when did it start? The date is missing.
+They compare both submissions before merging them.
 
-Follow the dashed arrows. Staff ask the clinic and wait for a reply. Then they check the new records.
+The note confirms six weeks of treatment, but staff can’t find the required care summary. They contact the clinic and wait.
 
-A nurse looks for the facts and checks the plan’s rules. In this case, a doctor makes the final decision.
+A nurse checks the evidence against the policy.
 
-Let’s see how AI can help.
+How could we simplify that work?
 
-## 4. PolicyLens extracts details and links evidence to criteria
+## 4. PolicyLens addresses all four bottlenecks
 
-2:30 – 3:30
+1:55 – 2:45
 
-Here’s the same MRI request with PolicyLens. Look at the green boxes.
+Here’s the same request with PolicyLens.
 
-First, AI reads the fax and fills in the details. If a code is hard to read, staff check the original fax.
+It extracts details from the fax. Staff check uncertain fields.
 
-Next, AI spots the missing dates. It writes a message asking the clinic for them. A staff member checks the message and sends it. The reply goes into the same case.
+It flags a possible duplicate. Staff compare the two submissions and confirm the match before merging them. This keeps the decision to combine patient records with staff.
 
-Now the nurse can click a link for each rule. The link opens the page with the evidence. The nurse reads it and checks the facts.
+If the care summary is missing, PolicyLens drafts a request. Staff review it before sending.
 
-AI cannot deny a request on its own. The doctor still signs the decision.
+For each policy criterion, the nurse can open the cited passage on a masked page. The physician makes the final decision.
 
-## 5. Three technologies support the MRI review
+## 5. How PolicyLens supports each review step
 
-3:30 – 4:00
+2:45 – 3:10
 
-Three tools help with this case.
+We choose tools by task.
 
-First, OCR turns the fax into text we can search.
+OCR reads faxes. Rules compare member and service details to flag possible duplicates.
 
-Next, RAG finds the right policy and the therapy note on page three.
+Generative AI drafts requests for missing records.
 
-Finally, AI writes a question about the missing date. Staff check it before they send it.
+MedCPT finds and ranks clinical evidence.
 
-How do these tools work together?
+How does that work in practice?
 
-## 6. A background worker processes records while intake stays open
+## 6. How PolicyLens processes requests in the prototype
+
+3:10 – 4:00
+
+Our prototype uses synthetic records.
+
+PostgreSQL saves each case and queues a job so staff can keep accepting requests while a worker analyzes the documents.
+
+The worker reads scans locally. We mask known identifiers before sending text to OpenAI.
+
+If OpenAI times out, we can use a local model. A human reviewer always checks the results.
+
+If masking fails or the model refuses for safety reasons, we stop processing that request.
+
+## 7. How AI finds evidence and handles uncertainty
 
 4:00 – 5:00
 
-Let’s follow the MRI request from left to right.
+What happens when the evidence is unclear?
 
-FastAPI saves the case in PostgreSQL. A Python worker reads the files in the background. Staff can take the next request right away.
+We combine keyword search with MedCPT, rerank passages, check policy criteria and verify citations.
 
-We run OCR and search locally. Look at the green dashed line. For this demo, we use test data and hide personal details.
+Copilot uses one agent with thirteen read-only tools. Access depends on permissions.
 
-When we turn on the OpenAI API, we try it first. If it times out or hits a limit, we can try Ollama locally.
+We chose one agent to limit latency and cost, simplify access control and make tool calls easier to audit.
 
-If masking fails or a safety check blocks the request, we stop. A person checks the backup model’s findings.
+A nurse asks, “What’s missing for this MRI?” The agent selects Review criteria. The note confirms six weeks of treatment. The nurse checks for a separate care summary.
 
-## 7. Reviewers can trace an answer back to the record
+Copilot cannot approve or deny the request.
 
-5:00 – 6:00
+## 8. What must change before production deployment?
 
-The nurse can check where each answer comes from.
+5:00 – 5:35
 
-First, OCR reads the scan. The worker hides personal details. A search model called MedCPT helps find the most useful parts of the record.
+Today, the prototype runs on one machine.
 
-In our example, it finds the therapy note. The worker saves the result with a link to the page.
+Our production targets are twenty thousand daily requests, Copilot responses within eight seconds for ninety-five percent of questions, and ninety-nine point nine percent availability.
 
-Now follow the green line. The nurse asks Copilot, “What’s missing for this MRI?”
+We still need load tests, recovery drills, privacy checks and independent clinical validation.
 
-Copilot can search the record. It cannot change it. It asks the nurse to check for a separate care summary.
+These targets remain untested. How would we scale?
 
-This works with test cases. What would we need to run it for a health plan?
+## 9. Proposed Azure architecture for secure, scalable review
 
-## 8. From a working prototype to a production-ready architecture
+5:35 – 6:30
 
-6:00 – 6:45
+In our Azure proposal, portal and FHIR requests go through the gateway.
 
-Can the system handle twenty thousand requests a day? We still need to test that.
+At the top, when a fax reaches Blob Storage, Event Grid sends a notification to Service Bus.
 
-Today, Ollama can help if an OpenAI call times out. But the whole demo runs on one machine. If that machine fails, both intake and review stop.
+An intake worker checks for duplicates and calls the same API.
 
-For production, we plan to run these tasks separately. We can add resources where we need them. We also need to test our privacy controls.
+A separate queue lets AI workers scale independently as demand grows.
 
-Let’s look at the Azure design.
+Workers mask known identifiers. The AI gateway allows only approved routes. If none are available, staff review the case manually.
 
-## 9. Intake and AI processing can scale independently
+How well did our prototype perform?
 
-6:45 – 8:00
+## 10. 93% recommendation agreement across 200 synthetic cases
 
-Start on the left. Staff sign in with Microsoft Entra ID. Application Gateway sends requests to the web and API services.
+6:30 – 7:35
 
-What happens if many large PDFs arrive at once?
+We tested two hundred synthetic cases across twenty policies.
 
-Blob Storage keeps the files. Service Bus puts the jobs in a queue. Workers take jobs when they are ready. We can add more workers while staff keep taking new requests.
+Recommendations matched the reference in ninety-three percent of cases. Agreement reached ninety-six percent for criteria and ninety-nine point eight percent for citations with reference quotes.
 
-On the right, we plan to keep a second database in another zone. We still need to test what happens if the first one fails.
+We observed no unsupported approval recommendations in this sample.
 
-Private connections help protect internal services. The AI gateway controls where we send data. Before using real patient records, we need the right agreements and privacy checks.
+But of the thirty-six cases labeled for approval, PolicyLens identified twenty-two and held fourteen for review.
 
-Now let’s look at how the agents work together.
+In all fourteen, it marked the second criterion as unclear. We need clinicians to validate these results and investigate those holds.
 
-## 10. Moving evidence rechecks ahead of human review
+Let’s see this live. Watch how a nurse checks the original evidence before requesting a missing document.
 
-8:00 – 9:00
+**Evaluation source (do not read aloud)**
 
-Who asks for a second check?
+.artifacts/medcpt-history-20261217/core.json · Run 20517ea6-f653-473c-b4da-b51c9557544d · Case analysis P95 3.29 s, excluding queue time. This does not measure live Copilot latency.
 
-Today, the nurse can ask Copilot to find a missing therapy date. The nurse starts the search and waits for the answer.
+## Live demo | 7:35–12:35
 
-Now follow the green arrow. In our proposed design, the Policy Agent asks the Clinical Agent to check again. This happens before the nurse opens the case.
+Start with policy registration. Explain that the MRI cases use a separate published policy. Show the provider form, then switch to the pre-analyzed case PA-0001042 for nurse review, citations, Copilot and the draft request. Use PA-0001043 for the second physician review. Return to Slide 11.
 
-We allow one extra check for each unclear point. The nurse still reviews the evidence.
+## 11. AI-assisted review could save 24 minutes per 110-page case
 
-An extra AI call takes time and costs money. It may save the nurse time. We need to measure both.
+12:35 – 13:10
 
-Now let’s see the demo.
+How much time could this save?
 
-## Demo | 9:00–14:00
+For a 110-page case, we estimate 33 minutes of manual review.
 
-Play [the recording](../05-demo/PolicyLens_Screen_Only.mp4). Follow the [five-minute demo script](../05-demo/PolicyLens_Screen_Only_Notes.md).
+If a nurse checks 20 percent of the pages with AI, that falls to nine minutes.
 
-## 11. Estimated staff time
+That’s a potential 72 percent reduction.
 
-14:00 – 15:00
-
-How much time could a nurse save? Let’s use the middle column.
-
-The file has a hundred and ten pages. For this estimate, we assume the nurse reads every page without AI.
-
-With AI, we assume the nurse reads a summary and checks twenty-two pages. The nurse can always read more.
-
-We include time to check the rules, write a message and make a decision. The total falls from about thirty-three minutes to nine.
-
-We timed the screen actions. We still need to measure how long nurses spend reading. That’s a key question for the pilot.
+But shorter cases save less time. So what does this mean for ROI?
 
 **Sources and reference material (do not read aloud)**
 
 CAQH Index 2022 pp. 21, 22, 50 • https://www.caqh.org/sites/default/files/2022-caqh-index-report%20FINAL%20SPREAD%20VERSION.pdf • https://www.onetonline.org/link/summary/43-9041.00 • docs/customer/02-business/PolicyLens_Weighted_ROI.html • internal/design/business.md L196–209 • backend/evals/final-20261215.md • Rates checked 17 Dec 2026. Azure Retail Prices API https://prices.azure.com/api/retail/prices (armRegionName eq 'eastus', priceType eq 'Consumption', USD). https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices • https://developers.openai.com/api/docs/pricing/ • https://www.onetonline.org/link/summary/15-1244.00 • backend/evals/issue-5-20261215.csv • backend/app/libs/ocr.py • internal/evidence/assessment-performance.md lines 31–35 • AI-Powered_Prior_Authorization_Copilot.pdf pp. 1–3 • internal/design/ai-design.md lines 246–282 • scripts/review_demo.py MRI-1042 • dataset/synthetic_policies/evaluation/attachments/CASE-SYN-001-E.pdf • 2025 U.S. medians, O*NET: https://www.onetonline.org/link/summary/15-1252.00, https://www.onetonline.org/link/summary/15-2051.00, https://www.onetonline.org/link/summary/15-1212.00, https://www.onetonline.org/link/summary/29-1141.00. Staffing, adoption, reading share and overhead are scenario assumptions.
 
-## 12. First-year economics
+## 12. Projected first-year ROI of 7.6% — validate before scaling
 
-15:00 – 16:00
+13:10 – 13:55
 
-Could the plan cover its costs in the first year?
+We assume 60 percent of cases have only 20 pages.
 
-We assume six in ten files are short, three are medium and one is long. We would start small and add more teams over time.
+That brings the average saving down to about fourteen and a half minutes, with a projected first-year ROI of 7.6 percent.
 
-We estimate a saving of fourteen minutes and thirty-six seconds per case with AI. We need to save thirteen minutes and thirty-five seconds to cover our costs.
+One extra minute could nearly eliminate that return.
 
-That gives us an estimated return of seven point six percent. One extra minute of review brings it close to zero.
+I recommend piloting with one team and validating time savings, quality and ROI before expanding.
 
-I suggest we start with long files. Let’s check time, quality and deadlines before we expand.
+AI finds the evidence. Clinicians decide. Thank you.
 
 **Sources and reference material (do not read aloud)**
 
@@ -190,7 +194,7 @@ We expect the biggest time saving to come from reading fewer pages.
 
 Staff also check six fields instead of typing them. They still check three rules and make the final decision.
 
-We allow extra time for mistakes. In our test, AI put fourteen cases on hold by mistake. We assume each one takes two extra minutes. We need to check that with staff.
+The ROI model keeps the earlier assumption of 14 unnecessary holds per 200 cases, at two minutes each. We need to measure actual rework with staff.
 
 **Sources and reference material (do not read aloud)**
 
@@ -202,7 +206,7 @@ We timed the software. We did not time nurses.
 
 We tested three file sizes. For each size, we ran five tests after a warm-up. Opening a link and switching tabs took about a fifth of a second.
 
-We gave the test screen the correct link. The test tells us how fast the screen responds. It cannot tell us if AI found the right page.
+The browser test used a known link. In a separate MedCPT evaluation, 559 of 560 citations matched the reference. We observed 14 unnecessary holds in 200 synthetic cases. The cost model assumes two minutes of rework for each hold.
 
 **Sources and reference material (do not read aloud)**
 
@@ -226,7 +230,7 @@ We budgeted about five hundred and seventy-nine thousand dollars to set up the s
 
 We also set aside about four hundred and forty-one thousand dollars a year for support staff. This includes security and clinical checks.
 
-We used test results to estimate AI costs. The actual number of AI calls may change.
+The budget uses the December 15 baseline. On December 17, the 200 MedCPT cases used 228,259 input and 21,975 output tokens. The number of calls per case in production is still an assumption.
 
 **Sources and reference material (do not read aloud)**
 
@@ -569,3 +573,15 @@ Consider what happens when a new case arrives. PostgreSQL saves the case and its
 **Sources and reference material (do not read aloud)**
 
 internal/adr/0002-job-delivery.md • internal/adr/0003-search-engine.md • internal/adr/0004-ai-workflow.md • internal/adr/0006-frontend.md • internal/adr/0007-ocr.md • compose.yaml
+
+## 44. How does Case Copilot select and use its 13 tools? (Q&A only)
+
+Case Copilot has thirteen read-only tools. For missing documents, it can select review_criteria. For a specific passage, it can use search_evidence. The history tool lists submission channels for one case, while patient_history covers prior requests and decisions. Access depends on permissions and case context. The system verifies citations and logs outcomes. Only authorized reviewers can make decisions.
+
+**日本語**
+
+Case Copilotには読み取り専用ツールが13個あります。不足書類の確認にはreview_criteria、特定の記述の検索にはsearch_evidenceを使います。historyは現在の案件の提出経路、patient_historyは患者の過去の申請と審査結果を扱います。権限と案件の状態に応じてアクセスを制限し、引用を検証して処理結果を監査ログに残します。最終判断は権限を持つ審査担当者が行います。
+
+**Sources and reference material (do not read aloud)**
+
+backend/app/agents/copilot/agent.py • backend/app/workflows/copilot.py • docs/backend/copilot.md
