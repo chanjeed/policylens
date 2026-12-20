@@ -1,0 +1,20 @@
+meta {
+  name: Reject a mismatched case version before inference
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/cases/{{caseId}}/copilot
+  body: json
+  auth: none
+}
+
+body:json {
+  {"question":"What evidence is missing?","document_version":2147483647}
+}
+
+assert {
+  res.status: eq 409
+  res.body.detail: eq case_changed
+}

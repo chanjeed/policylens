@@ -93,6 +93,8 @@ def copilot_history(case_id: str, db: Database, principal: Authenticated) -> dic
 def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, principal: Authenticated):
     item = require_case(db, principal, case_id, "copilot")
     require_capability(db, principal, "copilot", "copilot", item.id)
+    if body.document_version is not None and body.document_version != item.document_version:
+        deny(db, principal, "copilot", "case_changed", status=409, case_id=item.id)
     question = body.question
     previous_intent = None
     if not body.previous:
@@ -104,10 +106,11 @@ def copilot(case_id: str, body: CopilotRequest, request: Request, db: Database, 
         ), None)
     version = item.document_version
     member_id = item.member_id
+    analysis_id = _analysis_id(db, item)
     # End the read snapshot before local inference. Queue polling writes its own audit.
     db.commit()
     def work():
-        return _answer(db, item, principal, question, previous_intent, body, request, version, member_id)
+        return _answer(db, item, principal, question, previous_intent, body, request, version, member_id, analysis_id)
     if request.url.path.endswith("/stream"):
         return stream(work, lambda: _cancel(db, principal, case_id))
     return work()
@@ -118,7 +121,13 @@ def _cancel(db, principal, case_id):
     record(db, principal, "copilot", "cancelled", case_id=case_id)
 
 
-def _answer(db, item, principal, question, previous_intent, body, request, version, member_id):
+def _analysis_id(db, item):
+    return db.scalar(select(Analysis.id).where(
+        Analysis.case_id == item.id, Analysis.document_version == item.document_version,
+    ))
+
+
+def _answer(db, item, principal, question, previous_intent, body, request, version, member_id, analysis_id):
     metrics = {}
     try:
         intent, answer, citations = copilot_workflow.run(
@@ -136,7 +145,8 @@ def _answer(db, item, principal, question, previous_intent, body, request, versi
     if authenticate(db, request.cookies.get(COOKIE_NAME)) != principal:
         deny(db, principal, "copilot", "session_required", status=401, case_id=item.id)
     db.refresh(item)
-    if item.document_version != version or item.member_id != member_id or item.merged_into:
+    if (item.document_version != version or item.member_id != member_id or item.merged_into
+            or (intent == "case_evidence" and _analysis_id(db, item) != analysis_id)):
         deny(db, principal, "copilot", "case_changed", status=409, case_id=item.id)
     record(db, principal, "copilot", "allowed", case_id=item.id, details={
         "intent": intent, "document_version": item.document_version, "citation_count": len(citations),

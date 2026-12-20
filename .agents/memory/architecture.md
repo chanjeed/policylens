@@ -1,5 +1,9 @@
 # PolicyLens architecture
 
+Case Copilot reads the current analysis and reuses its checklist, citations and masked candidates. Ordered passage keys reference stored page previews. Only chunks that cannot be reconstructed are saved separately in retrieval_excerpts. Direct policy quotes use policy_text and skip patient passages. Supplemental search uses the exact recorded library edition, including retired editions. Check document_version at request time and revalidate the case and analysis before delivering evidence.
+
+The paginated review queue defaults to ascending case numbers outside Inbox. `make demo` resets 1042–1045 and preserves existing worker submissions for 1046–1051 and the other 38 portal cases. Demo-only reviewer actions follow completed analysis for 1047 and 1048.
+
 Migration 0018_case_numbers assigns cases.number on insertion using the transactional case_number_counter row shared by all providers and channels. The UI uses case_number (PA- plus seven digits). URLs and relationships use UUIDs. Provider retry keys and external IDs are independent. Full replacement backs up and resets the counter, while scoped demo resets preserve it.
 
 System Admin > AI Quality polls GET /api/operations/quality/deepeval. POST requires
@@ -39,7 +43,7 @@ Patient context joins cases.member_id to patients.id without a case foreign key.
 
 The root React provider keeps Copilot visibility across routes. CaseDetail renders its authorized chat through a portal and passes the previous question. Other views POST to /api/copilot with the last structured query. The model selects a scoped read and composes an extractive response from authorized DB facts. For queue queries the model selects a read tool and supplies a filter delta. The server validates session-signed context for 30 minutes and executes scoped SQL using a fixed reference time. The planner receives the masked question and instructions indicating when prior results are unavailable. Changing account or route clears the displayed conversation.
 
-The optional ops/openai-demo.compose.yaml overlay gives only the worker an API secret and outbound network. Verified synthetic case assessments and pinned synthetic or public policy extraction can use Responses after masking. Other inputs and embeddings stay local. See internal/engineering/openai-demo.md for eligibility, usage measurement and rollback. The overlay is for demos without PHI.
+The optional ops/openai-demo.compose.yaml overlay gives the worker an API secret and outbound network. With demo accounts and OpenAI generation enabled, case assessment and policy extraction use masked text from all PDFs, including new uploads and faxes. File hashes do not gate dispatch. Embeddings, OCR and information request drafts stay local. See internal/engineering/openai-demo.md for usage and rollback. The overlay is for synthetic demos without PHI.
 
 Clinical summary is an extractive overview of the current analysis. The analysis service combines labeled clinical observations with source selections from the existing inference. Only excerpts grounded in masked pages are eligible. Reviewers can open the corresponding masked PDF. Older results use labeled observations without rewriting the analysis.
 

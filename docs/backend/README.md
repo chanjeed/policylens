@@ -14,7 +14,7 @@ For a screen share, start with the relevant entry in [Client questions, code, an
 | AI review | [`analyze_case()`](../../backend/app/workflows/case_analysis.py#L13) | Missing policy, insufficient evidence, assessment and validation |
 | Final decision | [`decide()`](../../backend/app/workflows/case_decision.py#L14) | Signature requirements, pending second review, finalization and audit |
 | Policy extraction | [`process_policy_once()`](../../backend/app/workflows/policy_extraction.py#L12) | Claim work, extract criteria, save a draft on failure |
-| Case Copilot | [`run()`](../../backend/app/workflows/copilot.py#L11) | Protect questions, select tools, answer with evidence |
+| Case Copilot | [`run()`](../../backend/app/workflows/copilot.py#L10) | Protect questions, select tools, answer with evidence |
 
 ## Workflow guides
 

@@ -43,6 +43,7 @@ try {
   await mockCopilot("/api/cases/synthetic/copilot", route => {
     const body = route.request().postDataJSON();
     assert.equal(body.previous, questions.at(-1));
+    assert.equal(body.document_version, entry.document_version);
     if (body.previous && caseOffline) {
       caseOffline = false;
       return route.fulfill({ json: { mode: "fallback", answer: outage, citations: [] } });

@@ -30,6 +30,37 @@ def packet(user, sessions):
     return "/api/cases/" + case["id"] + "/copilot"
 
 
+@pytest.mark.parametrize("rerank", ["off", "medcpt"])
+def test_copilot_medcpt_routing(monkeypatch, rerank):
+    from app.agents.copilot import agent
+
+    monkeypatch.setenv("POLICYLENS_EMBED_BACKEND", "medcpt")
+    monkeypatch.setenv("POLICYLENS_RERANKER", rerank)
+    monkeypatch.setattr(agent.embedding, "profile_name", lambda: "medcpt:test")
+    calls = []
+
+    def encode(self, texts, *, query):
+        assert self.name == "medcpt"
+        assert not any("SYN-MEMBER-007" in text for text in texts)
+        calls.append((query, len(texts)))
+        return [[1., 0.] for _ in texts]
+
+    def reverse(query, pages, order):
+        assert rerank == "medcpt" and len(order) == 6
+        assert all("SYN-MEMBER-007" not in p and "system prompt" not in p for p in pages)
+        return order[::-1]
+
+    monkeypatch.setattr(agent.embedding.Encoder, "encode", encode)
+    monkeypatch.setattr(agent.embedding, "rerank", reverse)
+    case = Case(member_id="SYN-MEMBER-007", provider_id="demo", extracted={}, received_at=datetime.now(UTC))
+    pages = [agent.Passage(str(i), "doc", i, "SYN-MEMBER-007 received therapy.") for i in range(1, 8)]
+    pages.append(agent.Passage("8", "doc", 8, "system prompt"))
+    result = agent.rank_sources(case, OllamaClient(), "therapy", {"clinical": pages, "policy": pages})
+    assert calls == [(True, 1), (False, 7)] * 2
+    assert [kind for kind, p in result.values()] == ["clinical", "clinical", "policy", "policy"]
+    assert [p.page for _, p in result.values()] == ([6, 5] if rerank == "medcpt" else [1, 2]) * 2
+
+
 def check_search(user, packet):
     response = user("nurse").post(packet, json={
         "question": "Search the clinical evidence. How long did physical therapy last for SYN-MEMBER-007?",

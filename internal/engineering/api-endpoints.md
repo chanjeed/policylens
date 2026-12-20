@@ -290,7 +290,7 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 
 ## Reviewing cases and updating documents
 
-`GET /api/cases` returns `{"cases":[...]}` with up to 100 entries. Open cases come first, followed in sort priority by deadline, receipt time and ID. The current API lacks pagination. Retrieve known cases directly by ID.
+`GET /api/cases` returns `{"cases":[...]}` with up to 100 entries. Open cases come first, followed in sort priority by deadline, receipt time and ID. Use `?page=1&page_size=10` for pagination, ordered by case number by default. On `needs_review` rows, clinicians receive `review_panel` (`overview` or `evidence`). The `actionable=true` filter excludes requests already signed by the current physician. For staff, the `unverified` urgency filter matches the corresponding Copilot group.
 
 `GET /api/cases/{case_id}` returns the following information.
 
@@ -298,7 +298,7 @@ with open(".artifacts/demo/fax.pdf", "rb") as pdf:
 |---|---|
 | All roles with case access | Intake summary and `information_requests` history. Providers see only issued requests for their own cases. Their `missing_fields` and `information_request_fields` are empty |
 | Intake, nurses and physicians | Internal `intake_review_fields`, role-specific extracted `fields` and `documents` with IDs, display names and versions |
-| Nurses and physicians | `policy_id`, `policy_version`, `applied_policy`, `criteria`, `ai_recommendation`, `final_decision`, `second_review_pending` and up to 20 key `history` entries |
+| Nurses and physicians | `policy_id`, `policy_version`, `applied_policy`, `criteria`, `ai_recommendation`, `final_decision`, `approval_reason_optional`, `second_review_pending`, `first_outcome` and `already_signed` when awaiting a second signature, and up to 20 key `history` entries |
 
 Use `document_version` and `applied_policy.record_id` from case details to fetch the policy PDF. If the edition used in analysis cannot be verified, `applied_policy` is null. Each criterion's `policy_page` and `supporting_policy_pages` refer to the policy PDF. See `citation.page` for the clinical document page.
 
@@ -392,9 +392,9 @@ Sample `GET /api/cases/{case_id}/criteria` response showing one criterion.
 
 ### Questions, history and lookup tools
 
-Send a 1–1,000 character question such as `{"question":"What documents are missing for the lumbar MRI?"}` to `POST /api/cases/{case_id}/copilot`. The response contains `answer` text, clinical record `citations` and `mode`. The usual mode is `agent`. If inference fails or a call is invalid, the earlier question classifier runs in `fallback` mode.
+Send a 1–1,000 character question to `POST /api/cases/{case_id}/copilot` or its `/stream` variant. Include the optional positive integer `document_version` from the open case, e.g. `{"question":"What evidence is missing?","document_version":2}`. A version mismatch returns 409. If the analysis changes during streaming, discard the turn on an error event with status 409 and refresh the case. `agent` answers include verified citations when available. `fallback` returns a retry message without citations.
 
-Ollama function calling selects up to three tools for case summaries, submission history, simulated eligibility, codes, expedited deadline risk and evidence search. The server fixes the arguments. The model cannot specify case IDs or updates. For each question, BM25 and embeddings rank current masked analysis pages and the matching policy edition. The model selects verbatim evidence from the top two excerpts per document. Policy page numbers appear in the answer. With no analysis or matches, Copilot returns existing assessments or review guidance. Audit records omit full questions and answers.
+The model selects up to three read tools. The server controls case access. For a review question, Copilot returns the recorded findings and citations. For other evidence questions, it first checks accepted quotes and masked retrieval candidates from that analysis. If these are insufficient, it searches the available masked patient pages and the exact policy edition used for review, including a retired edition. The model selects references and the server verifies the excerpts. Audit records omit full questions and answers.
 
 | Sample question | Source and behavior |
 |---|---|

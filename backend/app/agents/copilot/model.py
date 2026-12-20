@@ -18,7 +18,7 @@ from .progress import stopped
 
 class CaseTools(BaseModel):
     tools: list[Literal["case_info", "history", "eligibility", "code", "expedited_risk",
-                        "review_criteria", "search_evidence", "patient_age", "patient_history", "patient_mri_history",
+                        "review_criteria", "search_evidence", "policy_text", "patient_age", "patient_history", "patient_mri_history",
                         "patient_latest_decision", "patient_denials", "patient_denial_reason"]] = Field(
         min_length=1, max_length=3,
     )

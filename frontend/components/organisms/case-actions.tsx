@@ -6,7 +6,8 @@ import { useCopilotStream } from "@/hooks/use-copilot-stream";
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import Icon from "@/components/atoms/icon";
 import { caseId, caseService, errorText, label } from "@/lib/presentation";
-import { api, casePath, post } from "@/services/api";
+import { api, ApiError, casePath, post } from "@/services/api";
+import { CopilotChanged } from "@/services/copilot-stream";
 import { feedbackCategories, type Citation, type CopilotAnswer, type ReviewCase } from "@/types/workbench";
 import { AnswerMode, copilotNotice, CopilotQuestion, SuggestedQuestions } from "@/components/molecules/copilot-fields";
 import { CaseAnswer } from "@/components/molecules/case-answer";
@@ -261,7 +262,10 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
-  const [reasonMissing, setReasonMissing] = useState(false);
+  const [reasonError, setReasonError] = useState("");
+  const [selectedOutcome, setSelectedOutcome] = useState("");
+  const first = entry.second_review_pending ? entry.first_outcome : undefined;
+  const optional = entry.approval_reason_optional && (first ?? selectedOutcome) === "approved";
 
   const blocked = refreshFailed || stale || (nurse && entry.nurse_approval_blocker !== null);
   useEffect(() => {
@@ -285,8 +289,8 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
     const data = new FormData(form);
     if (pending || blocked) return;
     const reason = String(data.get("reason") ?? "").trim();
-    if (!nurse && !reason) {
-      setReasonMissing(true);
+    if (!nurse && ((!optional && !reason) || (reason && Array.from(reason).length < 8))) {
+      setReasonError(reason ? "Enter at least 8 characters." : "Enter a reason for your decision.");
       form.querySelector<HTMLTextAreaElement>("#decision-reason")?.focus();
       return;
     }
@@ -348,22 +352,26 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
   return (
     <aside className="panel detail-panel" aria-labelledby="decision-heading">
       <div className="section-heading"><h2 id="decision-heading" tabIndex={-1}>{entry.second_review_pending ? "Second reviewer decision" : "Reviewer decision"}</h2><span className="muted">Document version {entry.document_version}</span></div>
-      {entry.second_review_pending && <p className="muted">A different physician must record the same outcome.</p>}
+      {entry.second_review_pending && <p className="muted">
+        {first && <>First decision · {label(first)}. </>}A different physician must record the same outcome.
+      </p>}
       <form ref={decision} className="stack" onSubmit={submit}
         onChange={() => setDraftVersion(hasChanges() ? draftVersion ?? entry.document_version : null)}>
         <label htmlFor="outcome">Outcome</label>
-        <select id="outcome" name="outcome" required defaultValue="">
+        <select id="outcome" name="outcome" required defaultValue=""
+          onChange={event => { setSelectedOutcome(event.target.value); setReasonError(""); }}>
           <option value="" disabled>Select an outcome</option>
-          <option value="approved">Approve</option>
-          <option value="denied">Deny</option>
-          <option value="partial">Partially approve</option>
+          {(!first || first === "approved") && <option value="approved">Approve</option>}
+          {(!first || first === "denied") && <option value="denied">Deny</option>}
+          {(!first || first === "partial") && <option value="partial">Partially approve</option>}
         </select>
         <label htmlFor="decision-reason">Reason</label>
-        <textarea id="decision-reason" name="reason" rows={3} maxLength={3000} required
-          aria-invalid={reasonMissing || undefined} aria-describedby={reasonMissing ? "decision-reason-error" : undefined}
-          onInvalid={() => setReasonMissing(true)}
-          onChange={event => { if (event.target.value.trim()) setReasonMissing(false); }} />
-        {reasonMissing && <p id="decision-reason-error" className="deadline-risk" role="alert">Enter a reason for your decision.</p>}
+        <p id="reason-help" className="muted">{optional ? "Optional for this recommended approval." : "Required."} 8–3,000 characters if provided.</p>
+        <textarea id="decision-reason" name="reason" rows={3} maxLength={3000} required={!optional}
+          aria-invalid={!!reasonError || undefined} aria-describedby={reasonError ? "decision-reason-error" : "reason-help"}
+          onInvalid={() => setReasonError("Enter a reason for your decision.")}
+          onChange={() => setReasonError("")} />
+        {reasonError && <p id="decision-reason-error" className="deadline-risk" role="alert">{reasonError}</p>}
         <label htmlFor="feedback-code">Feedback category (optional)</label>
         <select id="feedback-code" name="feedback_code" defaultValue="" aria-describedby="feedback-help">
           <option value="">Unclassified</option>
@@ -389,8 +397,9 @@ export function DecisionForm({ entry, nurse, onComplete, ref, refreshFailed }: {
 
 interface Exchange { question: string; answer: CopilotAnswer }
 
-export function Copilot({ entry, openCitation, showPatientHistory }: {
+export function Copilot({ entry, openCitation, showPatientHistory, refresh }: {
   entry: ReviewCase;
+  refresh: () => void;
   openCitation: (citation: Citation) => void;
   showPatientHistory: boolean;
 }) {
@@ -417,7 +426,7 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
     setNotice("");
     try {
       const answer = await stream.ask<CopilotAnswer>(`${casePath(entry.id)}/copilot`, {
-        question: prompt, previous: exchanges.at(-1)?.question,
+        question: prompt, previous: exchanges.at(-1)?.question, document_version: entry.document_version,
       });
       if (!answer) return;
       const issue = copilotNotice(answer);
@@ -428,6 +437,10 @@ export function Copilot({ entry, openCitation, showPatientHistory }: {
       setExchanges((history) => [...history, { question: prompt, answer }]);
       setQuestion("");
     } catch (error) {
+      if (error instanceof CopilotChanged || (error instanceof ApiError && error.status === 409)) {
+        setExchanges([]);
+        refresh();
+      }
       setNotice(errorText(error));
     } finally {
       setPending(false);

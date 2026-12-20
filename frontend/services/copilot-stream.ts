@@ -1,3 +1,9 @@
+export class CopilotChanged extends Error {
+  constructor() {
+    super("The case changed. Check the latest review before asking again.");
+  }
+}
+
 export async function readCopilot<T>(body: ReadableStream<Uint8Array>, stage: (s: string) => void) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -19,6 +25,7 @@ export async function readCopilot<T>(body: ReadableStream<Uint8Array>, stage: (s
         if (event === "status") stage(data.stage);
         if (event === "result") result = data;
         if (event === "done" && result) return result;
+        if (event === "error" && data.status === 409) throw new CopilotChanged();
         if (event === "error") throw new Error(data.status === 401
           ? "Sign in again to continue." : "Unable to verify the response. Refresh and try again.");
       }

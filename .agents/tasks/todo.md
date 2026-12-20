@@ -1,5 +1,144 @@
 # PolicyLens の実装
 
+## デモ反映と実モデルでの照合
+
+- [x] 既存50件を保持し、デモのAPI・ワーカー・画面に review-reuse-1220-r3 を適用。旧タグ medcpt-local を保持。
+- [x] 合成案件 PA-0001117 で審査1件と承認されたCopilot計6問を実行。承認・却下の署名は行わない。
+- [x] 適用ポリシー原文の検索を判定一覧から分離し、同一ページ前後の候補を含める。
+
+### Review
+
+審査とCopilotの監査記録はすべてOpenAI gpt-6-luna。1問目はストリーム取得に失敗し監査のみ確認。2～3問目の画面ではMRI依頼、保存療法5週間、例外不該当、要約書なしを確認。4問目は判定一覧のみ、5問目は例外条文の検索漏れがあった。修正後の6問目で適用版5ページの条文が一致した。画面記録は .artifacts/browser/real-rag-1220-*.png に保存。オフラインの全体テスト860件合格、OllamaとDeepEvalに依存する5件スキップ。
+
+## 審査と案件Copilotの根拠を一致させる
+
+```md
+# 保存済みの審査を使う
+
+## Progress
+
+- [x] 判定・引用を優先し、廃止後も適用された版だけを参照する。
+- [x] 文書更新・再審査の前後で旧回答を拒否する。
+- [x] 検索候補を識別し、保存済みの根拠で不足する場合だけ追加検索する。
+- [x] 整合性テストとChromiumで結果と引用を照合する。
+
+## Plan and decisions
+
+backend/app/services/analysis/pipeline.py でマスク済みページ内の候補を識別し、同じ解析結果から案件Copilotが復元する。検索候補は判定として扱わない。backend/app/workflows/copilot.py で保存済みの判定・候補を先に使い、不足時は追加検索する。画面から文書版を送りAPIの開始時と終了時に確認する。既存データの書き換えや新規依存は不要。
+
+## Validation and recovery
+
+backend の pytest、frontend の型検査とビルド、ローカルの合成案件で引用、検索回数、ポリシーの版、更新後の挙動を照合する。検証は独立DBで繰り返し、既存DBには書き込まない。
+
+## Review
+
+検索時の文書IDとページだけでは同一ページ内の候補を区別できないため、解析結果内の候補キーを追加。ページ保存上限を超えて復元できない候補はマスク済み抜粋を一度だけ保存する。以前の解析では判定と引用を使い、識別できない検索候補は復元しない。
+
+OCR入りのオフラインコンテナでpytest 857件合格。Ollama 1件とDeepEval 4件はスキップ。保存済みの根拠で回答できる場合は追加検索0回、不足時は1回を確認。frontend の型検査、本番ビルド、ストリームテスト、review-assistance、policy-changeが合格。
+
+Chromiumと実API、合成PDF、メモリDB、固定のモデル応答で引用文・ページの一致、廃止版の参照、再審査時の回答クリアを確認。2タブで文書を追加し、旧版の質問への409と新版への自動更新を確認。実モデルの精度・所要時間、PostgreSQL、Bruno CLIは未検証。
+```
+
+## 提出前の機能整合性
+
+```md
+# 審査画面とサーバーで同じ判断条件を使う
+
+## Progress
+
+- [x] 同じ文書版への二重署名を防ぎ、二人目に初回結果を表示する。理由は推奨承認時のみ任意、入力時は8〜3000文字とする。
+- [x] 一覧とCopilotで未確認FAXを通常案件から分け、一覧のリンクと詳細タブを一致させる。
+- [x] 派生ポリシーの出典を固定し、保存時にも検証する。
+- [x] APIテストとChromiumで5件を確認する。
+
+## Context and plan
+
+backend/app の案件表示と一覧APIで署名状態と遷移先を返し、frontend の審査画面で利用する。Copilotの集計にも一覧の判定を使う。派生版は元の出典を維持する。新規依存・DB変更なし。
+
+## Validation and recovery
+
+backend で .venv/bin/python -m pytest、frontend で pnpm typecheck と tests 配下のPlaywrightを実行し、上記の表示と送信可否を確認する。既存DBを変更せず独立した合成データで再試行する。
+
+## Review
+
+既存のOCR入りDockerイメージでネットワークを無効化し、SQLiteでpytestを実行。846件合格、OllamaとDeepEvalに依存する5件はスキップ。ホストのOCRツール不足とガイドのリンクずれを切り分け、リンクを修正した。pnpm typecheck、pnpm build、git diff --check 合格。
+
+ChromiumとローカルAPIで通常2件・未確認1件、解析失敗と臨床審査の遷移、短い理由の拒否、推奨承認での理由省略、署名者の待機と別医師の確定、公開分類の派生版の保存と再読込を確認。単一接続のメモリDBは直列で使用し、質問の検索条件と追加情報回答後の解析結果にはテスト値を使用した。frontend/tests の feedback、queue-actions、policy-versions、draft-protection、policy-change、information-requests も合格。Bruno CLIは未導入。
+```
+
+## モバイル・アクセシビリティ改善 7〜8
+
+- [x] 審査一覧を省スペース化し、幅390pxで先頭案件を350px以内に表示する。検索・絞り込み・並べ替えを維持する。
+- [x] 詳細のタブと判定欄への移動を改善し、Copilotの開閉で本文を動かさない。判定権限と確認操作を維持する。
+- [x] キーボード、フォーカス、読み上げ用ラベル、入力エラー、タッチ領域とコントラストをPlaywrightで確認する。
+
+frontend の既存コンポーネントとCSSを変更し、モックの回帰テスト・型検査・本番ビルドで検証。依存追加・API変更なし。
+
+### Review
+
+make test-frontend と Playwright の queue-actions、case-policy、nurse-approval、feedback、review-assistance、draft-protection、case-assignment が成功。幅390pxで先頭行の上端347px。幅320、390、1366pxの合成案件の一覧と詳細で測定した文字の最低コントラストは5.62対1。実機、読み上げソフト、全画面のWCAG適合性は未検証。
+
+## Copilot 右下配置
+
+- [x] PCはラベル付き、スマホはアイコンで右下に固定し、本文とチャットの表示範囲を分ける。
+- [x] 開閉時の重なり、スクロール位置の復元、質問入力と引用遷移をモックで確認し、型検査とビルドを行う。
+
+### Review
+
+幅1200pxでチャット展開時に一覧が31pxはみ出したため、一覧の実幅でレイアウトを切り替えた。幅320〜1366pxの9条件を含む queue-actions、review-assistance、case-policy、draft-protection、pnpm typecheck、pnpm build が成功。端末のソフトウェアキーボードは未検証。
+
+## 審査画面の改善 4〜6 · 2026-12-18
+
+- [x] 一覧と詳細で残り時間と超過時間を共通表示し、24時間の境界を検証する。
+- [x] 推奨と確定の色、主要操作とフィルター、取り下げと否認の確認ボタンを区別する。
+- [x] Copilot の入口と質問候補を整理し、自動送信せず編集できることを確認する。
+
+frontend 内で完結し、権限・送信先・判定を維持。型検査、時刻境界テスト、ローカルのモックブラウザテストで確認する。
+
+### Review
+
+pnpm typecheck、pnpm build、deadline-display と copilot-stream の単体テスト、review-assistance、draft-protection、case-withdrawal、patient-context、queue-actions、case-policy、case-assignment が成功。再取得直後の超過時間が古い問題を修正し再検証した。幅320、390、1101、1366pxで一覧と詳細のCopilot開閉を確認。実API・実モデルへの送信なし。
+
+## 審査画面の改善 · 2026-12-18
+
+- [x] 案件詳細の上部を圧縮し、臨床要約と審査操作を確認しやすくする。
+- [x] 判定済みの基準を集計し、要確認が1件なら利用可能な理由と出典を直接表示する。
+- [x] 一覧の表示密度を変更可能にし、PCとスマホの表示、型検査、モックの審査導線を検証する。
+
+既存の判定・権限とAPIを維持する。frontend の components/organisms を変更し、ローカル開発サーバーで合成データを使う。
+
+### Review
+
+frontend で pnpm typecheck、Playwright の tests/queue-actions.mjs、tests/case-policy.mjs、tests/case-assignment.mjs が成功。モックのアカウント一覧と表示密度変更の待機を補った。幅320、390、1101、1366pxでページの横溢れなし。幅1366pxで先頭行の上端273px、詳細本文311px。実APIでの審査は未実施。
+
+## Copilot search_evidence · 2026-12-18
+
+- [x] Reuse configured retrieval encoders and optional MedCPT reranking on masked passages. Keep two results per source group and verify legacy behavior.
+- [x] Compare retrieval, verified page citations, abstention and timed tool stages on the same synthetic packets. Cap external selection at 72 attempts and USD 0.10. Keep case DB and worker unchanged.
+- [x] Run isolated regression tests and record results, limitations and rollback.
+
+### Review
+
+842 passed, 6 skipped in the isolated full suite with current scripts and linked guides. See backend/evals/copilot-search-20261218.md for the precision regression and latency scope. The API-only update initially failed because the host model path resolved to the container path. Restored the host path to .artifacts/retrieval-models, verified local HTTP 200 on API, web and proxy, and checked MRI top-1. Rollback uses policylens-api:409efe4-eval for the API alone with the same Compose overlays and host path.
+
+## MedCPT Core · 通常履歴への移行
+
+- [x] 現行の合成Coreを上限0.34 USDで一回評価し、全200件の判定履歴を含む .artifacts/medcpt-history-20261217/core.json を保存。
+- [x] 既存import_qualityで登録し、DBの件数・指標・内訳を照合してから固定表示のみ撤去。既存履歴は維持。
+- [x] 画面の型・ビルド・履歴操作を検証し、正式版のPPTX・PDF・原稿と評価結果を照合。
+
+### Review
+
+20517ea6-f653-473c-b4da-b51c9557544d はゲート通過。予約額0.3136729 USD、推定利用額0.01332409 USD。DB履歴2→3件。型検査、Nextビルド、Operations画面テスト、DB集計を使った履歴切替・4指標・各20行の内訳表示を確認。ブラウザでは認証・APIをモック、実APIのhealthは200。PDFの10・14ページを目視確認。
+
+## AI Quality · 17 Dec Core
+
+- [x] 保存済みの合成200件の集計を Evaluation history から選択できるようにした。DB履歴・ゲート・比較と分離し、通常履歴との切替と集計IDのAPI送信がないことを反映前後のブラウザテストで確認した。
+
+### Review
+
+原本と表示用の12項目が一致。型検査、Next.js・Dockerビルド、OperationsのモックAPIブラウザテストが成功。フロントだけ更新し、localhost:3000で同テスト成功、実APIのhealthは200。実アカウントのログインは未検証。再評価・DB登録なし。
+
 ## Edit as new version
 
 - [x] 公開版をロックして権限・状態・revisionを確認し、PDF・ページ・定義を新しいDraftに複製する。適用日は未設定にして監査を残す。
@@ -29,6 +168,32 @@ OCR入りの隔離コンテナで839件成功、6件スキップ。型検査・�
 
 ローカル pytest は834件成功、5件スキップ、Tesseract 未導入でFAX関連3件失敗。OCR入りの隔離コンテナで失敗分を含む36件が成功。型検査、ビルド、Chromium（モックAPIでキャンセル・確定・一覧遷移）成功。実APIとのブラウザ結合、Bruno、PostgreSQLでの同時実行は未検証。
 
+## デモ先頭10件
+- [x] 通常一覧を番号昇順にして、Inbox・明示ソートを維持。ページ単位で検証。
+- [x] 固定4件と3経路の6シナリオを再現。初回の既存MRI移行のみバックアップと状態照合を行う。
+- [x] OCRと再投入防止をテストし、実DBで6件の処理、他38件の維持、画面の順序を確認。
+
+### Review
+実画面で1042〜1051の昇順を確認。合成FAX2件のOCR、添付なしFHIRのモデル呼び出し0件、他5件のOpenAI監査記録を確認。1050は測定値を追記して再分析しReady。後続38件の番号とIDは一致。再実行時は44ジョブ完了、追加0件。既存ガイドのリンク修正後、バックエンド836件成功、6件スキップ。
+
+## 膝下への放散痛の判定
+
+- [x] PA-0001062・PA-0001097のマスキング後の入力を監査ハッシュと照合し、後処理で判定が変わらないことを確認した。
+- [x] 痛みの到達点・陰性・情報不足を区別する指示を検証し、対象2件だけを再分析した。
+
+### Review
+
+Dockerで827件成功、6件スキップ。再分析前後とも2件の入力を再構成し、監査記録のハッシュと照合した。PA-0001062はC2がmetとなりReady。PA-0001097は足首までの痛みの記載を引用したが、モデルのC2判定はunclearのまま。両件とも引用検証による判定の変更はなかった。承認想定24件中23件がReady。新しいプロンプトで外部推論を行ったのは2件のみ。
+
+## 合成PDFの否定表現と臨床基準の判定
+
+- [x] 注意書きの誤検出を修正し、実際の否定や閾値不足が保留されることを確認した。
+- [x] C2の指示を改善し、旧結果を保持して指定の合成13件だけを再分析した。
+
+### Review
+
+受付IDがPDF記載のIDと異なる場合に5件で誤検出を再現し、修正後の回帰テストで解消。Dockerで826件成功、6件スキップ。合成250件は正解ラベルを使ったオフライン検証。実際のOpenAI再分析は対象13件に限定し、11件がReadyに変わった。PA-0001062とPA-0001097は膝より下への放散痛を示す箇所を引用したがC2がunclearのまま。全40件の最新状態はReady 22件、要確認18件。
+
 ## 一覧と評価履歴のページ分け
 
 - [x] [実施計画](pagination.md) に従い、案件・評価履歴の API と共通ページ操作を実装する。
@@ -38,6 +203,32 @@ OCR入りの隔離コンテナで839件成功、6件スキップ。型検査・�
 
 2026-12-17 Docker のバックエンド全体は820件成功、6件スキップ。型検査、本番ビルド、Playwright 4本が成功。Bruno CLI 未導入のため Bruno は未実行。
 
+## OpenAIの文書処理
+
+### Progress
+
+- [x] 2026-12-17 症例審査、ポリシー抽出、ローカル専用機能、評価の経路を確認した。
+- [x] 合成専用デモで送信先のPDF照合を廃止し、マスキングと失敗時の送信停止を検証した。
+- [x] 合成EDGE01の5件を再分析し、最新の監査イベントと旧結果を照合した。
+
+### Plan of Work
+
+backend/app/services/analysis と services/policies から用途を明示し、backend/app/libs/ai/model_client.py でマスキング後に設定済みプロバイダーへ渡す。backend で .venv/bin/python -m pytest tests/integrations/test_demo_routing.py tests/privacy を実行する。稼働Workerで5件だけ新しい分析版を作り、同じ案件のOpenAI処理を繰り返さない。旧分析を保持し、外部送信停止にはローカル設定で再起動する。
+
+### Surprises & Discoveries
+
+共通クライアントは下書き作成とCopilotのフォールバックにも使われる。
+
+### Decision Log
+
+2026-12-17 送信範囲を症例審査・ポリシー抽出に限定し、独立した評価データの整合性検査を維持する。
+
+### Outcomes & Retrospective
+
+### Review
+
+合成5件の個別検証後にOpenAIで再分析し、40件の最新結果がOpenAIであることを確認した。追加承認後、デモアカウントとOpenAI設定の両方が有効なWorkerでPDF照合に依存しない処理へ移行。再起動後にモックで審査とポリシー抽出のマスキングを確認した。テスト用コンテナに参照先の運用文書を読み取り専用で渡し、820件成功、6件スキップ。
+
 ## OpenAI 起動時の DeepEval
 
 - [x] OpenAI 起動時に評価用 API をビルドし、評価開始時の確認を維持する。
@@ -46,6 +237,53 @@ OCR入りの隔離コンテナで839件成功、6件スキップ。型検査・�
 ### Review
 
 起動の4通り、評価環境の pip check、isolated_scorer_readiness、git diff --check が成功。再作成した API は Healthy で、判定は gpt-6-luna、ブロック理由なし。有料評価と外部モデルへの接続確認は未実施。
+
+## 40件のデモ構成更新
+
+### Progress
+
+- [x] 2026-12-17 合成PDFの期待値と旧3件の保存済みC2引用を確認した。
+- [x] 自動テストで承認想定24件、残り16件、診断コード不足4件と再実行を確認した。
+- [x] ローカルDBをバックアップし、14件の入れ替えと3件の再分析を実行して最新結果を集計した。
+
+### Surprises & Discoveries
+
+通常の11ポリシーには承認想定が19件ある。追加5件は既存のEDGE（境界条件用の合成PDF）を使い、外部送信せずに処理できる。
+
+### Decision Log
+
+2026-12-17 既存の審査基準を維持し、期待ラベルはテストでのみ照合する。C2（2番目の条件）の調査3件は旧結果を残すため新しい版で再分析する。
+
+### Plan of Work
+
+scripts/review_demo.py の受付対象を更新し、scripts/review_demo.sh のバックアップ検証後に旧構成の未編集案件だけを入れ替える。リポジトリ直下で backend/.venv/bin/python -m pytest backend/tests/test_review_demo.py を実行し、ローカルComposeの起動後に make demo-rebalance と make demo-status で投入17件、完了40件を確認する。再実行時は追加0件とする。変更前の状態は検証済みdumpを同一スキーマの空の隔離DBに復元して確認できる。
+
+### Outcomes & Retrospective
+
+### Review
+
+関連テスト26件が成功。OpenAI 12件とOllama 5件の処理が完了し、既存23件と合わせて最新分析40件を確認した。承認想定24件中11件がReady。残り13件はC2不明8件、追加確認フラグ3件、その他の基準未達・不明2件。診断コード不足は4件を維持。審査基準と外部送信条件は変更していない。
+
+バックアップ検証後に14件を入れ替え、3件の再分析を開始。旧3件の第2条件の保存済み引用でWorkerの evaluate_support を再実行し、met、not_met、unclear のすべてがそのまま返ることを確認。引用が一致しているため、保留はモデルの選択段階に絞られる。入力のハッシュとモデル名が同一でも007-Aは再分析でmetに変わり、003-Aと004-Aはunclearを維持した。モデルの内部判断理由は記録されていない。
+
+## make demo
+
+- [x] 合成申請36件の診断コードを新規投入・既存補正に共通化し、4件は不足のまま残す。再実行時の重複防止と実推論結果を確認する。
+
+- [x] make demo の固定4件を PA-0001042〜PA-0001045 に固定し、他案件との衝突時は中止する。
+- [x] 固定4件を毎回リセットし、11ポリシーの合成PDF計40件のうち未投入分だけを通常の受付経由で分析キューへ投入する。
+- [x] 隔離DBで初回、部分投入後、再実行時の受付数とジョブ数を検証する。
+
+### Review
+
+診断コード補正の関連テスト21件が成功。36件のOpenAI再分析と旧結果の保持、診断コード不足4件、再実行時の追加0件を確認した。対象40件はready 7件、needs_review 33件。
+
+番号固定後の関連テスト20件が成功。ローカルで4件の番号、AI40件完了、追加0件を確認した。
+
+リセット変更後も関連テスト19件が成功。固定4件の再作成とAI案件のID保持を検証し、ローカルで40件完了のまま追加0件を確認した。
+
+関連テスト19件が成功。隔離DBで1件だけの補充とポリシー不足時のロールバックを検証した。
+ローカル環境でOpenAIの生成記録と分析結果を各40件確認。処理中・完了後とも再実行時の新規投入は0件。
 
 ## 一覧の上部ナビゲーション
 

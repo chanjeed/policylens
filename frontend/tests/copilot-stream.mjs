@@ -23,5 +23,6 @@ test("split UTF-8, heartbeat and completion", async () => {
 
 test("never commit an incomplete or denied turn", async () => {
   await assert.rejects(readCopilot(body(frames), () => {}), /interrupted/);
+  await assert.rejects(readCopilot(body(frames + 'event: error\ndata: {"status":409}\n\n'), () => {}), /case changed/);
   await assert.rejects(readCopilot(body('event: error\ndata: {"status":401}\n\n'), () => {}), /Sign in/);
 });

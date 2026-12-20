@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { post } from "@/services/api";
-import { readCopilot } from "@/services/copilot-stream";
+import { CopilotChanged, readCopilot } from "@/services/copilot-stream";
 
 const labels: Record<string, string> = {
   selecting: "Understanding your question…",
@@ -26,6 +26,7 @@ export function useCopilotStream(scope: string) {
         signal: controller.signal, body: JSON.stringify(payload),
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       });
+      if (response.status === 409) throw new CopilotChanged();
       if (!response.ok || !response.body) throw new Error(response.status === 401
         ? "Sign in again to continue." : "Unable to start Copilot. Please try again.");
       const answer = await readCopilot<T>(response.body, stage => {
