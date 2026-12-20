@@ -1,0 +1,208 @@
+{
+  "label_source": "bundled synthetic labels without clinical sign-off",
+  "runs": [
+    {
+      "dataset_version": "8f265d3b9e00e3f87bb27c96e9426e131b26e0c049f8dc3c17d7fcbfcb328437",
+      "search_mode": "bm25",
+      "cases": 200,
+      "cases_evaluated": 200,
+      "policy_version_accuracy": {
+        "passed": 200,
+        "total": 200,
+        "rate": 1
+      },
+      "criterion_agreement": {
+        "passed": 575,
+        "total": 600,
+        "rate": 0.9583333333333334
+      },
+      "recommendation_agreement": {
+        "passed": 187,
+        "total": 200,
+        "rate": 0.935
+      },
+      "approval_recall": {
+        "passed": 23,
+        "total": 36,
+        "rate": 0.6388888888888888
+      },
+      "valid_met_citations": {
+        "passed": 384,
+        "total": 384,
+        "rate": 1
+      },
+      "gold_citation_agreement": {
+        "passed": 560,
+        "total": 560,
+        "rate": 1
+      },
+      "retrieval_recall_at_4": {
+        "passed": 560,
+        "total": 560,
+        "rate": 1
+      },
+      "unsupported_approvals": 0,
+      "invalid_recommendations": 0,
+      "case_p95_seconds": 3.3154952930053696,
+      "false_pends": [
+        {
+          "case_id": "CASE-SYN-002-K",
+          "criterion_mismatches": {
+            "SYN-002-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-003-A",
+          "criterion_mismatches": {
+            "SYN-003-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-004-K",
+          "criterion_mismatches": {
+            "SYN-004-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-007-K",
+          "criterion_mismatches": {
+            "SYN-007-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-008-K",
+          "criterion_mismatches": {
+            "SYN-008-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-012-K",
+          "criterion_mismatches": {
+            "SYN-012-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-014-A",
+          "criterion_mismatches": {
+            "SYN-014-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-016-A",
+          "criterion_mismatches": {
+            "SYN-016-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-016-K",
+          "criterion_mismatches": {
+            "SYN-016-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-017-K",
+          "criterion_mismatches": {
+            "SYN-017-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-018-A",
+          "criterion_mismatches": {
+            "SYN-018-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-018-K",
+          "criterion_mismatches": {
+            "SYN-018-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        },
+        {
+          "case_id": "CASE-SYN-020-K",
+          "criterion_mismatches": {
+            "SYN-020-C2": "unclear"
+          },
+          "review_flags": [],
+          "missing_field_count": 0,
+          "policy_correct": true
+        }
+      ],
+      "run_id": "9036635a-e27a-4a53-a476-09f369178716",
+      "evaluated_at": "2026-12-17T17:12:58.515368+00:00",
+      "dataset": "core",
+      "scoring_version": "1",
+      "trials": 1,
+      "search_backend": "postgresql",
+      "config_version": "a02144c1145802bd29f8692fa5d70f99808c1c0ec9da5fdc82819f02288758d9",
+      "pricing_version": "900d5c0a5fd7614a2d1a81486bc554a921c9f2dc33fdd38aa42e7ef307c51b4f",
+      "generation": {
+        "requested_provider": "openai",
+        "fallback_cases": 0,
+        "local_only_cases": 0,
+        "models": [
+          {
+            "provider": "openai",
+            "model": "gpt-6-luna",
+            "attempts": 200,
+            "completed": 200,
+            "input_tokens": 228259,
+            "output_tokens": 21581,
+            "estimated_cost_nano_usd": 26822660
+          }
+        ]
+      },
+      "false_hold_count": 13
+    }
+  ],
+  "reserved_nano_usd": 313672900,
+  "embedding_model": "medcpt",
+  "reranker": "medcpt",
+  "reranked_cases": 200,
+  "gate": true,
+  "seconds": 395.97,
+  "date": "2026-12-17",
+  "source": "Local working tree on 409efe4, including uncommitted Python changes",
+  "cohort": "Synthetic Core",
+  "budget_cap_usd": 0.34,
+  "prior_reservations_usd": 1.0074516,
+  "interrupted_attempt_cap_usd": 0.34,
+  "interrupted_attempt_cost_usd": null,
+  "release_gate_evaluated_before_trace_omission": true,
+  "python_source_sha256": "624b30bc3168e6b27a1bec2f38c6b4eb771be24de6097a7719e60738fead4039"
+}

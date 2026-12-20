@@ -388,7 +388,7 @@ def measure_run(
     postgres = (os.getenv("POLICYLENS_DATABASE_URL") or os.getenv("DATABASE_URL", "")).startswith(
         ("postgresql:", "postgresql+")
     )
-    from app.services.analysis.assessment import INSTRUCTIONS, PATH_INSTRUCTIONS
+    from app.services.analysis.assessment import INSTRUCTIONS, LEG_PAIN_INSTRUCTIONS, PATH_INSTRUCTIONS
 
     report.update(
         run_id=str(uuid4()), evaluated_at=datetime.now(timezone.utc).isoformat(),
@@ -398,7 +398,7 @@ def measure_run(
             ("GENERATION_PROVIDER", "ollama"), ("CHAT_MODEL", "qwen2.5:7b"),
             ("OPENAI_MODEL", "gpt-6-luna"), ("EMBED_MODEL", "all-minilm"),
             ("EMBED_BACKEND", "ollama"), ("RERANKER", "off"),
-        )] + [INSTRUCTIONS, PATH_INSTRUCTIONS]),
+        )] + [INSTRUCTIONS, PATH_INSTRUCTIONS, LEG_PAIN_INSTRUCTIONS]),
         pricing_version=_digest([os.getenv(f"POLICYLENS_OPENAI_{kind}_USD_PER_MILLION")
                                  for kind in ("INPUT", "OUTPUT", "CACHED_INPUT")]),
     )

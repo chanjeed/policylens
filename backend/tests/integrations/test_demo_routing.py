@@ -9,12 +9,15 @@ from app.libs.ai import openai_client
 from app.libs.ai.model_client import AnalysisUnavailable, OllamaClient
 from app.services.analysis.assessment import Selections
 from app.services.analysis.pipeline import analyze_case
+from app.services.policies.extraction_job import Upload, extraction_client
+from app.database.models import now
 from app.workers.model_audit import _metadata
 from evals.run_quality import DATASET
 
 
 @pytest.fixture
 def routes(monkeypatch):
+    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "1")
     monkeypatch.setenv("POLICYLENS_GENERATION_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setenv("POLICYLENS_EMBED_BACKEND", "ollama")
@@ -37,7 +40,7 @@ def routes(monkeypatch):
 
 
 @pytest.mark.parametrize("altered", [False, True])
-def test_analysis_checks_pdf_bytes_before_dispatch(routes, altered):
+def test_demo_routes_original_and_modified_pdfs_after_masking(routes, altered):
     label = json.loads((DATASET / "evaluation/labelled_cases.json").read_text())[0]
     data = (DATASET / label["attachment"]).read_bytes()
     if altered:
@@ -48,19 +51,20 @@ def test_analysis_checks_pdf_bytes_before_dispatch(routes, altered):
         search_mode="bm25",
     )
     assert "/api/embed" in routes
-    assert [call for call in routes if call != "/api/embed"] == ["/api/chat" if altered else "responses"]
+    assert [call for call in routes if call != "/api/embed"] == ["responses"]
 
 
-def test_untrusted_and_base_profile_stay_local(routes, monkeypatch):
+def test_local_only_calls_and_base_profile_stay_local(routes, monkeypatch):
     client = OllamaClient()
     client.generate(Selections, instructions="test", payload={})
     monkeypatch.delenv("POLICYLENS_GENERATION_PROVIDER")
-    client.generate(Selections, instructions="test", payload={}, verified_case=True)
+    client.generate(Selections, instructions="test", payload={}, case_assessment=True)
     assert routes == ["/api/chat", "/api/chat"]
 
 
 def test_policy_masks_before_dispatch(routes):
-    OllamaClient(verified_policy_pdf=True).generate(
+    upload = Upload("demo", 1, b"%PDF-new-synthetic", now(), "synthetic")
+    extraction_client(None, upload, None).generate(
         Selections, instructions="test", payload={"text": "test-secret-marker"},
         identifiers=("test-secret-marker",),
     )
@@ -73,7 +77,7 @@ def test_only_eligible_failures_fall_back(routes, monkeypatch):
         raise failure
 
     monkeypatch.setattr(openai_client, "generate", fail)
-    client = OllamaClient(verified_policy_pdf=True)
+    client = OllamaClient(policy_extraction=True)
     failure = openai_client.OpenAIUnavailable()
     client.generate(Selections, instructions="test", payload={})
     failure = AnalysisUnavailable()
@@ -85,6 +89,7 @@ def test_only_eligible_failures_fall_back(routes, monkeypatch):
 @pytest.mark.parametrize("failure", [401, 408, 429, 503, "timeout", "transport", "credential_invalid",
                                      "credential_unavailable"])
 def test_worker_local_attempt_keeps_masking_and_audits_reason(monkeypatch, failure):
+    monkeypatch.setenv("POLICYLENS_DEMO_ACCOUNTS", "1")
     monkeypatch.setenv("POLICYLENS_GENERATION_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "invalid key" if failure == "credential_invalid" else "test-only")
     if failure == "credential_unavailable":
@@ -111,7 +116,7 @@ def test_worker_local_attempt_keeps_masking_and_audits_reason(monkeypatch, failu
         return httpx.Response(200, json={"message": {"content": '{"findings":[]}'}})
 
     monkeypatch.setattr(httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
-    model = OllamaClient(verified_policy_pdf=True, audit=events.append)
+    model = OllamaClient(policy_extraction=True, audit=events.append)
     model.generate(Selections, instructions="test", payload={"text": "test-secret-marker"},
                    identifiers=("test-secret-marker",))
     assert len(calls) == (1 if reason.startswith("credential") else 2)
@@ -134,7 +139,7 @@ def test_double_failure_stops_without_replaying_remote(routes, monkeypatch):
     monkeypatch.setattr(openai_client, "generate", unavailable)
     monkeypatch.setattr(OllamaClient, "_post", failed_local)
     with pytest.raises(AnalysisUnavailable, match="Ollama offline"):
-        OllamaClient().generate(Selections, instructions="test", payload={}, verified_case=True)
+        OllamaClient().generate(Selections, instructions="test", payload={}, case_assessment=True)
     assert routes == ["responses", "/api/chat"]
 
 

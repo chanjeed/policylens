@@ -73,6 +73,22 @@ def test_search_only_clinical_passages(monkeypatch, policy, match):
     embed.assert_called_once_with(["Test. Symptoms Notes", "Pain persists."])
 
 
+def test_radiation_prompt_keeps_an_unspecified_endpoint_unclear(policy):
+    from dataclasses import replace
+    from app.services.analysis.assessment import LEG_PAIN_INSTRUCTIONS
+
+    criterion = Criterion("C", "The note documents leg pain radiating below the knee.", (), 1, ())
+    model = Mock()
+    model.generate.return_value = Selections(findings=[dict(criterion_id="C", result="unclear", source="P1S1")])
+    text = "Radiating leg pain documented without a distal endpoint."
+    result = assess_criteria(
+        replace(policy, criteria=(criterion,)), [dict(document_id="doc", page=1, text=text)],
+        [[Passage("P1", "doc", 1, text)]], model=model, identifiers=(), reference=None, titles=(), audit=None,
+    )
+    assert model.generate.call_args.kwargs["instructions"] == INSTRUCTIONS + LEG_PAIN_INSTRUCTIONS
+    assert result.findings[0].result == "unclear"
+
+
 def test_alternative_paths_send_independent_rules_and_resolve_only_known_ids(policy):
     model = Mock()
     model.generate.return_value = Selections(findings=[
@@ -93,6 +109,6 @@ def test_alternative_paths_send_independent_rules_and_resolve_only_known_ids(pol
                  evidence={"P1S1": text})
             for key, rule in [("C-1", "Pain"), ("C-2", "Weakness")]
         ]},
-        verified_case=False, identifiers=(), reference_date=None, recognized_titles=(), audit=None,
+        case_assessment=False, identifiers=(), reference_date=None, recognized_titles=(), audit=None,
     )
     assert [(item.criterion_id, item.excerpt) for item in result.findings] == [("C-1", text), ("C-2", None)]

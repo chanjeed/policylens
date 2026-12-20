@@ -36,12 +36,12 @@ def test_over_budget_stops_before_post(monkeypatch):
     budget.reserve(release.LIMIT)
     with pytest.raises(SystemExit, match="spending"):
         release.ReleaseClient("unused", budget, None).generate(
-            Selections, instructions="test", payload={}, verified_case=True)
+            Selections, instructions="test", payload={}, case_assessment=True)
 
 
-def test_refuse_local_and_unverified():
+def test_refuse_local_and_non_assessment():
     model = release.ReleaseClient("unused", release.Budget(), None)
-    with pytest.raises(SystemExit, match="Unverified"):
+    with pytest.raises(SystemExit, match="Expected case assessment"):
         model.generate(Selections, instructions="test", payload={})
     with pytest.raises(SystemExit, match="Local generation"):
         model._post("/api/chat", {}, timeout=1, audit=None)
@@ -65,7 +65,7 @@ def test_masked_embedding_and_generation_no_retry(monkeypatch):
     assert model.embed_model == "medcpt"
     with pytest.raises(SystemExit, match="generation failed"):
         model.generate(Selections, instructions="test", payload={"text": marker},
-                       identifiers=[marker], verified_case=True)
+                       identifiers=[marker], case_assessment=True)
     assert calls == [release.BASE + "/responses"]
     assert 0 < budget.reserved <= release.LIMIT
 

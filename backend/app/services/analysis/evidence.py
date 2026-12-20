@@ -10,6 +10,9 @@ from .passages import normalize_text
 
 # PDF extraction can place the synthetic page footer before the first paragraph.
 PAGE_MARKER = re.compile(r"^PolicyLens \| Synthetic evaluation material Page \d+(?:\s+|$)", re.I)
+DEMO_HEADER = re.compile(
+    r"^Synthetic data for evaluation only CASE-SYN-\d{3}-(?:[A-Z]|EDGE\d{2}) (?=Clinician request note )"
+)
 
 
 class PathOutcome(NamedTuple):
@@ -29,8 +32,8 @@ def validate_path(
 
     passage = next((p for p in passages if p.key == finding.passage), None)
     excerpt = _match_excerpt(passage, finding.excerpt) if passage else None
-    # Preserve the original quotation, but ignore a synthetic page footer when assessing it.
-    body = PAGE_MARKER.sub("", excerpt or "")
+    # Strip template metadata for assessment only. Keep clinical qualifiers and the exact citation.
+    body = DEMO_HEADER.sub("", PAGE_MARKER.sub("", excerpt or ""))
     if passage is None or excerpt is None or len(body) < 12:
         return PathOutcome("unclear", None, "invalid_citation")
 

@@ -7,8 +7,7 @@ from typing import NamedTuple
 from sqlalchemy import select
 
 from app.database.models import PolicyVersion, now
-from app.libs.ai.model_client import OllamaClient, openai_demo_enabled
-from app.libs.ai.provenance import trusted_policy
+from app.libs.ai.model_client import OllamaClient
 from app.libs.ocr import UnreadableDocument, read_pdf
 from app.observability.telemetry import Operation, span
 from app.services.audit import audit
@@ -80,7 +79,7 @@ def read_pages(data: bytes) -> list[str]:
 def extraction_client(session_factory, upload: Upload, progress: ExtractionProgress) -> OllamaClient:
     return OllamaClient(
         on_retry=lambda: progress.report("retrying"),
-        verified_policy_pdf=openai_demo_enabled() and trusted_policy(upload.data),
+        policy_extraction=True,
         audit=lambda event: audit_policy_call(
             session_factory, event, policy_version_id=upload.record_id, revision=upload.revision,
         ),

@@ -181,3 +181,33 @@ def test_footer_does_not_hide_a_qualifier_or_supply_evidence():
     for text in (marker, f"{marker} {original} The report is unconfirmed."):
         result, _ = replay(case, observation=text)
         assert result["recommendation"] == "manual_review"
+
+
+@pytest.mark.parametrize("number", range(1, 6))
+def test_portal_disclaimer_does_not_negate_request(number):
+    from app.services.analysis.pipeline import analyze_case
+
+    case = CASES[f"CASE-SYN-{number:03}-EDGE01"]
+    pdf = DATA.parent / case["attachment"]
+    trace = []
+    result = analyze_case(
+        case={"id": "portal-id", "plan_id": case["plan_id"], "service_code": case["service_code"]},
+        documents=[{"id": "portal-doc", "data": pdf.read_bytes(), "version": 1, "kind": "portal"}],
+        model=GoldModel(case), decision_trace=trace,
+    )
+    assert "Synthetic data for evaluation only" in result["criteria"][0]["citation"]["excerpt"]
+    assert trace[0]["reason"] == "unchanged"
+    assert result["recommendation"] == "approve"
+
+
+def test_disclaimer_does_not_hide_clinical_only():
+    from app.services.analysis.evidence import validate_path
+
+    policy = POLICIES["SYN-001"]
+    rule = policy.criteria[0]
+    quote = ("Synthetic data for evaluation only CASE-SYN-001-EDGE01 Clinician request note "
+             "Requested service: Lumbar MRI only if symptoms worsen.")
+    passage = Passage("P1", "doc", 1, quote)
+    finding = Finding(criterion_id=rule.id, passage="P1", excerpt=quote, result="met")
+    outcome = validate_path(policy, rule, rule.text, [passage], finding, duplicate=False)
+    assert outcome.reason == "ambiguous_negation"

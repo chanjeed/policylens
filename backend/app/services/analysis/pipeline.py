@@ -3,8 +3,7 @@
 from collections.abc import Callable
 from typing import NamedTuple
 
-from app.libs.ai.model_client import Audit, OllamaClient, openai_demo_enabled
-from app.libs.ai.provenance import trusted_case
+from app.libs.ai.model_client import Audit, OllamaClient
 from app.libs.ocr import SourcePage, read_pdf
 from app.services.policies.match import DEFAULT_PLAN, select_policy, service_code_for_match
 from app.services.policies.search import Passage, Policy, demo_titles, effective_policies, load_policies
@@ -118,9 +117,16 @@ def review_without_evidence(result: dict, policy: Policy, decision_trace: list[d
 
 
 def record_retrieval(result: dict, policy: Policy, evidence: list[list[Passage]]) -> None:
+    # Page previews are truncated. Retain a masked chunk once if the same
+    # passage cannot be reconstructed from this analysis's stored pages.
+    preview = {p.key: p for p in build_passages(result["pages"])}
+    result["retrieval_excerpts"] = {
+        p.key: p.text for ranked in evidence for p in ranked if preview.get(p.key) != p
+    }
     result["retrieval"] = {
         criterion.id: [
-            {"document_id": passage.document_id, "page": passage.page} for passage in ranked
+            {"document_id": passage.document_id, "page": passage.page, "passage": passage.key}
+            for passage in ranked
         ]
         for criterion, ranked in zip(policy.criteria, evidence, strict=True)
     }
@@ -143,16 +149,13 @@ def retrieve_evidence(
 
 def assess_evidence(
     review: PreparedReview, policy: Policy, evidence: list[list[Passage]],
-    model: OllamaClient, audit: Audit | None, documents: list[dict], reader: Callable[..., list[SourcePage]],
+    model: OllamaClient, audit: Audit | None, reader: Callable[..., list[SourcePage]],
 ) -> Findings:
     with span("case.assess"):
         previous_fallbacks = getattr(model, "local_fallbacks", 0)
         findings = assess_criteria(
             policy, review.pages, evidence, model=model,
-            verified_case=(
-                openai_demo_enabled() and reader is read_pdf
-                and trusted_case(documents, policy)
-            ),
+            case_assessment=reader is read_pdf,
             identifiers=review.identifiers, reference=review.reference,
             titles=review.titles, audit=audit,
         )

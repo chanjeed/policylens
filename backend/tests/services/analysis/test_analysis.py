@@ -211,7 +211,7 @@ def test_worker_analyzes_pdf_and_uses_versioned_policy(monkeypatch):
     assert result["model_calls"] == 2
     assert result["clinical_summary"]
     assert all(item["document_id"] == "doc-a" and item["page"] == 1 for item in result["clinical_summary"])
-    assert result["retrieval"]["SYN-001-C2"] == [{"document_id": "doc-a", "page": 1}]
+    assert result["retrieval"]["SYN-001-C2"] == [{"document_id": "doc-a", "page": 1, "passage": "P1"}]
     assert all(item["citation"]["page"] == 1 for item in result["criteria"])
 
 

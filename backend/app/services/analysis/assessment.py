@@ -28,12 +28,25 @@ as proof that a requirement is not met.
 
 If the provided evidence is insufficient, return unclear.
 
-A recorded observation can directly establish a clinical fact without repeating the
-request heading or the policy's terminology. A concrete example of an impaired daily
-task can establish functional limitation. A quantified functional target can establish
-a measurable goal. A goal is not proof of completed treatment. Require explicit evidence
-of any specified test type, body site, count, causal link and timing; never supply these
-from the service name or an attachment title.
+For clinical findings (including C2), compare the observation with each qualifier in
+the rule. Use the rule to determine what must be proven. The required_documents list
+identifies where to look. Do not require a second mention of the document title,
+service or request in the observation. A continuation page of the same note can
+establish a finding. Ignore template headers and page numbers as clinical evidence.
+
+Accept direct equivalents. A specific activity the patient cannot perform or needs
+help with establishes a functional limitation when the stated cause matches the rule.
+Follow the described symptom to its anatomical endpoint. Do not substitute a different
+symptom or infer a missing site, test type or cause from the requested service.
+Check who made an assessment and whether the stated conditions apply to each reading.
+Count distinct documented encounters, including an initial visit and a repeat visit.
+For durations, convert seven days to one week and compare completed care numerically.
+Equality satisfies "at least". Exclude future plans and other episodes. A measurable
+goal can satisfy a goal requirement but cannot establish completed treatment.
+
+Before choosing unclear, check whether the cited observation already establishes
+every qualifier using equivalent language or units. If so, return met. If a qualifier
+is missing or the evidence remains ambiguous, keep unclear.
 
 For a packet inclusion rule, a manifest explicitly listing the named document as included
 is evidence of inclusion only. A transmission receipt, planned attachment or mention of
@@ -165,7 +178,7 @@ def assess_criteria(
     reference: str | None,
     titles: tuple[str, ...],
     audit: Audit | None,
-    verified_case: bool = False,
+    case_assessment: bool = False,
 ) -> Findings:
     """Assess each batch and keep only the criterion IDs included in its request."""
     if len(evidence) != len(policy.criteria):
@@ -175,11 +188,16 @@ def assess_criteria(
     for part in _batches(policy):
         batch = replace(policy, criteria=policy.criteria[part])
         payload, sources = _model_input(batch, pages, evidence[part])
+        instructions = INSTRUCTIONS
+        if any(c.any_of for c in batch.criteria):
+            instructions += PATH_INSTRUCTIONS
+        if any("leg pain radiating below the knee" in item["rule"].casefold() for item in payload["criteria"]):
+            instructions += LEG_PAIN_INSTRUCTIONS
         selected = model.generate(
             Selections,
-            instructions=INSTRUCTIONS + (PATH_INSTRUCTIONS if any(c.any_of for c in batch.criteria) else ""),
+            instructions=instructions,
             payload=payload,
-            verified_case=verified_case,
+            case_assessment=case_assessment,
             identifiers=identifiers,
             reference_date=reference,
             recognized_titles=titles,
@@ -189,6 +207,21 @@ def assess_criteria(
         findings.extend(item for item in resolved.findings if item.criterion_id in sources)
         clinical_sources.extend(resolved.clinical_sources)
     return Findings(findings=findings, clinical_sources=list(dict.fromkeys(clinical_sources))[:5])
+
+
+LEG_PAIN_INSTRUCTIONS = """
+For a rule requiring leg pain radiating below the knee, identify the symptom, its
+direction of spread and the furthest location reached by that same symptom.
+The origin can be the back. Pain spreading into the lower leg is leg pain even if
+the words "leg pain" do not appear together. "Extends" and "travels" can describe
+radiation. The calf, ankle, foot and toes are anatomically below the knee.
+When the note clearly documents pain spreading to one of those locations, the
+below-knee radiation requirement is met. Do not require a separate diagnosis.
+Pain explicitly stopping at or above the knee is not_met. Numbness or tingling
+farther down does not extend the pain distribution. Isolated distal pain does
+not establish radiation. Use unclear for unspecified reach, unresolved conflicts
+or evidence only from another episode. Retain every other qualifier in the rule.
+"""
 
 
 # Compatibility for existing pipeline and replay imports.

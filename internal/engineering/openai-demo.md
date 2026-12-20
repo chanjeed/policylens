@@ -9,8 +9,8 @@ Standard Compose uses Ollama. With the dedicated override, the worker prefers th
 
 | Operation | Data eligible for external processing |
 |---|---|
-| Case criteria matching and evidence selection for clinical summaries | Masked excerpts only when all attachments match the bundled synthetic case PDFs and the registered definition matches the verified catalog with a pinned source PDF |
-| Insurance policy extraction | Masked text from hash-verified synthetic PDFs and public CMS LCDs |
+| Case criteria matching and evidence selection for clinical summaries | Masked excerpts and criteria, including new or modified PDFs and fax submissions |
+| Insurance policy extraction | Masked text from uploaded policy documents |
 | OCR, embeddings, database searches and drafts of requests for additional documentation | Always local |
 | Copilot chat | Masked questions, recent context, aggregates or evidence excerpts only in a synthetic demo with the dedicated configuration below |
 
@@ -24,11 +24,11 @@ docker compose -f compose.yaml -f ops/openai-copilot.compose.yaml up -d --build 
 
 Apply the changes to the frontend too. Look for **AI assisted · OpenAI** in the response to verify the provider. The default model is `gpt-6-luna`. The API service requires `POLICYLENS_COPILOT_PROVIDER=openai` and enabled demo accounts. Changing only the worker configuration leaves chat unchanged.
 
-Each question incurs one paid request for tool selection and, if needed, another for evidence selection. Requests always use the Responses API with `store=false`. Use a demo environment where all free text and database content are synthetic. Masking cannot guarantee complete anonymization. The worker’s PDF hash checks do not apply to chat. Never enter real patient information. Case embeddings still use Ollama.
+Each question incurs one paid request for tool selection and, if needed, another for evidence selection. Requests always use the Responses API with `store=false`. Use a demo environment where all free text and database content are synthetic. Masking cannot guarantee complete anonymization. Never enter real patient information.
 
 Copilot can continue with Ollama after eligible failures. If the alternate model fails or produces invalid output, the reviewer receives a retry notice. In the case list, the model selects a validated read operation. The API returns search results and aggregates. Pagination buttons make no model calls. To restore the default configuration, recreate the API with `docker compose -f compose.yaml up -d --no-deps --force-recreate api`.
 
-File names and UI categories alone cannot authorize transmission. Modified files and unverified versions stay local. When synthetic data changes, review its contents and provenance before updating the [verification values](../../backend/app/libs/ai/provenance.py).
+Worker document generation requires both `POLICYLENS_DEMO_ACCOUNTS=1` and `POLICYLENS_GENERATION_PROVIDER=openai` for external calls. PDF hashes no longer restrict routing. Check that all incoming files and queued jobs contain only synthetic or public material before enabling this mode. A short document may appear almost in full in the masked input. The demo flag does not validate document contents.
 
 ## Enable the worker
 

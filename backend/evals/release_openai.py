@@ -56,10 +56,10 @@ class ReleaseClient(OllamaClient):
     def _post(self, route, body, *, timeout, audit):
         raise SystemExit("Local generation and Ollama embeddings prohibited")
 
-    def generate(self, schema, *, instructions, payload, verified_case=False, identifiers=(),
+    def generate(self, schema, *, instructions, payload, case_assessment=False, identifiers=(),
                  reference_date=None, recognized_titles=(), audit=None, num_predict=1100, timeout=60):
-        if not verified_case:
-            raise SystemExit("Unverified clinical evidence")
+        if not case_assessment:
+            raise SystemExit("Expected case assessment")
         masked = self._prepare_payload(payload, tuple(identifiers), reference_date,
                                        recognized_titles=recognized_titles)
         content = json.dumps(masked, ensure_ascii=False)

@@ -1,4 +1,4 @@
-"""Local inference and optional structured generation for verified demo inputs."""
+"""Local inference and optional masked generation in synthetic demo environments."""
 
 import json
 import math
@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.privacy import sanitized_value
+from app.services.auth import demo_accounts_enabled
 from app.observability.telemetry import policy_progress, span
 
 Audit = Callable[[dict[str, Any]], None]
@@ -70,8 +71,8 @@ class OllamaClient:
     _prepare_payload = staticmethod(sanitized_value)
 
     def __init__(self, *, audit: Audit | None = None, on_retry: Callable[[], None] | None = None,
-                 verified_policy_pdf: bool = False):
-        self.verified_policy_pdf = verified_policy_pdf
+                 policy_extraction: bool = False):
+        self.policy_extraction = policy_extraction
         self.on_retry = on_retry
         address = os.environ.get("POLICYLENS_OLLAMA_URL", "http://ollama:11434")
         parsed = urlsplit(address)
@@ -211,7 +212,7 @@ class OllamaClient:
         reference_date=None,
         recognized_titles: Iterable[str] = (),
         audit: Audit | None = None,
-        verified_case: bool = False,
+        case_assessment: bool = False,
     ) -> Schema:
         with span("model.prepare") as preparation:
             scrubbed = self._prepare_payload(
@@ -221,7 +222,8 @@ class OllamaClient:
             preparation.set(char_count=len(content))
             if len(content) > 72_000:
                 raise AnalysisUnavailable("Review evidence exceeded the local model budget.")
-        if (verified_case or self.verified_policy_pdf) and openai_demo_enabled():
+        # Only the two masked document workflows in an explicitly enabled demo.
+        if (case_assessment or self.policy_extraction) and demo_accounts_enabled() and openai_demo_enabled():
             from app.libs.ai import openai_client
 
             try:

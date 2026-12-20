@@ -40,7 +40,7 @@ def analyze_case(
     else:
         findings = pipeline.assess_evidence(
             review, policy, evidence, model, audit,
-            documents=documents, reader=reader,
+            reader=reader,
         )
 
     return pipeline.finalize_analysis(
