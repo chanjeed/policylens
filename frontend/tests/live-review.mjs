@@ -53,23 +53,33 @@ try {
   console.log("PASS: real worker analysis, deadline, quoted evidence, masked PDF, original and history", externalId);
 
   const ask = async (question, expected) => {
+    const answers = page.getByRole("log").locator(".exchange-answer");
+    const next = answers.nth(await answers.count());
     await page.getByLabel("Question", { exact: true }).fill(question);
     await tab("Ask copilot");
-    await page.getByRole("log").locator(".exchange-answer").filter({ hasText: expected }).waitFor();
+    await next.waitFor({ timeout: 180000 });
+    assert.match(await next.innerText(), expected);
+    return next;
   };
   await tab("Copilot");
+  const criteria = await ask(
+    "A fax arrived requesting a lumbar spine MRI for a member with 3 weeks of low back pain. Does it meet the medical policy, and if not, what is missing?",
+    /Documentation to verify: conservative care summary/i,
+  );
+  assert.doesNotMatch(await criteria.innerText(), /Patient information is unavailable|Submitted via:/i);
+  assert.equal(await page.getByRole("log").locator(".citation-link").count(), 2);
+  await ask("Which expedited requests are at risk of missing the 72-hour deadline, and why are they stuck?",
+    /expedited cases (are )?due within 24 hours/i);
   await tab("What is this case about?");
   await tab("Ask copilot");
   assert.match(intake.case_number, /^PA-\d{7}$/);
   const summary = page.getByRole("log").locator(".exchange-answer").filter({ hasText: intake.case_number });
-  await summary.waitFor();
+  await summary.waitFor({ timeout: 180000 });
   assert.match(await summary.innerText(), /SYN-SVC-001/);
-  assert.doesNotMatch(await summary.innerText(), /SYN-REVIEW-01|provider-demo/);
-  await ask("What is missing for this lumbar MRI?", /Documentation to verify: conservative care summary/i);
-  await ask("Which expedited cases are at risk?", /expedited cases (are )?due within 24 hours/i);
+  assert.doesNotMatch(await summary.innerText(), /SYN-REVIEW-01|provider-demo|expedited cases due within/i);
   await tab("Close Copilot");
   const history = await page.request.get("/api" + path + "/copilot");
-  assert.deepEqual((await history.json()).turns.map(t => t.intent), ["expedited_risk", "case_evidence", "case_info"]);
+  assert.deepEqual((await history.json()).turns.map(t => t.intent), ["case_info", "expedited_risk", "case_evidence"]);
   console.log("PASS: lumbar MRI missing document, expedited risk and recorded intents");
 
   // The synthetic case must still be undecided after analysis and copilot use.
@@ -88,10 +98,11 @@ try {
   await page.getByLabel("Reason", { exact: true }).fill(
     "Synthetic review of SYN-001. The required conservative care summary is missing."
   );
+  await tab("Record decision");
   const [signed] = await Promise.all([
     page.waitForResponse(response => response.request().method() === "POST"
       && new URL(response.url()).pathname === "/api" + path + "/decisions"),
-    tab("Record decision"),
+    tab("Confirm denial"),
   ]);
   assert.equal(signed.status(), 200);
   await page.locator(".history-list").getByText(/Decision · Denied/i).waitFor();
