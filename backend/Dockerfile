@@ -27,5 +27,7 @@ COPY backend/ ./
 COPY scripts/ /workspace/scripts/
 COPY docs/backend/ /workspace/docs/backend/
 COPY dataset/synthetic_policies /workspace/dataset/synthetic_policies
+# Mounts are managed by the container runtime. No application tool needs setuid or setgid.
+RUN dpkg --purge mount && find /usr -type f -perm /6000 -exec chmod a-s {} +
 USER policylens
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

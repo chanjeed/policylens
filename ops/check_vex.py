@@ -9,10 +9,23 @@ from urllib.parse import quote
 
 
 DOCUMENT = Path(__file__).with_name("m20.openvex.json")
+HARDENED_DOCUMENT = Path(__file__).with_name("hardened-20261220.openvex.json")
+HARDENED_COMPOSE = "42877ec1ed72b3b47d2c59b5fac1f932ef79e07cdf7ecddff1ef6f0cf414a6e8"
+REBUILD_DOCUMENT = Path(__file__).with_name("rebuild-20261220.openvex.json")
+REBUILD_COMPOSE = "debc1dc001bf215ec5e2b466f204ca86d9df7757f12a29c04a006a4c35801920"
+REBUILD_OVERLAY = "c30e037ec27f6b38e39922c4ab121a8fba45f4da4e4c5abe6cf7b0aa1757d297"
 MEDCPT_COMPOSE = "fc325358080e3fc69c3f19d4cb11d96cfc45dd8c2f491bcbbd1eaa473a83063d"
 MEDCPT_OVERLAY = "8b8028941070a5c6d1ba23a62213fbbfc9d2569da9b1d09762b0805044e5aa87"
 # Image IDs must also match the deployment whose input paths were reviewed.
 PROFILES = {
+    HARDENED_COMPOSE: {
+        "api": "sha256:f1f8dbe555c2b39743dde35b859543988085df14212324999c71118d03d62d85",
+        "frontend": "sha256:17184ac19ae2476e6d35ea6010814d8266eb18b123aa4e01b8c23b5793681d54",
+    },
+    REBUILD_COMPOSE: {
+        "api": "sha256:36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+        "frontend": "sha256:87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+    },
     MEDCPT_COMPOSE: {
         "api": "sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c",
         "frontend": "sha256:feb2f7d7cace9ceff946029ea75decb006712405b34ce6735ea6f2223db0b942",
@@ -68,6 +81,8 @@ def assess(report, role, images, compose_hash, document, scanner_exit, overlay_h
     reviewed = PROFILES.get(compose_hash) == images
     if compose_hash == MEDCPT_COMPOSE:
         reviewed = reviewed and overlay_hash == MEDCPT_OVERLAY
+    elif compose_hash in {REBUILD_COMPOSE, HARDENED_COMPOSE}:
+        reviewed = reviewed and overlay_hash == REBUILD_OVERLAY
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or report["Metadata"]["ImageID"] != digest:
         raise ValueError("Trivy image ID does not match Docker")
     if report["ArtifactType"] != "container_image" or not any(
@@ -104,9 +119,12 @@ def main():
     parser.add_argument("scanner_exit", type=int)
     args = parser.parse_args()
     images = {"api": args.api_id, "frontend": args.frontend_id}
+    compose_hash = hashlib.sha256(Path("compose.yaml").read_bytes()).hexdigest()
+    document = {HARDENED_COMPOSE: HARDENED_DOCUMENT, REBUILD_COMPOSE: REBUILD_DOCUMENT}.get(
+        compose_hash, DOCUMENT
+    )
     result = assess(json.loads(args.report.read_text()), args.role, images,
-                    hashlib.sha256(Path("compose.yaml").read_bytes()).hexdigest(),
-                    json.loads(DOCUMENT.read_text()), args.scanner_exit,
+                    compose_hash, json.loads(document.read_text()), args.scanner_exit,
                     hashlib.sha256(Path("ops/medcpt.compose.yaml").read_bytes()).hexdigest())
     output = args.report.with_name(f"{args.role}-vex.json")
     output.write_text(json.dumps(result, indent=2) + "\n")

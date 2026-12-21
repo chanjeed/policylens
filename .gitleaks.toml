@@ -1,0 +1,14 @@
+# Five identical manifest records at lines 38, 90, 142, 228 and 353.
+# Require the complete image and build digests so a changed value is still scanned.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Reviewed API image manifest in the historical release report"
+condition = "AND"
+paths = ['''^internal/evidence/p0-08-runs\.json$''']
+regexTarget = "line"
+regexes = ['''(?m)^          "api sha256:e612660e7ec5b2fc0f8a18c5fcd2448048c220ef914a0e4e1faa394233266f4c sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd sha256:238f36f69cb124d6f3ec524372d5b31aee20d67d0fe8af6ec535d16b0eae5fbd",$''']

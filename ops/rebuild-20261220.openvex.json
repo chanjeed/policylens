@@ -1,0 +1,803 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:e3e239b9-b1ab-4ffc-a36d-fd9b2b74cee3",
+  "author": "PolicyLens project (local arm64 assessment)",
+  "timestamp": "2026-12-20T20:11:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2023-45853",
+        "name": "CVE-2023-45853"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/zlib1g@1.2.13.dfsg-1%2Bdeb12u1?arch=arm64&distro=debian-12.15&epoch=1"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Debian Bookworm zlib1g does not build contrib/minizip. Package inventory shows only libz, no MiniZip package or zipOpenNewFileInZip4_64 symbol in libz or Node."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-69720",
+        "name": "CVE-2025-69720"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtinfo6@6.4-4?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-base@6.4-4?arch=all&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/ncurses-bin@6.4-4?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "infocmp is installed but no reviewed service runs the terminal analysis utility or supplies it with terminal descriptions."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-113351",
+        "name": "CVE-2026-113351"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The Debian Expat consumer is Fontconfig reading local configuration. The reviewed service has no user-configurable font or XML configuration input. Configuration files and parents are protected. Python pyexpat does not dynamically link this Debian library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-115506",
+        "name": "CVE-2026-115506"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The Debian Expat consumer is Fontconfig reading local configuration. The reviewed service has no user-configurable font or XML configuration input. Configuration files and parents are protected. Python pyexpat does not dynamically link this Debian library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-117610",
+        "name": "CVE-2026-117610"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The Debian Expat consumer is Fontconfig reading local configuration. The reviewed service has no user-configurable font or XML configuration input. Configuration files and parents are protected. Python pyexpat does not dynamically link this Debian library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-118370",
+        "name": "CVE-2026-118370"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The Debian Expat consumer is Fontconfig reading local configuration. The reviewed service has no user-configurable font or XML configuration input. Configuration files and parents are protected. Python pyexpat does not dynamically link this Debian library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-119373",
+        "name": "CVE-2026-119373"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-119374",
+        "name": "CVE-2026-119374"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-119379",
+        "name": "CVE-2026-119379"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-119586",
+        "name": "CVE-2026-119586"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-12064",
+        "name": "CVE-2026-12064"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "This issue requires curl command-line protocol selection. The API image contains the libraries but no curl executable."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-137717",
+        "name": "CVE-2026-137717"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The client libraries are installed but no krb5kdc program or KDC service is present."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-137992",
+        "name": "CVE-2026-137992"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The Debian Expat consumer is Fontconfig reading local configuration. The reviewed service has no user-configurable font or XML configuration input. Configuration files and parents are protected. Python pyexpat does not dynamically link this Debian library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-154739",
+        "name": "CVE-2026-154739"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-154740",
+        "name": "CVE-2026-154740"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Compose uses PostgreSQL. No API, worker or migration route uses SQLite FTS5, session changeset application or the SQLite shell recovery command. Standalone SQLite configurations are outside this decision."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-16742",
+        "name": "CVE-2026-16742"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libsystemd0@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"},
+            {"@id": "pkg:deb/debian/libudev1@252.39-1~deb12u2?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Neither image contains the systemd-homed service or exposes home record handling."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-24882",
+        "name": "CVE-2026-24882"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bb5?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The package inventory contains gpg and gpgconf but no tpm2daemon executable handling TPM requests."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-41992",
+        "name": "CVE-2026-41992"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/gzip@1.12-1?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "No service calls the GNU gzip executable to decompress LZH or streams of mixed formats. The reviewed intake uses PDF and JSON."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-52490",
+        "name": "CVE-2026-52490"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtiff6@4.7.0-3%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The image ships libtiff but not the tiffcrop utility containing the affected command option handler."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-54369",
+        "name": "CVE-2026-54369"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libacl1@2.3.1-3?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Local ACL operations remain available. Privileged callers and all path ownership transitions, including optional bind-mounted inputs, have not been ruled out. Retain this finding."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-6653",
+        "name": "CVE-2026-6653"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The vulnerable Debian libxml2 is installed. Tesseract passes a fixed, root-owned non-XAR dictionary to libarchive. The XAR XML reader does not receive uploaded PDFs, rendered PNGs or user DTDs. See the dictionary and linkage checks in the rebuild review."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-73066",
+        "name": "CVE-2026-73066"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-74860",
+        "name": "CVE-2026-74860"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The API image has the C library but no libxml2 Python binding package, libxml2 module or libxml2mod extension."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-76642",
+        "name": "CVE-2026-76642"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "The mount binary is setuid root. No mount helper or authorized fstab entry was observed, but the behavior of privileged post-hooks on helper failure has not been verified for this build. Retain this finding."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-78408",
+        "name": "CVE-2026-78408"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "nsenter is mode 0755 without setuid. The reviewed services run as non-root without effective capabilities and never open a privileged cgroup file via nsenter."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-78409",
+        "name": "CVE-2026-78409"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The API image has no authorized mount entries in its root-owned 0644 fstab. The deployment exposes no way to add an X-mount.subdir or restricted bind entry and runs no mount command."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-78410",
+        "name": "CVE-2026-78410"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/bsdutils@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/login@4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8&epoch=1"},
+            {"@id": "pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The API image has no authorized mount entries in its root-owned 0644 fstab. The deployment exposes no way to add an X-mount.subdir or restricted bind entry and runs no mount command."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-8458",
+        "name": "CVE-2026-8458"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libcurl3t64-gnutls@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Neither the local file and stdin paths passed to Poppler and Tesseract nor application HTTP clients configure libcurl Negotiate authentication with service-specific connection reuse."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-86138",
+        "name": "CVE-2026-86138"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The observed libxml2 consumer is libarchive. Tesseract reads fixed non-XAR language data. The application does not read or write XAR metadata, process XML DTDs, evaluate XPointers or resolve XInclude with this library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-86140",
+        "name": "CVE-2026-86140"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The observed libxml2 consumer is libarchive. Tesseract reads fixed non-XAR language data. The application does not read or write XAR metadata, process XML DTDs, evaluate XPointers or resolve XInclude with this library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-86142",
+        "name": "CVE-2026-86142"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The observed libxml2 consumer is libarchive. Tesseract reads fixed non-XAR language data. The application does not read or write XAR metadata, process XML DTDs, evaluate XPointers or resolve XInclude with this library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-86143",
+        "name": "CVE-2026-86143"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The observed libxml2 consumer is libarchive. Tesseract reads fixed non-XAR language data. The application does not read or write XAR metadata, process XML DTDs, evaluate XPointers or resolve XInclude with this library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-86144",
+        "name": "CVE-2026-86144"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The observed libxml2 consumer is libarchive. Tesseract reads fixed non-XAR language data. The application does not read or write XAR metadata, process XML DTDs, evaluate XPointers or resolve XInclude with this library."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88047",
+        "name": "CVE-2026-88047"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88048",
+        "name": "CVE-2026-88048"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88051",
+        "name": "CVE-2026-88051"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88052",
+        "name": "CVE-2026-88052"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88053",
+        "name": "CVE-2026-88053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libtesseract5@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"},
+            {"@id": "pkg:deb/debian/tesseract-ocr@5.5.0-1%2Bb1?arch=arm64&distro=debian-13.8"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The OCR commands use English or its default, fixed page modes and image input. No request controls the model, language data path or training components. Both installed traineddata files and parents are root-owned and protected."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88806",
+        "name": "CVE-2026-88806"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libx11-6@1.8.12-1?arch=arm64&distro=debian-13.8&epoch=2"},
+            {"@id": "pkg:deb/debian/libx11-data@1.8.12-1?arch=all&distro=debian-13.8&epoch=2"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The worker renders to PNG and runs headless OCR. No X display or X socket is configured and neither pdfinfo, pdftoppm nor tesseract links X11 or Xrender in the checked image."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-88807",
+        "name": "CVE-2026-88807"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libxrender1@0.9.12-1?arch=arm64&distro=debian-13.8&epoch=1"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The worker renders to PNG and runs headless OCR. No X display or X socket is configured and neither pdfinfo, pdftoppm nor tesseract links X11 or Xrender in the checked image."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-91094",
+        "name": "CVE-2026-91094"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/dpkg@1.22.22?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/dpkg@1.21.23?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Both images lack dpkg-source, the program that unpacks Debian quilt source packages."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-9538",
+        "name": "CVE-2026-9538"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/policylens-api@sha256%3A36adfb60fb786d94c8a3ec4b3e3525dcc455c52c24ca3a20291152b03a5cfd98",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8"}
+          ]
+        },
+        {
+          "@id": "pkg:oci/policylens-frontend@sha256%3A87ca3f4e4879e023b6e7b177529389afe614c3cd944c2c63926f88489545b53c",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u4?arch=arm64&distro=debian-12.15"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "No Archive/Tar.pm module is installed with perl-base in either image."
+    }
+  ]
+}

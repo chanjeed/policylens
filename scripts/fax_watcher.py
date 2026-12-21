@@ -153,6 +153,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(".artifacts/fax"))
     parser.add_argument("--once", action="store_true", help="Scan once and exit")
     args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run the fax watcher as a non-root user with access to the inbox.")
     api_url = os.getenv("FAX_API_URL", "http://127.0.0.1:8000")
     provider_id = os.getenv("FAX_PROVIDER_ID", "provider-demo")
     while True:

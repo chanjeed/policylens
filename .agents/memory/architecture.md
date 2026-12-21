@@ -1,5 +1,7 @@
 # PolicyLens architecture
 
+Five Compose app services drop ALL capabilities and enforce no-new-privileges. Both images remove mount and clear setuid/setgid under /usr. The FAX inbox must be writable by the non-root watcher. See internal/evidence/runtime-hardening.md for local image scope.
+
 Case Copilot reads the current analysis and reuses its checklist, citations and masked candidates. Ordered passage keys reference stored page previews. Only chunks that cannot be reconstructed are saved separately in retrieval_excerpts. Direct policy quotes use policy_text and skip patient passages. Supplemental search uses the exact recorded library edition, including retired editions. Check document_version at request time and revalidate the case and analysis before delivering evidence.
 
 The paginated review queue defaults to ascending case numbers outside Inbox. `make demo` resets 1042–1045 and preserves existing worker submissions for 1046–1051 and the other 38 portal cases. Demo-only reviewer actions follow completed analysis for 1047 and 1048.

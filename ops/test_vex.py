@@ -5,10 +5,16 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import unquote
 
-from check_vex import DOCUMENT, MEDCPT_COMPOSE, MEDCPT_OVERLAY, PROFILES, assess, decisions
+from check_vex import (
+    HARDENED_COMPOSE, HARDENED_DOCUMENT,
+    DOCUMENT, MEDCPT_COMPOSE, MEDCPT_OVERLAY, PROFILES, REBUILD_COMPOSE,
+    REBUILD_DOCUMENT, REBUILD_OVERLAY, assess, decisions,
+)
 from reviewed_pair import bind
 
-REVIEWED_COMPOSE, LIBRARY_COMPOSE = (key for key in PROFILES if key != MEDCPT_COMPOSE)
+REVIEWED_COMPOSE, LIBRARY_COMPOSE = (
+    key for key in PROFILES if key not in {MEDCPT_COMPOSE, REBUILD_COMPOSE, HARDENED_COMPOSE}
+)
 
 
 class VexTests(unittest.TestCase):
@@ -30,11 +36,80 @@ class VexTests(unittest.TestCase):
     def test_reviewed_scope(self):
         index = decisions(self.doc)
         self.assertEqual(set(index.values()), {"not_affected"})
-        for images in PROFILES.values():
+        for key in (REVIEWED_COMPOSE, LIBRARY_COMPOSE, MEDCPT_COMPOSE):
+            images = PROFILES[key]
             ids = [cve for (image, _, cve) in index
                    if unquote(image.split("@")[1]) in images.values()]
             self.assertEqual((len(set(ids)), len(ids)), (37, 90))
         self.assertEqual(self.evaluate()["blocking"], 0)
+
+    def test_hardened_scope(self):
+        doc = json.loads(HARDENED_DOCUMENT.read_text())
+        index = decisions(doc)
+        self.assertEqual((len(doc["statements"]), len(index)), (42, 95))
+        self.assertFalse(any("/mount@" in package for _, package, _ in index))
+        images = PROFILES[HARDENED_COMPOSE].copy()
+        for role, total, reviewed in (("api", 85, 9), ("frontend", 10, 1)):
+            rows = [{"VulnerabilityID": cve, "PkgIdentifier": {"PURL": package}, "Severity": "HIGH"}
+                    for image, package, cve in index if unquote(image.split("@")[1]) == images[role]]
+            self.assertEqual(len(rows), total)
+            rows = [r for r in rows if r["VulnerabilityID"] in {"CVE-2026-54369", "CVE-2026-76642"}]
+            self.assertEqual(len(rows), reviewed)
+            self.report["Metadata"]["ImageID"] = images[role]
+            self.report["Results"][0]["Vulnerabilities"] = rows
+
+            def blocked(overlay=REBUILD_OVERLAY, document=doc):
+                return assess(self.report, role, images, HARDENED_COMPOSE, document, 10, overlay)["blocking"]
+
+            self.assertEqual(blocked(), 0)
+            self.assertEqual(blocked(None), reviewed)
+            self.assertEqual(blocked(document=json.loads(REBUILD_DOCUMENT.read_text())), reviewed)
+            other = "frontend" if role == "api" else "api"
+            with patch.dict(images, {other: PROFILES[REBUILD_COMPOSE][other]}):
+                self.assertEqual(blocked(), reviewed)
+            rows[0]["PkgIdentifier"]["PURL"] += "-changed"
+            self.assertEqual(blocked(), 1)
+
+    def test_rebuild_scope_and_unresolved_findings(self):
+        doc = json.loads(REBUILD_DOCUMENT.read_text())
+        index = decisions(doc)
+        self.assertEqual(len(index), 99)
+        self.assertEqual({cve for (_, _, cve), status in index.items() if status == "under_investigation"},
+                         {"CVE-2026-54369", "CVE-2026-76642"})
+        images = PROFILES[REBUILD_COMPOSE]
+        for role, total, pending, critical in [
+            ("api", 89, 10, "CVE-2026-6653"), ("frontend", 10, 1, "CVE-2023-45853"),
+        ]:
+            rows = [{"VulnerabilityID": cve, "PkgIdentifier": {"PURL": package},
+                     "Severity": "CRITICAL" if cve == critical else "HIGH"}
+                    for image, package, cve in index if unquote(image.split("@")[1]) == images[role]]
+            self.report["Metadata"]["ImageID"] = images[role]
+            self.report["Results"][0]["Vulnerabilities"] = rows
+            result = assess(self.report, role, images, REBUILD_COMPOSE, doc, 10, REBUILD_OVERLAY)
+            self.assertEqual((result["raw"], result["blocking"]), (total, pending))
+            self.assertEqual([r["status"] for r in result["findings"] if r["cve"] == critical],
+                             ["not_affected"])
+
+    def test_rebuild_requires_exact_pair_compose_overlay_and_package(self):
+        doc = json.loads(REBUILD_DOCUMENT.read_text())
+        images = PROFILES[REBUILD_COMPOSE].copy()
+        self.report["Metadata"]["ImageID"] = images["api"]
+        self.row["VulnerabilityID"] = "CVE-2026-6653"
+        package = next(p for _, p, c in decisions(doc) if c == self.row["VulnerabilityID"])
+        self.row["PkgIdentifier"]["PURL"] = package
+
+        def blocked(compose=REBUILD_COMPOSE, overlay=REBUILD_OVERLAY):
+            return assess(self.report, "api", images, compose, doc, 10, overlay)["blocking"]
+
+        self.assertEqual(blocked(), 0)
+        self.assertEqual(blocked(compose="0" * 64), 1)
+        self.assertEqual(blocked(overlay=None), 1)
+        self.assertEqual(blocked(overlay=MEDCPT_OVERLAY), 1)
+        self.row["PkgIdentifier"]["PURL"] = package.replace("arm64", "amd64")
+        self.assertEqual(blocked(), 1)
+        self.row["PkgIdentifier"]["PURL"] = package
+        images["frontend"] = PROFILES[MEDCPT_COMPOSE]["frontend"]
+        self.assertEqual(blocked(), 1)
 
     def test_xml_decisions_require_the_reviewed_image_pair(self):
         xml = [s for s in self.doc["statements"] if any(
