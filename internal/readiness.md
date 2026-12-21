@@ -2,9 +2,17 @@
 
 This release candidate is evaluated using public and synthetic fixtures. The [milestone record](evidence/milestones.md) describes the checks with evidence. The [release evidence instructions](engineering/release-evidence.md) describe the checks to run on a provisioned environment.
 
+## Current security decision
+
+Start with the [release notes and feature checks](evidence/submission.md).
+
+The [runtime review](evidence/runtime-hardening.md) records 95 raw findings and zero blocking findings after VEX on the exact local arm64 pair. Promotion remains on hold pending full release verification. Earlier assessments below apply only to their own image IDs.
+
 ## Issue #3 dependency review (2026-12-15)
 
-**Release remains blocked.** The [candidate inventory](evidence/issue-3-fac60ac.json) pins the default Compose input, dependency manifests, Dockerfiles and both Linux arm64 image IDs to `fac60ac934d24dfad773526a711d86db5c625265`. Both builds used a Git archive of that revision, the tag `issue3-fac60ac` and a verified revision label. The Compose hash covers the tracked file as required by the M20 check. It excludes runtime overrides.
+The following investigation is historical. Its package counts and image IDs refer to earlier builds.
+
+**Decision for this earlier build — blocked.** The [candidate inventory](evidence/issue-3-fac60ac.json) pins the default Compose input, dependency manifests, Dockerfiles and both Linux arm64 image IDs to `fac60ac934d24dfad773526a711d86db5c625265`. Both builds used a Git archive of that revision, the tag `issue3-fac60ac` and a verified revision label. The Compose hash covers the tracked file as required by the M20 check. It excludes runtime overrides.
 
 With networking disabled, `dpkg-query` confirmed the same package and version for all 81 archived API rows (30 packages) and 9 frontend rows (9 packages). No version change establishes a fix for any row. The API passed `pip check`, which tests dependency consistency. Current advisory counts for the images and lockfile remain unknown. The M20 profiles do not match this configuration.
 
@@ -27,7 +35,7 @@ Platform owns image provenance and rebuild evidence. Security reviews package st
 
 ## Capability scope
 
-**Release decision — blocked.** Use synthetic data on loopback only. The assessment pack is missing (M16) and hosted CI and staging remain deferred (M19–22). The [M26 rebuild](evidence/m27-scope.json) has 90 unresolved dependency detections. Its image IDs and Compose hash are outside the two configurations covered by M20. For reproduction, use the [setup and demo](../README.md), [checks by milestone](evidence/milestones.md) and [release procedure](engineering/release-evidence.md).
+**Release decision — blocked.** Use synthetic data on loopback only. The [20 December local checks](evidence/browser-gates.md) cover browser behavior and individual gate checks. The [prior staging pass](evidence/p0-08-release.md) applies only to the reviewed revision and images. See the [setup and demo](../README.md), [checks by milestone](evidence/milestones.md) and [release procedure](engineering/release-evidence.md).
 
 | Capability | Prototype implementation | Production additions |
 | --- | --- | --- |
@@ -64,11 +72,13 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 
 ## Local release notes and remaining verification
 
+The [current review](evidence/submission.md) summarizes the local checks and open release gates. The milestones below document earlier test conditions.
+
 | Check | Result and closure plan |
 | --- | --- |
 | Functional and access | M11–15 and M26 cover intake, evidence, two questions, physician controls and six negative scenarios. Repeat with real identity revocation and assigned cases before rollout. |
-| Release gates | The [clinical checks](evidence/m21-clinical.json) and [three local gate checks](evidence/m22-local.json) used m20b2 (application source `6638537`). The new M26 build uses `087e985`. Re-run all gates for any release candidate and obtain CI run links before staging. |
-| Security | [M20](evidence/m20-security.md) applies only to two reviewed configurations. The [M26 images](evidence/m27-scope.json) had 81 API and 9 UI findings, all unmatched by OpenVEX v3. The 37 CVEs and affected package identifiers match the earlier inventory. Review changed input paths, packages and runtime settings before considering new decisions. The lockfile had zero findings. The separate access and privacy run passed 20 tests after restoring the isolated Compose network. |
+| Release gates | The [clinical checks](evidence/m21-clinical.json) and [three local gate checks](evidence/m22-local.json) used m20b2 (application source `6638537`). The historical M26 build used `087e985`. Re-run all gates for any release candidate and obtain CI run links before staging. |
+| Earlier image reviews | [M20](evidence/m20-security.md) applies only to two reviewed configurations. The [M26 images](evidence/m27-scope.json) had 81 API and 9 UI findings, all unmatched by OpenVEX v3. The 37 CVEs and affected package identifiers match the earlier inventory. Review changed input paths, packages and runtime settings before considering new decisions. The lockfile had zero findings. The separate access and privacy run passed 20 tests after restoring the isolated Compose network. |
 | Accuracy | [OCR](evidence/m17-ocr.json) passed 18 synthetic checks. [FTS](evidence/m17-fts.json) matched 499/600 criteria and [BM25](evidence/m18-bm25.json) 501/600. Both used the same tuned synthetic set. No unsupported approval observed. FTS deferred 28/41 expected approvals. Clinician agreement is untested. Validate on independent labels before choosing production search. |
 | Latency and recovery | [Single-worker measurements](evidence/m25-timed.json) on m20b2 used two-page synthetic PDFs. With two concurrent submissions, P95 was 50.852 s to extraction, 95.272 s to analysis and 0.010 s per saved-result query. [Two failed OCR jobs](evidence/m24-ocr-recovery.json) finished in deadline order within 120.645 s after requeue began. Production throughput, availability and deployment rollback remain untested. |
 | Reliability and compliance | Replay and priority tests cover selected cases. Crash-time document durability, cross-channel identity reconciliation at scale, actual decision timeliness, specific denial notices and HIPAA compliance remain unverified. Reconcile source receipts against stored documents after fault injection and review notices and overdue cases with compliance. |
@@ -78,7 +88,7 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 
 | Risk | Likelihood / impact | Current mitigation | Next owner and action |
 | --- | --- | --- | --- |
-| Known dependency findings remain in images | Unknown / high | Block the M26 rebuild, retain raw results and limit VEX decisions to reviewed configurations | Security and platform owners track upstream fixes and reassess rebuilds and runtime changes |
+| Known dependency findings remain in images | Unknown / high | Retain raw findings and limit VEX decisions to reviewed images and deployment settings | Security and platform owners track upstream fixes and reassess rebuilds and runtime changes |
 | Document loss or duplicate decisions after a crash | Unknown / severe | Submission keys and persistent jobs | Database owner runs restore and reconciliation tests |
 | Demand exceeds capacity and breaches deadlines | Medium / high | Deadline queue and manual review | Operations validates staffing and worker capacity under Monday peaks |
 | Missing encryption or insufficient audit coverage | High / severe with real data | Loopback and synthetic fixtures only | Privacy and infrastructure owners validate encryption, trace retention and access reviews |
@@ -87,4 +97,3 @@ The capstone targets 20,000 requests per day with a Monday peak around three tim
 | No applicable policy, conflicting policy versions or stale evidence | Medium / high | Scoped policy metadata, active document version, reject stale signatures | Policy owner establishes effective-date rules and validates version migration |
 | Delayed processing during model or OCR outage | Medium / high | Persistent jobs, lease retry, targeted requeue and a deadline-ordered queue | Operations repeats M24 with sustained load and verifies escalation and rollback thresholds |
 | Release gates lack a provisioned isolated runtime | High / high for the submission | Offline gate scripts fail closed and evidence records distinguish code checks from CI runs | Release owner provisions OCI bases, locked dependencies, scanners, models and the runner |
-| Assessment seed pack is unavailable | Unknown / high for the submission | Evidence protocol and explicit pending milestone | Assessment coordinator provides the pack, then reviewer verifies the defensive fix independently |

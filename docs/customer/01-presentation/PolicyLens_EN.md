@@ -132,7 +132,7 @@ How well did our prototype perform?
 
 6:30 – 7:35
 
-We tested two hundred synthetic cases across twenty policies.
+In the December 17 evaluation, we tested two hundred synthetic cases across twenty policies.
 
 Recommendations matched the reference in ninety-three percent of cases. Agreement reached ninety-six percent for criteria and ninety-nine point eight percent for citations with reference quotes.
 
@@ -146,11 +146,11 @@ Let’s see this live. Watch how a nurse checks the original evidence before req
 
 **Evaluation source (do not read aloud)**
 
-.artifacts/medcpt-history-20261217/core.json · Run 20517ea6-f653-473c-b4da-b51c9557544d · Case analysis P95 3.29 s, excluding queue time. This does not measure live Copilot latency.
+Run 20517ea6-f653-473c-b4da-b51c9557544d · Case analysis P95 3.29 s, excluding queue time. This does not measure live Copilot latency.
 
 ## Live demo | 7:35–12:35
 
-Start with policy registration. Explain that the MRI cases use a separate published policy. Show the provider form, then switch to the pre-analyzed case PA-0001042 for nurse review, citations, Copilot and the draft request. Use PA-0001043 for the second physician review. Return to Slide 11.
+Show the provider form and the published MRI policy. Open PA-0001042 and check the analysis status and review heading. If analysis has finished, compare the cited findings with the clinical note. Ask Copilot about missing documentation and draft a request only if needed. For PA-0001043, check whether a first physician has signed. Demonstrate the first review if pending, then switch reviewers when the case requires a second signature. Return to Slide 11.
 
 ## 11. AI-assisted review could save 24 minutes per 110-page case
 

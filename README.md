@@ -8,6 +8,8 @@ PolicyLens helps health plan reviewers manage prior authorization deadlines and 
 
 **Local prototype only.** Use synthetic cases and public or synthetic policies. Demo users select a username without a password. Eligibility and notice delivery are simulated, and fax intake uses files. Production identity and scaling are [design proposals](internal/design/production-plan.md).
 
+Start with the [evaluation results and open issues](internal/evidence/submission.md) for measured outcomes, the scope of prior releases and remaining verification. The [walkthrough](docs/customer/05-demo/README.md) pairs the design with a live review.
+
 ## 1. Architecture
 
 | Component | Prototype implementation |
@@ -34,7 +36,7 @@ export POLICYLENS_DB_PASSWORD="$(openssl rand -hex 24)"
 make setup
 ~~~
 
-Setup downloads three pinned NCBI MedCPT checkpoints from Hugging Face (about 1.3 GB total), verifies weight SHA-256 checksums, builds the backend with the retrieval extra and builds the frontend. It starts Ollama and pulls the chat model. Run `make start` and then `make models` to check the running configuration. Choosing OpenAI changes generation only.
+Setup downloads three pinned NCBI MedCPT checkpoints from Hugging Face (about 1.3 GB total), verifies weight SHA-256 checksums, builds the backend with the retrieval extra and builds the frontend. It starts Ollama and pulls the chat model. Run `env -u OPENAI_API_KEY make start` and press Enter for Ollama, then run `make models` to check the running configuration. Choosing OpenAI changes generation only.
 
 Both plain Compose and Make use [MedCPT](ops/medcpt.compose.yaml) for API and worker. For offline model provisioning, copy the three verified directories (`medcpt-query`, `medcpt-article`, `medcpt-cross`, including each `revision` file) from an existing installation and run `python3 -B scripts/setup_medcpt.py --check`. See the [checkpoint list](internal/design/ai-design.md). Inference uses read-only mounts and never downloads checkpoints.
 
@@ -58,7 +60,7 @@ See [Compose settings](compose.yaml) for overrides. Provision custom models sepa
 
 ### Compose lifecycle
 
-Run these commands from the repository root with Docker Desktop running. On the migrated Mac, skip first-time setup. The existing DB, Ollama, Phoenix, API, worker and frontend share one Compose project.
+Run commands from the project root with Docker running. For local inference, unset `OPENAI_API_KEY` and press Enter if prompted.
 
 | Command | Effect |
 |---|---|
@@ -73,106 +75,25 @@ An exported nonempty `OPENAI_API_KEY` skips the prompt. Noninteractive runs with
 
 With OpenAI selected, both commands enable [DeepEval](backend/evals/README.md) for System Admin under AI Quality. The API build may download evaluation dependencies. The judge defaults to `gpt-6-luna` and can be set with `POLICYLENS_DEEPEVAL_JUDGE`. Paid evaluations require separate confirmation. Use only on a controlled synthetic host.
 
-The migrated Mac uses two Git-ignored host files. Keep both files and the existing database container when cleaning build artifacts. `.artifacts/compose.mk` selects the project, Phoenix profile, MedCPT overlay, image tag and local Compose launcher. `.artifacts/volumes.compose.yaml` binds the existing database and model volumes and five Docker networks as external resources. The launcher uses the installed database container's password in memory. Use Make for this host so these settings apply. Direct Compose commands need the same project, files, profiles and database credentials. Do not run `docker compose down` on this installation.
-
-For rollback on this Mac, stop the Compose frontend, worker and API before using the legacy `python3 -B scripts/demo_stack.py start` with the retained containers. Ensure the database schema is still compatible before reverting. Keep only one worker active.
-
 ### Check the application
 
 ~~~sh
-make start
+env -u OPENAI_API_KEY make start
 make status
 curl -fsS "http://127.0.0.1:${POLICYLENS_API_PORT:-8000}/api/health"
 ~~~
 
 Compose waits for PostgreSQL and runs `alembic upgrade head` before the API starts. Wait for the API to become healthy before checking it. Open the [workbench](http://localhost:3000) or [OpenAPI explorer](http://localhost:8000/docs) at the default ports.
 
-### Prepare the full demo
+### Review synthetic cases
 
-Run `make demo` with the API and worker running and synthetic policies SYN-001 through SYN-011 published.
-Every run **resets the four scripted MRI cases**, discarding their edits, notes, attachments and signatures.
-They keep numbers `PA-0001042` through `PA-0001045` and receive new internal IDs and deadlines.
-If another case holds any of those numbers, the command stops without changing the database.
-The paginated review queue opens in ascending case number order. The next six cases are:
+The [demo guide](docs/customer/05-demo/README.md) explains the review headings. A submitted request goes through normal intake and worker processing. The reviewer checks the evidence and records any decision. Use `make demo-status` to check progress.
 
-| PA number | Intake | Scenario |
-| --- | --- | --- |
-| 0001046 | Fax OCR | Cataract extraction without a visual assessment report |
-| 0001047 | Portal | Knee replacement with simulated physician approval |
-| 0001048 | Fax OCR | Home oxygen with a simulated request for the assessment report |
-| 0001049 | Normalized FHIR | Wheelchair seating without attachments, no model call |
-| 0001050 | Portal | Wound measurements at two visits |
-| 0001051 | Portal | Epidural injection without radiating pain |
-
-The command waits up to ten minutes for these six jobs before recording the two simulated reviewer actions locally.
-It also fills 38 other portal cases asynchronously. **An OpenAI-configured worker can incur charges immediately.**
-The worker makes its own
-recommendations. **Use synthetic data only.** With demo accounts and OpenAI generation enabled,
-masked evidence from any uploaded PDF or fax and masked policy text can leave the machine.
-The worker does not check PDF hashes to decide where to send text. Masking can miss identifiers.
-For those 44 cases, reruns preserve decisions and skip queued, running, completed and failed submissions. Use the case review
-screen to retry a failed analysis. A full replacement removes the AI cases and their receipts, so the next
-`make demo` will submit all 44 again.
-
-Only for the original six MRI cases in slots 1046–1051, `make demo REPLACE_FRONT=1` verifies a backup in
-`.artifacts/demo-backups/` and replaces those six cases including their decisions and requests.
-Check the cohort first. Restore the dump only into an isolated empty database with the same schema.
-Fresh installations and subsequent runs use plain `make demo`.
-
-The worker cohort includes synthetic ICD-10-CM codes for 40 cases. These are demo inputs, not clinically
-validated diagnoses. The four submissions `demo-ai-001-F` through `demo-ai-004-F` intentionally omit
-the code for intake correction exercises.
-
-For the previous 40-case set, finish pending jobs and run `make demo-rebalance` before `make demo`.
-It verifies a backup under `.artifacts/demo-backups/`, replaces 14 untouched demo cases and queues
-new analyses for 003-A, 004-A and 007-A while retaining their earlier results. It leaves the four
-scripted cases untouched. A partial old set or reviewer activity on affected cases blocks migration.
-Once migrated, repeating the command queues no jobs. Normal `make demo` runs never repeat the migration.
-
-For installations predating the diagnosis fields, run `make demo-repair-diagnoses` after migration.
-It corrects eligible first-version demo submissions missing only the diagnosis, retains the original
-analysis and queues a new version. **OpenAI charges may apply.** It leaves the scripted cases alone
-and skips previously corrected cases. Check current-version job counts with `make demo-status`.
-
-### Prepare the scripted demo only
-
-With the local stack running and the synthetic **SYN-001** policy published, choose one command.
-
-| Command | When to use it |
-| --- | --- |
-| `make demo-seed-all` | Add any missing MRI cases and the TR-MRI training draft. Keep decisions, edits and publication status. |
-| `make demo-reset-all` | **Replaces ALL cases and deletes ALL policy editions except the eleven published DEMO-HEALTH synthetic policies SYN-001 through SYN-011.** This includes manually created, retired and other published editions. The four MRI cases use the current SYN-001 edition. |
-
-Full replacement resets the PA counter. The four cases receive `PA-0001042` through `PA-0001045`. The next new case receives `PA-0001046` regardless of channel. A retry or submission associated with an existing case keeps its number. The scoped `make demo-reset` preserves the counter and issues new numbers. Use `make demo-status` to check the current references. External IDs remain available for matching.
-
-Use this reset only on the disposable demo stack. It verifies a backup of cases, policies and search chunks under `.artifacts/demo-backups/review.*/cases-and-policies.dump`. Restore only into an isolated database with the same schema and empty target tables. The reset stops on changes during backup, unfinished analysis or extraction, missing or ambiguous retained editions, and PDF or criteria mismatches. Cases and policies change in one transaction. Refresh the workbench after reset. Use `make demo-reset` to keep other cases and all policies.
-
-For a separate publication demo, upload [SYN-012_v1_Spinal_Fusion.pdf](docs/customer/05-demo/Live-5min/SYN-012_v1_Spinal_Fusion.pdf) as Synthetic. Verify the draft against the PDF, save, confirm and publish. The next full reset removes SYN-012 again. PA-0001044 has no retired edition to compare after this reset.
-
-As **Nurse reviewer** or **Physician reviewer**, open **PA-0001042** and find **Patient context** in the case overview. Check the age at receipt, gender and two prior decisions. Compare the previous MRI denial reason with the missing document in the current case. Review the current evidence independently. Run `make demo-seed` to add missing synthetic profiles and history to existing demo cases without resetting them.
-
-### Reset only the review queue
-
-With the local stack running and the synthetic **SYN-001** policy published, run **`make demo-reset`**. Refresh [Review queue](http://localhost:3000/) and clear any filters. This recreates the four cases below with fresh deadlines and new internal IDs. It discards edits, notes, attachments and signatures on those four cases. Other cases stay in the queue.
-
-| Reference | Demo account | What to show |
-| --- | --- | --- |
-| PA-0001042 | Nurse reviewer | Check the two-hour deadline and two met criteria. Draft a request for the missing conservative care summary. |
-| PA-0001043 | Second physician | Review the evidence and the first physician's approval. Sign independently. |
-| PA-0001044 | Physician reviewer | Inspect the applied policy. Compare the retired edition with the current one when available. |
-| PA-0001045 | Nurse reviewer | Check all three citations before approving. On older versions, switch to Physician reviewer to approve. |
-
-The examples use synthetic PDFs and scripted findings. Setup starts no model calls or worker jobs. When an older edition has different criteria, its findings stay unclear. Without a retired version 1, PA-0001044 uses the published edition. Older API images may lack policy change alerts and re-analysis.
-
-- `make demo-status` shows the total case count, scenario states and feature limitations.
-- `make demo-seed` adds missing scenarios and keeps work in progress.
-- **`make demo-replace CONFIRM=<count>` removes every local case and its related records** after verifying a backup. Substitute the current total from `make demo-status`. Use this only on a disposable local stack when extra submissions must disappear. Policies, patient history, accounts and audit events remain.
-
-These commands expect demo accounts and one running API in the Compose project selected by Make. Replacement also checks that the API resolves the same project's database. Finish active jobs before a reset. Full replacement saves a private PostgreSQL data archive under `.artifacts/demo-backups/`. For recovery, load it into an isolated database with the same schema and empty case tables using `pg_restore --single-transaction --exit-on-error --data-only -d <database> <path-to-cases.dump>`.
+Use synthetic data only. An OpenAI-configured worker can incur charges immediately. Masked evidence and policy text can leave the machine. Masking can miss identifiers.
 
 ### Prepare only the policy demo
 
-Run **`make demo-policy-seed`**, then open [Policy library](http://localhost:3000/) as **System Admin**. Search for **TR-MRI** and open the draft for the **TRAINING** plan. This exercise is separate from the **DEMO-HEALTH** policies used by the four review cases.
+Run **`make demo-policy-seed`**, then open [Policy library](http://localhost:3000/) as **System Admin**. Search for **TR-MRI** and open the draft for the **TRAINING** plan. This exercise is separate from the **DEMO-HEALTH** policies used for case review.
 
 1. Compare the two criteria with [Training-MRI.pdf](dataset/synthetic_policies/Training-MRI.pdf) on page 1. The request note must explain the exam. The supporting report must give the examination date.
 2. In **Test search**, enter **supporting report** and open the matching page.
@@ -198,14 +119,14 @@ Setup uses a synthetic PDF with prepared rules and skips AI extraction. To demon
 
 ### First review on a disposable database
 
-The library starts empty. The following optional seed publishes 20 labelled synthetic editions and stages up to 10 matching local Medicare PDFs as drafts. Skip seeding to test extraction independently via **System Admin → Policy library → Upload policy**. Verify the rules and page references before publishing.
+The library starts empty. For a first review, publish policies before submitting a case. The following command publishes 20 labelled synthetic editions and stages up to 10 matching local Medicare PDFs as drafts. Skip seeding to test extraction independently via **System Admin → Policy library → Upload policy**. Verify the rules and page references before publishing.
 
 ~~~sh
 docker compose run --rm --no-deps migrate python -m app.cli.policy_seed --fixtures
 make demo-files
 ~~~
 
-Use a fresh output directory for the demo files.
+Run the file generator once per fresh output directory. Wait until the published MRI policy is ready.
 
 1. As **Provider**, submit `.artifacts/demo/fax.pdf` as expedited, then import the matching `portal.json` with **Import JSON (test)**.
 2. After OCR, switch to **Intake**. If two cases appear, compare the documents before merging. Verify that the original receipt time and 72-hour deadline survive.
@@ -233,7 +154,7 @@ Start the local stack first. For host-side UI checks install Node 22 and pnpm 9.
 | Combined | `make test` | Run backend and frontend checks |
 | Browser | `(cd frontend && pnpm browser:smoke)` | Exercise the local UI with Playwright |
 | FHIR API | `(cd backend/tests/bruno-fhir && bru run --env local --bail)` | Run the collection with Bruno CLI |
-| AI and clinical safety | `make quality` | Enforce the BM25 evaluation gate with both local models |
+| AI and clinical safety | `make quality` | Run the quality gate using the configured inference services |
 
 For individual browser scenarios run `(cd frontend && node tests/fhir.mjs)`, substituting the relevant [test file](frontend/tests/). See [Copilot checks](internal/engineering/copilot-checks.md) for Node 24 and live model requirements. The [frontend scripts](frontend/package.json) define no standalone lint command.
 
@@ -307,15 +228,17 @@ Compared with the assignment `AI-Powered_Prior_Authorization_Copilot.pdf` (pp. 4
 
 ## 8. Documentation
 
-Share only [customer materials](docs/customer/) externally. The remaining engineering and evidence links are for internal review.
+See the [demo guide](docs/customer/05-demo/README.md) for the review workflow and the [evaluation evidence index](internal/evidence/submission.md) for measured results, versions and limitations.
+
+The [release review](internal/evidence/submission.md) separates local checks from previous staging runs. See the [risk register](internal/readiness.md#residual-risks) for owners and planned mitigations.
 
 | Document | Description |
 | --- | --- |
-| [Presentation](docs/customer/01-presentation/PolicyLens_EN.pdf) · [Business case](docs/customer/02-business/business.md) · [User guide](docs/customer/04-user-guide/PolicyLens_User_Manual.pdf) | Walkthrough and illustrated workflows |
+| [Presentation](docs/customer/01-presentation/PolicyLens_EN.pdf) · [Business case](docs/customer/02-business/business.md) · [ROI calculator](docs/customer/02-business/PolicyLens_Weighted_ROI.html) · [User guide](docs/customer/04-user-guide/PolicyLens_User_Manual.pdf) | Walkthrough and illustrated workflows |
 | [AI design](docs/customer/03-architecture/ai-design.md) · [Security](docs/customer/03-architecture/security.md) · [Production proposal](docs/customer/03-architecture/production.md) | Evidence review, privacy and proposed deployment |
 | [Architecture and ADRs](internal/design/architecture.md) · [Clinical evidence ADR](internal/adr/0008-clinical-evidence.md) | Design choices and trade-offs |
 | [Backend](docs/backend/README.md) · [API reference](internal/engineering/api-endpoints.md) | Implementation and interfaces |
 | [Readiness](internal/readiness.md) | Capability matrix, release notes, limitations and residual risks |
-| [Release decision](internal/evidence/p0-08-release.md) · [Security checks](internal/evidence/m20-security.md) | Verification and remediation |
+| [Local checks](internal/evidence/runtime-hardening.md) · [Previous staging](internal/evidence/p0-08-release.md) | Verification and remediation |
 | [CI workflow](.github/workflows/release.yml) · [Release evidence](internal/engineering/release-evidence.md) · [Milestones](internal/evidence/milestones.md) | Gates, test reports and blocked runs |
-| [Operations](internal/engineering/operations.md) · [Tracing](internal/engineering/phoenix.md) · [Recovery drill](internal/evidence/m24-recovery.json) · [Load results](internal/evidence/m25-load.json) | Monitoring and recovery |
+| [Operations](internal/engineering/operations.md) · [Tracing](internal/engineering/phoenix.md) · [Recovery drill](internal/evidence/assessment-performance.md#recovery-drill-and-short-incident-review) · [Load results](internal/evidence/m25-load.json) | Monitoring and recovery |

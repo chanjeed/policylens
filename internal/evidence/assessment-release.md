@@ -1,6 +1,6 @@
-# PolicyLens | Submission review, 16 December 2026
+# PolicyLens | Historical review, 16 December 2026
 
-**Hold release.** This assessment covers a local working copy based on ad4d325 with uncommitted changes. The original comparison reported that all 445 entries for backend, frontend, ops and scripts matched between the isolated copy and the workspace. It excluded data, root configuration and credentials. The [snapshot record](assessment-performance.md#current-snapshot-and-method) preserves the manifest checksum. The [445-entry manifest](assessment-manifest.txt) matches that checksum. It identifies the historical snapshot, not the current checkout. No accuracy tuning was performed. The official seed pack is pending.
+**Decision on 16 December — hold.** See the [latest release notes](submission.md) for the subsequent review. This assessment covers a local working copy based on ad4d325 with uncommitted changes. The original comparison reported that all 445 entries for backend, frontend, ops and scripts matched between the isolated copy and the workspace. It excluded data, root configuration and credentials. The [snapshot record](assessment-performance.md#current-snapshot-and-method) preserves the manifest checksum. The [445-entry manifest](assessment-manifest.txt) matches that checksum. It identifies the historical snapshot, not the current checkout. No accuracy tuning was performed.
 
 ## Assignment page 6 delivery index
 

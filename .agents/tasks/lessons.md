@@ -1,5 +1,9 @@
 # Lessons
 
+- Keep preset clinical findings and signatures in automated tests. Use normal intake in live demonstrations, label historical results by evidence and keep packaging instructions out of audience materials.
+
+- Keep submission fixtures on the application's PostgreSQL setup. Verify them against an isolated, fresh PostgreSQL instance and leave the existing database and connection settings unchanged.
+
 - Verify a seeded case through the reviewer screen, including Patient context and prior decisions. A member ID alone does not populate the patient directory. Check both new setup and repair of earlier fixtures without resetting review work.
 
 - Re-capture user manual screens from the active frontend before publishing. Compare controls and role-specific actions with the rendered UI. Check presentations and companion pages for reused captures, remove superseded images and label simulated responses.

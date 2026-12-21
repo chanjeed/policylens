@@ -53,6 +53,6 @@ Use one worker in a synthetic-only `policylens-drill-*` Compose project. The dri
 
 In a synthetic-only `policylens-load-*` project, run `python3 ops/load.py --confirm-isolated-project --requests 12 --concurrency 2` for normal traffic and `python3 ops/load.py --confirm-isolated-project --requests 24 --concurrency 8` for a burst. Save intake counts, failures, submission conditions, throughput and intake P95. This measures intake without attachments. Report OCR, AI and chat timings separately. Include test conditions with any results at production user, request and page volumes.
 
-## Evaluator-provided seed pack
+## Current verification
 
-Record the version and source on receipt. Assess scope and PHI impact. Keep the root cause, patch diff, added regression tests and independent verification from a separate environment. The seed pack has yet to arrive.
+The [browser and gate report](../evidence/browser-gates.md) separates local results, image checks and outstanding release controls.
