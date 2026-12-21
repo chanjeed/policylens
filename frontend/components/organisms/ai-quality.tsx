@@ -45,7 +45,7 @@ function PhysicianFeedback({ feedback }: { feedback: Feedback }) {
   const groups = [["Feedback categories", feedback.reasons], ["Evaluation candidates", feedback.candidates]] as const;
   return <section className="panel grid min-w-0 gap-4 p-5" aria-labelledby="feedback-heading">
     <h2 id="feedback-heading">Physician feedback</h2>
-    <p className="muted text-sm">Final signatures on current documents · {feedback.total} case versions. These counts are independent of the selected evaluation. A difference from the AI recommendation does not establish an error.</p>
+    <p className="muted text-sm">Final signatures on current documents · {feedback.total} case versions. These counts can include scripted cases and reviews without a model call. Model evaluation results are reported separately.</p>
     {feedback.total > 0 ? <>
       <div className="grid gap-5 md:grid-cols-2">
         {groups.map(([title, counts]) =>
@@ -61,7 +61,7 @@ function PhysicianFeedback({ feedback }: { feedback: Feedback }) {
       </div>
       <div className="table-overflow">
         <table aria-label="Final physician decisions">
-          <thead><tr><th>AI at signing</th><th>Final decision</th><th>Case versions</th></tr></thead>
+          <thead><tr><th>Recommendation at signing</th><th>Final decision</th><th>Case versions</th></tr></thead>
           <tbody>{feedback.matrix.map(({ recommendation, outcome, count }) =>
             <tr key={recommendation + "/" + outcome}>
               <td>{feedbackLabels[recommendation] ?? label(recommendation)}</td><td>{label(outcome)}</td><td>{count}</td>

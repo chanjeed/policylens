@@ -478,7 +478,7 @@ function AnalysisNotice({ entry, refresh }: { entry: ReviewCase; refresh: () => 
     return <p className="notice" role="status">AI analysis is {entry.analysis_status}. This page updates automatically.</p>;
   }
   if (retry.isSuccess && entry.analysis_status === "completed") {
-    return <p className="notice" role="status">AI analysis completed. Review the updated case.</p>;
+    return <p className="notice" role="status">Analysis completed. Review the updated case.</p>;
   }
   if (entry.analysis_status !== "failed") return null;
 
@@ -655,6 +655,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
   const canAsk = session.capabilities.includes("copilot");
   const withdrawn = entry.status === "withdrawn";
   const showRecommendation = !withdrawn && canReview && Boolean(entry.ai_recommendation);
+  const modelAssisted = entry.recommendation_source === "model";
   const groups = groupCriteria(entry.criteria ?? []);
   const canJump = canDecide && (!nurse || entry.nurse_approval_blocker === null);
   const due = deadlineDisplay(entry.due_at, now);
@@ -845,11 +846,11 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
             {showRecommendation && (
               <aside className="panel detail-panel recommendation">
                 <div className="section-heading">
-                  <h2>{entry.policy_change ? "Previous AI recommendation" : "AI recommendation"}</h2>
+                  <h2>{modelAssisted ? "AI recommendation" : "Manual review required"}</h2>
                   {entry.policy_change ? <span className="badge badge-attention">Verify policy</span>
-                    : <Badge value={entry.ai_recommendation} />}
+                    : modelAssisted && <Badge value={entry.ai_recommendation} />}
                 </div>
-                {entry.policy_change && <p>{entry.policy_version && `Version ${entry.policy_version} · `}{label(entry.ai_recommendation)}</p>}
+                {entry.policy_change && <p>Previous policy{entry.policy_version && ` · Version ${entry.policy_version}`}{modelAssisted && ` · ${label(entry.ai_recommendation)}`}</p>}
                 {(!entry.analysis_status || entry.analysis_status === "completed") && (
                   <>
                     <RecommendationDetails groups={groups} openCitation={openCitation} onReview={() => reviewCriteria("attention")} />
@@ -861,7 +862,7 @@ export default function CaseDetail({ caseId }: { caseId: string }) {
                   </>
                 )}
                 <details className="workflow-help">
-                  <summary>How to verify this recommendation</summary>
+                  <summary>{modelAssisted ? "How to verify this recommendation" : "How to review this case"}</summary>
                   <p>A reviewer records the final decision.</p>
                   <p>Open Policy &amp; evidence. Compare the policy wording with the submitted record using the page links where available.</p>
                   <p>Needs attention groups criteria marked Not met or Unclear. Review all criteria to see the complete assessment before deciding.</p>

@@ -114,7 +114,7 @@ try {
   await page.getByRole("heading", { name: "Reviewer decision" }).waitFor();
   await click("Overview");
   // The shared worker may still be processing a higher-priority case.
-  await page.getByRole("heading", { name: "AI recommendation" }).waitFor({ timeout: 300000 });
+  await page.getByRole("heading", { name: /^(AI recommendation|Manual review required)$/ }).waitFor({ timeout: 300000 });
   const analyzed = await detail();
   assert.equal(analyzed.status, "needs_review");
   assert.equal(analyzed.documents.length, 1);

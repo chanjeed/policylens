@@ -58,6 +58,17 @@ try {
   };
   await page.goto("/cases/synthetic");
   const recommendation = page.locator(".recommendation");
+  for (const source of [undefined, "unknown", "no_model", "scripted"]) {
+    entry.recommendation_source = source;
+    await page.reload();
+    await recommendation.getByRole("heading", { name: "Manual review required", exact: true }).waitFor();
+    assert.equal(await recommendation.locator(".badge").count(), 0);
+    assert.doesNotMatch(await recommendation.innerText(), /Source unverified|No model call|Scripted demo|Model-assisted/);
+  }
+  entry.recommendation_source = "model";
+  await page.reload();
+  await recommendation.getByRole("heading", { name: "AI recommendation", exact: true }).waitFor();
+  assert.doesNotMatch(await recommendation.innerText(), /Model-assisted/);
   await recommendation.getByText("1 met · 1 not met · 1 unclear").waitFor();
   await page.getByText("Check the evidence for 2 flagged criteria.").waitFor();
   await checkContrast(page, [".case-guidance .primary", ".recommendation .badge", ".recommendation .citation-link"]);

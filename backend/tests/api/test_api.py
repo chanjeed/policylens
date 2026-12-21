@@ -32,6 +32,38 @@ def intake(client, *, external_id=None, urgency="standard"):
     return response.json()
 
 
+@pytest.mark.parametrize("metadata,stage,outcome,source", [
+    ({"fixture": "CASE-SYN-001-A"}, None, None, "scripted"),
+    ({"model_calls": 0}, None, None, "no_model"),
+    ({"model_calls": 1}, "generation", "recorded", "model"),
+    ({"model_calls": 1}, "embedding", "recorded", "unknown"),
+    ({"model_calls": 1}, "generation", "failed", "unknown"),
+    ({}, None, None, "unknown"),
+])
+def test_recommendation_source(user, sessions, metadata, stage, outcome, source):
+    case_id = intake(user("intake"))["id"]
+    path = f"/api/cases/{case_id}"
+    with sessions.begin() as db:
+        job = db.scalar(select(Job).where(Job.case_id == case_id))
+        job.status = "completed"
+        db.add(Analysis(case_id=case_id, document_version=1,
+                        result={"recommendation": "manual_review", **metadata}))
+        if stage:
+            db.add(Audit(case_id=case_id, actor_id="analysis-worker", actor_role="system",
+                         action="model_call", outcome=outcome, details={"job_id": job.id, "stage": stage}))
+    nurse = user("nurse")
+    assert nurse.get(path).json()["recommendation_source"] == source
+    for role in ("provider", "intake"):
+        response = user(role).get(path)
+        assert response.status_code == 200 and "recommendation_source" not in response.json()
+    if source == "model":
+        with sessions.begin() as db:
+            db.get(Case, case_id).document_version = 2
+            db.add(Analysis(case_id=case_id, document_version=2,
+                            result={"recommendation": "manual_review", "model_calls": 1}))
+        assert nurse.get(path).json()["recommendation_source"] == "unknown"
+
+
 @pytest.mark.parametrize("role,state", [("provider", "pended_info"), ("intake", "awaiting_second_review")])
 def test_withdraw_open_case(user, sessions, role, state):
     case_id = intake(user("intake"))["id"]

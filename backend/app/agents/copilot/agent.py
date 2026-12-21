@@ -181,10 +181,11 @@ def criteria_answer(case, result, documents, *, pending_only=False):
     status = ("Evidence is missing, unclear, or does not satisfy one or more criteria." if pending
               else "The published criteria have been matched with evidence. A reviewer must confirm the decision.")
     recommendation = result.get("recommendation")
+    source = "Scripted demo" if result.get("fixture") else "Recorded review"
     if recommendation in {"approve", "approved"}:
-        heading += "AI recommendation: approval. "
+        heading += f"{source} recommends approval. "
     elif recommendation == "manual_review":
-        heading += "AI recommendation: manual review. "
+        heading += f"{source} recommends manual review. "
     lines, citations = [heading + status], []
     flags = result.get("review_flags", [])
     if "public_policy_review_required" in flags:

@@ -124,6 +124,7 @@ export interface ReviewCase {
   analysis_status?: "queued" | "running" | "failed" | "completed";
   can_retry_analysis?: boolean;
   ai_recommendation?: string | null;
+  recommendation_source?: "scripted" | "model" | "no_model" | "unknown" | null;
   local_fallback?: boolean;
   clinical_summary?: Citation[];
   final_decision?: string | null;

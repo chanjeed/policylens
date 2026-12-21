@@ -11,7 +11,7 @@ try {
   const current = { ...previous, record_id: "new", version: "1-eval1215", effective_date: "2026-12-12" };
   const entry = {
     id: "demo", status: "ready", document_version: 1, analysis_status: "completed",
-    ai_recommendation: "approve", policy_version: "1", applied_policy: previous,
+    ai_recommendation: "approve", recommendation_source: "scripted", policy_version: "1", applied_policy: previous,
     policy_change: { reason: "edition_changed", previous_status: "retired", current, can_reanalyze: true },
   };
   const posts = [];
@@ -35,7 +35,9 @@ try {
   const warning = page.getByRole("region", { name: "Policy version changed" });
   await warning.getByText(/Version 1 .*retired/).waitFor();
   await warning.getByText(/1-eval1215/).waitFor();
-  await page.getByText("Previous AI recommendation").waitFor();
+  await page.getByRole("heading", { name: "Manual review required", exact: true }).waitFor();
+  await page.locator(".recommendation").getByText("Verify policy").waitFor();
+  assert.equal(await page.locator(".recommendation").getByText(/Approve|Scripted demo/).count(), 0);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.locator("#outcome").selectOption("approved");
   await page.locator("#decision-reason").fill("Synthetic decision");
@@ -57,9 +59,10 @@ try {
   assert.equal(await page.locator("#decision-reason").inputValue(), "Synthetic decision");
   assert(await button("Record decision").isDisabled());
   Object.assign(entry, { status: "ready", analysis_status: "completed", applied_policy: current,
-    policy_version: current.version, ai_recommendation: "approve" });
+    policy_version: current.version, ai_recommendation: "approve", recommendation_source: "model" });
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-  await page.getByRole("heading", { name: "AI recommendation" }).waitFor();
+  await page.getByRole("heading", { name: "AI recommendation", exact: true }).waitFor();
+  assert.equal(await page.getByText(/Model-assisted|Scripted demo|Manual review required/).count(), 0);
   assert.equal(await button("Re-analyze case").count(), 0);
   Object.assign(entry, { applied_policy: null, policy_version: null, status: "needs_review",
     policy_change: { reason: "new_match", previous_status: null, current, can_reanalyze: true } });
