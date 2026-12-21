@@ -12,7 +12,7 @@ After the change, the [200-case synthetic evaluation](../../backend/evals/final-
 
 | Stage | Proposed evidence required to advance | Proposed decision participants |
 |---|---|---|
-| Prototype | M16 assessment materials, dependency reassessment for the current candidate and hosted CI results | Platform and Security |
+| Prototype | Dependency reassessment for the current candidate and hosted CI results | Platform and Security |
 | Staging | Records of access control, load, restore and rollback exercises under production-like conditions | Operations and Privacy |
 | Shadow | Legal and clinical approval before using real data, plus a comparison that does not influence existing decisions | Clinical lead |
 | Limited pilot | Work time by reviewer, extra effort from unnecessary holds, missed deadline rate and actual unit cost | Operations lead and Finance |
@@ -38,7 +38,7 @@ Names, deputies, contact details and approval authority remain open. Obtain each
 | Unverified assumption | Source and evidence | Decision affected |
 |---|---|---|
 | The assignment's 20,000 cases per day and threefold Monday peak match actual operations | Intake distribution by weekday and hour from Operations | Capacity and cost |
-| Assistance saves three minutes on average | Reviewer comparison and correction time | ROI and workflow scope |
+| Weighted time saved reaches 14 min 36 sec per assisted case | Reviewer comparison and correction time | ROI and workflow scope |
 | External models are permitted | Contract review by Legal and Privacy | Hosting and transmission boundaries |
 | The scope of nurse approvals can be defined | Clinical lead's review of procedures and credentials | Permissions and second review |
 | Deadlines can be adjusted while awaiting documents | Operations lead's deadline rules | Missed deadline calculation |
@@ -191,20 +191,19 @@ The same case detail screen adapts to each role. Intake emphasizes fields requir
 
 In the [200-case synthetic evaluation](../../backend/evals/final-20261215.md), incorrect approvals fell from 3 to 0 after the change, unnecessary holds rose from 13 to 14 and approval recall fell from 63.9% to 61.1%. Time savings in actual operations and safety on unseen cases remain unverified.
 
-#### Internal sensitivity analysis
+#### First-year sensitivity analysis
 
-The [presentation scenario](../../docs/customer/02-business/business.md) illustrates gross capacity at 5 million requests per year, $50 per hour and $515,923 in annual cloud and model costs. The internal model below uses a different volume and hourly cost, partial adoption, realization, integration and operating costs. Do not present the two scenarios as the same financial estimate.
+Use the [phased rollout assumptions](../../docs/customer/02-business/business.md) and [interactive calculator](../../docs/customer/02-business/PolicyLens_Weighted_ROI.html) for planning. All projections use equal quarterly volumes. Staff time, case mix and usable capacity require pilot measurements.
 
-All inputs are assumptions. Hold monthly volume at 440,000 cases (the assignment's 20,000 per day × an assumed 22 days), labor at USD 40 per hour, upfront cost at USD 500,000 and monthly cost at USD 50,000. The realization rate is the share of time saved that can reduce overtime or increase throughput. The labor value of time saved may exceed actual cash savings.
+| Input | Year-one estimate |
+| --- | ---: |
+| Eligible cases at 33% of 5,280,000 | 1,742,400 |
+| Assisted cases at 5%, 15%, 30% and 50% quarterly adoption | 435,600 |
+| Weighted saving at a 60/30/10 mix of 20/110/200-page packets | 876.188 seconds per assisted case |
+| Capacity value at $23.67 per hour and 50% realization | $1,254,732 |
+| Setup, operating staff, cloud and AI | $1,166,048 |
+| Net value divided by investment | 7.6% |
 
-Monthly benefit = volume × adoption × net minutes saved per assisted case ÷ 60 × hourly labor cost × realization rate. First-year ROI = (12 × monthly net benefit − upfront cost) ÷ (upfront cost + 12 × monthly cost). Assume constant adoption from month one.
-
-| Scenario | Minutes saved | Adoption | Realization rate | Monthly benefit (USD) | Monthly net benefit (USD) | First-year ROI | Payback in months |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Conservative | 1 | 40% | 25% | 29,333 | −20,667 | −68.0% | No payback |
-| Base | 3 | 70% | 50% | 308,000 | 258,000 | 236.0% | 1.94 |
-| Optimistic | 4 | 80% | 60% | 563,200 | 513,200 | 514.4% | 0.97 |
-
-Replace the upfront assumption with estimates for development, integration, migration and training. Estimate monthly costs for compute, databases, document storage and backups, OCR, AI, monitoring, maintenance and clinical evaluation. Compare in-house and external options over the same period and volume.
+Fixed costs enter the calculation once. Annual value equals assisted volume multiplied by seconds saved, hourly wage and realization share, divided by 3,600. One extra minute per assisted case costs about $85,922 in projected capacity, leaving a return of about 0.2%. Re-estimate the rollout by quarter if the channel mix or staffing differs. Use actual wages by role and count additional reviews and integration costs before expansion.
 
 Calculate costs separately for analysis and Copilot. Multiply input and output token counts by their respective rates and include retries, retrieval and OCR. Include failed attempts in total variable cost, divide by successes and multiply by 1,000 to obtain cost per 1,000 successes. Report this metric as undefined if there are no successes. Finance and Operations should separate volume and unit cost effects in monthly budget variances and check retry rates and context length when unit costs rise.
