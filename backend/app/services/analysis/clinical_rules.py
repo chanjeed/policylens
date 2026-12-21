@@ -25,11 +25,33 @@ def evaluate_support(
         return status, "evidence_conflict"
     if status != "met":
         return status, "unchanged"
+    if criterion.any_of and _denied_finding(path_text, body, passages):
+        return "not_met", "evidence_conflict"
     if not count_supported(path_text, body):
         return "unclear", "unsupported_count"
     if _missing_context(path_text, body):
         return "unclear", "weak_support"
     return status, _support_reason(path_text, body, bool(criterion.any_of))
+
+
+def _denied_finding(path: str, body: str, passages: list[Passage]) -> bool:
+    """Require a direct denial of the entire finding, with no competing mention."""
+    rule = path.casefold().rstrip(".").removesuffix(" for the current episode")
+    match = re.fullmatch(r"an? ([a-z-]+(?: [a-z-]+){1,9})", rule)
+    if not match or NEGATIVE.search(rule) or re.search(r"\b(and|unless|if|except|with|from|of)\b", rule):
+        return False
+    finding = match[1]
+    quote = body.casefold().rstrip(".")
+    # Accept a standalone assertion or an explicit report following a separate observation.
+    prefix = r"(?:(?:recorded |clinical )?observation )?"
+    report = (r"(?:the (?:note|clinician) (?:documents [a-z -]+ and )?"
+              r"(?:explicitly )?(?:states|reports|confirms) that )?")
+    if not re.fullmatch(prefix + report + r"there is no " + re.escape(finding), quote):
+        return False
+    if re.search(r"\b(if|prior|previous|possible|uncertain|disputed|family|historical|not)\b", quote):
+        return False
+    noun = re.compile(r"\b" + re.escape(finding.split()[-1]) + r"s?\b", re.I)
+    return sum(len(noun.findall(p.text)) for p in passages) == 1
 
 
 def _conflicting_fusion_request(path_text: str, body: str, passages: list[Passage]) -> bool:

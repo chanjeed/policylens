@@ -63,7 +63,15 @@ For clinical_sources select up to five distinct evidence IDs covering the condit
 treatment, findings, request and conflicts. Use [] if unsupported.
 Never identify a patient, invent a source or decide authorization.
 """
-PATH_INSTRUCTIONS = "\nAssess each numbered alternative on its own evidence. One failed path does not veto another.\n"
+PATH_INSTRUCTIONS = """
+Assess each numbered alternative independently, even when two paths cite the same sentence.
+For a minimum duration, compare completed treatment in the current episode with the minimum.
+An explicit total below the minimum is not_met. A missing or uncertain total is unclear.
+For a path that requires a finding, "no X or Y" denies both X and Y. Mark that path
+not_met when the finding is explicitly absent, unclear if it is not discussed.
+Never mark an exception met just because the standard path fails.
+One failed path does not veto another. All alternatives can be not_met.
+"""
 
 
 class Finding(BaseModel):
@@ -94,6 +102,10 @@ class Selections(BaseModel):
     clinical_sources: list[str] = Field(default_factory=list, max_length=5)
 
 
+_ADMIN_FIELD = re.compile(r"(?:service code|plan id|diagnosis codes?)\s*:\s*[\w.,-]+", re.I)
+_REQUEST_FIELD = re.compile(r"requested (?:service|procedure)\s*:", re.I)
+
+
 def evidence_sources(passages: list[Passage], pages: dict[tuple[str, int], str]) -> dict[str, tuple[str, str]]:
     """Preserve adjacent statements (including contradictions) across wrapped lines."""
     sources = {}
@@ -107,7 +119,14 @@ def evidence_sources(passages: list[Passage], pages: dict[tuple[str, int], str])
         sentences = []
         for paragraph in paragraphs:
             text = normalize_text(paragraph)
-            if text and text in passage.text:
+            if not text or text not in passage.text:
+                continue
+            # Split only a block of coded form fields. Keep clinical qualifiers with the request.
+            lines = paragraph.strip().splitlines()
+            if (len(lines) > 1 and _REQUEST_FIELD.match(lines[-1].strip())
+                    and all(_ADMIN_FIELD.fullmatch(line.strip()) for line in lines[:-1])):
+                sentences.extend((normalize_text(" ".join(lines[:-1])), normalize_text(lines[-1])))
+            else:
                 sentences.append(text)
         # Chunk boundaries may cut through paragraphs. Keep all ranked text visible.
         if " ".join(sentences) != passage.text or any(len(s) > 480 for s in sentences):

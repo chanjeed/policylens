@@ -7,7 +7,7 @@ from app.core.paths import ROOT
 import pytest
 
 from app.services.analysis.assessment import Finding, Findings, Selections, evidence_sources, resolve_selections
-from app.services.analysis.clinical_rules import check_evidence
+from app.services.analysis.clinical_rules import check_evidence, evaluate_support
 from app.services.analysis.clinical_summary import clinical_summary, selected_excerpts
 from app.services.analysis.pipeline import analyze_case
 from app.services.analysis.review import finalize_review, validate_criteria
@@ -65,6 +65,26 @@ def test_duration_on_standalone_and_alternative_paths(duration, expected):
         assert review_met_quote(rule, quote, alternatives)["recommendation"] == expected
 
 
+@pytest.mark.parametrize("quote,other,denied", [
+    ("There is no new or progressive rash.", "", True),
+    ("The clinician reports that there is no new or progressive rash.", "", True),
+    ("The note documents two completed days of therapy and explicitly states that "
+     "there is no new or progressive rash.", "", True),
+    ("There is no new rash.", "", False),
+    ("There is no new or progressive rash today, but findings are disputed.", "", False),
+    ("It is uncertain whether there is no new or progressive rash.", "", False),
+    ("A previous episode had no new or progressive rash.", "", False),
+    ("There is no new or progressive rash.", "A new rash is documented.", False),
+    ("A new or progressive rash is present.", "", False),
+])
+def test_only_direct_uncontested_denial_can_reverse_an_alternative(quote, other, denied):
+    path = "A new or progressive rash for the current episode."
+    criterion = replace(POLICY.criteria[1], any_of=("At least three days of therapy.", path))
+    passages = [Passage("P1", "doc", 1, quote), Passage("P2", "doc", 2, other)]
+    outcome = evaluate_support(POLICY, criterion, path, quote, "met", passages)
+    assert (outcome == ("not_met", "evidence_conflict")) == denied
+
+
 def test_one_meaningful_shared_word_is_sufficient_but_an_unrelated_quote_is_not():
     rule = "The note specifies a measurable mobility goal."
     assert review_met_quote(rule, "The goal is to walk 100 meters independently.")["recommendation"] == "approve"
@@ -82,6 +102,30 @@ def test_device_difficulty_needs_explicit_context(quote, expected):
     rule = "The note documents difficulty using an existing handheld device after observed instruction."
     assert review_met_quote(rule, quote)["recommendation"] == expected
     assert review_met_quote("Successful handheld device use.", quote)["recommendation"] == "manual_review"
+
+
+@pytest.mark.parametrize("order_text", [
+    "Requested service: Occupational therapy.",
+    "Requested procedure: Ultrasound only if symptoms persist.",
+])
+def test_request_field_has_a_separate_verbatim_source(order_text):
+    fields = "Plan ID: PLAN-A\nDiagnosis codes: Z01.0"
+    raw = f"{fields}\n{order_text}"
+    passage = Passage("P1", "doc", 2, " ".join(raw.split()))
+    sources = evidence_sources([passage], {("doc", 2): raw})
+    assert sources == {"P1S1": ("P1", " ".join(fields.split())), "P1S2": ("P1", order_text)}
+
+
+@pytest.mark.parametrize("raw", [
+    "Prior episode only\nRequested service: Ultrasound.",
+    "Service code: US\nRequested service: Ultrasound\nonly if symptoms recur.",
+    "Diagnosis codes: Z01.0\nRequested service: Ultrasound. Order withdrawn.",
+])
+def test_request_keeps_context_and_contradictions(raw):
+    passage = Passage("P1", "doc", 2, " ".join(raw.split()))
+    sources = evidence_sources([passage], {("doc", 2): raw})
+    assert any("Ultrasound" in quote and ("only" in quote or "withdrawn" in quote)
+               for _, quote in sources.values())
 
 
 def test_observation_heading_preserves_device_evidence():
