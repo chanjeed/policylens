@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from app.cli.policy_seed import initial_policies
 from app.database.models import (
     Analysis, Audit, Case, Decision, Document, HistoricalDecision, Job, Patient,
-    PolicyVersion, ReviewerNote, now,
+    PolicyVersion, ReviewerNote, Submission, now,
 )
 from app.privacy import dataset_root
 from app.services.policies.library import Definition
@@ -62,6 +62,52 @@ def demo_library(demo, sessions):
                 break
         db.flush()
     return demo
+
+
+def test_submission_cohort(sessions, user, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    from app.core.time import utc
+    from app.database.models.cases import CaseNumberCounter
+    from submission_demo import seed_submission
+    from review_demo import status
+
+    with sessions.begin() as db:
+        seed_submission(db)
+    with sessions.begin() as db:
+        rows = db.scalars(select(Case).order_by(Case.number)).all()
+        assert [c.number for c in rows] == [1042, 1043, *range(1046, 1051), *range(1052, 1063)]
+        assert len({c.member_id for c in rows}) == 18
+        assert db.scalar(select(func.count()).select_from(Patient)) == 18
+        assert db.scalar(select(func.count()).select_from(HistoricalDecision)) == 20
+        assert db.scalar(select(Analysis.id)) is None
+        assert db.scalar(select(Decision.id)) is None
+        assert set(db.scalars(select(Submission.case_id))) == {case.id for case in rows}
+        assert set(db.scalars(select(Job.case_id).where(Job.status == "queued"))) == {case.id for case in rows}
+        assert len(set(db.scalars(select(Document.sha256)))) == 17
+        assert rows[0].urgency == "expedited"
+        assert rows[1].status == "received"
+        status(db)
+        assert "'queued': 18" in capsys.readouterr().out
+        assert db.get(CaseNumberCounter, 1).last_number == 1062
+        assert db.scalar(select(func.count()).select_from(PolicyVersion).where(
+            PolicyVersion.status == "published")) == 20
+    nurse = user("nurse")
+    for case in rows:
+        profile = nurse.get(f"/api/cases/{case.id}").json()["patient_context"]
+        assert profile["age"] >= 18 and profile["gender"] and profile["total"] >= 1
+        assert utc(case.deadline_at) > now()
+    with pytest.raises(ValueError, match="Existing data"), sessions.begin() as db:
+        seed_submission(db)
+
+
+def test_submission_preserves_existing_library(demo, sessions):
+    from submission_demo import seed_submission
+
+    with pytest.raises(ValueError, match="empty policy library"), sessions.begin() as db:
+        seed_submission(db)
+    with sessions.begin() as db:
+        assert db.scalar(select(func.count()).select_from(PolicyVersion)) == 2
+        assert db.scalar(select(Case.id)) is None
 
 
 def test_showcase_first_page(demo_library, sessions):

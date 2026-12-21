@@ -6,7 +6,7 @@ export COMPOSE_FILE ?= compose.yaml
 .PHONY: help setup build stop logs smoke demo-files test test-backend test-frontend quality
 .PHONY: fax-demo fax-up fax-send fax-logs fax-stop
 .PHONY: demo demo-repair-diagnoses demo-status demo-seed demo-reset demo-replace
-.PHONY: demo-seed-all demo-reset-all
+.PHONY: demo-seed-all demo-reset-all submission-demo
 .PHONY: demo-policy-status demo-policy-seed demo-policy-reset
 .PHONY: start restart status
 .PHONY: version version-check version-patch version-minor version-major version-set
@@ -75,6 +75,14 @@ logs: ## Follow recent service logs (Ctrl-C to exit)
 smoke: ## Check the stack and models, creating a synthetic request
 	COMPOSE_COMMAND="$(COMPOSE)" bash ops/check_stack.sh
 
+submission-demo:
+	@case "$$COMPOSE_PROJECT_NAME" in policylens-submission-?*) ;; *) echo "Expected an isolated demo project." >&2; exit 1 ;; esac
+	@$(MAKE) --no-print-directory demo
+
+demo: ## Submit synthetic cases for analysis on an empty local stack (paid with OpenAI)
+	@test ! -f .artifacts/compose.mk && test "$$COMPOSE_FILE" = compose.yaml || { echo "Expected an isolated stack without local Compose overrides." >&2; exit 1; }
+	@docker compose -f compose.yaml exec -T -e PYTHONPATH=/workspace/backend api python -B /workspace/scripts/submission_demo.py --empty-submission-db
+
 demo-files: ## Prepare synthetic review files in .artifacts/demo
 	$(COMPOSE) exec -T api python /workspace/scripts/verify_fixtures.py
 	$(COMPOSE) exec -T api python /workspace/scripts/prepare_demo.py --output /tmp/m26-demo
@@ -89,23 +97,15 @@ demo-rebalance: ## Back up, swap 14 legacy demo cases and reanalyze three (paid 
 demo-repair-diagnoses: ## Correct legacy demo diagnoses and queue reanalysis (paid with OpenAI)
 	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh repair-diagnoses
 
-demo: ## Reset four scripted cases and fill 44 worker cases (paid with OpenAI)
-	@$(COMPOSE) exec -T worker python -c 'import os; print("Analysis worker:", os.getenv("POLICYLENS_GENERATION_PROVIDER", "ollama"))'
-	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh $(if $(filter 1,$(REPLACE_FRONT)),demo-migrate,demo)
-
-demo-seed-all: ## Add missing demo cases and TR-MRI without losing progress
-demo-reset-all: ## Back up cases and policies, replace ALL cases with PA-0001042..45 and keep ONLY published SYN-001 through SYN-011
-
-demo-status: ## Show the local review queue and four demo scenarios
-demo-seed: ## Add missing review scenarios without undoing decisions
-demo-reset: ## Recreate only the four scripted review cases
-demo-replace: ## Back up and replace ALL local cases (CONFIRM=<current count>)
+demo-status: ## Show current review queue and analysis progress
+demo-seed-all demo-reset-all demo-seed demo-reset demo-replace:
+	@echo "Scripted review cases are restricted to automated tests." >&2; exit 1
 
 demo-policy-status: ## Show the training draft and MRI review policy versions
 demo-policy-seed: ## Add the TR-MRI training draft without undoing edits
 demo-policy-reset: ## Recreate only the managed TR-MRI draft
 
-demo-seed-all demo-reset-all demo-status demo-seed demo-reset demo-replace demo-policy-status demo-policy-seed demo-policy-reset:
+demo-status demo-policy-status demo-policy-seed demo-policy-reset:
 	@COMPOSE_COMMAND="$(COMPOSE)" bash scripts/review_demo.sh $(@:demo-%=%)
 
 FAX_COUNT ?= 3

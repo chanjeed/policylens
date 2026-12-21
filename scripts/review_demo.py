@@ -7,9 +7,7 @@ from importlib.util import find_spec
 from io import BytesIO
 import json
 import os
-from pathlib import Path
 import sys
-import time
 from textwrap import wrap
 
 from pypdf import PdfReader
@@ -95,9 +93,9 @@ def member_id(ref):
     return f"review-demo-{ref[-4:]}"
 
 
-def seed_patient_history(db):
+def seed_patient_history(db, refs=SCENARIOS):
     patients, decisions = {}, {}
-    for ref in SCENARIOS:
+    for ref in refs:
         birth, gender, history = PATIENTS[ref]
         member = member_id(ref)
         patients[member] = {
@@ -380,7 +378,7 @@ def front_pdf(number, policy):
     return data.getvalue()
 
 
-def seed_front(db):
+def seed_front(db, numbers=FRONT):
     from app.workflows.case_intake import intake_fax, intake_json
 
     policies = json.loads((dataset_root() / "synthetic_policies/policies.json").read_text())
@@ -388,7 +386,8 @@ def seed_front(db):
     existing = {c.id: c for c in db.scalars(select(Case))}
     by_number = {c.number: c for c in existing.values()}
     added = 0
-    for number, (channel, code) in FRONT.items():
+    for number in numbers:
+        channel, code = FRONT[number]
         key = f"demo-front-{number}"
         current = by_number.get(number)
         if current:
@@ -597,21 +596,18 @@ def repair_diagnoses(db):
 def status(db):
     rows = db.scalars(select(Case)).all()
     states = {row.external_id: row for row in rows if row.provider_id == PROVIDER}
-    print(f"Local cases: {len(rows)}. Only the four scripted scenarios below use reference labels.")
+    print(f"Local cases: {len(rows)}.")
+    references = [*SCENARIOS, *AI_TARGETS, *(f"demo-front-{n}" for n in FRONT)]
     jobs = db.execute(select(Job.status, func.count()).join(Case, Case.id == Job.case_id)
-                      .join(Submission, Submission.case_id == Job.case_id)
-                      .where(Submission.provider_id == PROVIDER,
-                             ((Submission.channel == "portal") & Submission.request_key.in_(AI_TARGETS.keys()))
-                             | Case.external_id.in_([f"demo-front-{n}" for n in FRONT]),
+                      .where(Case.provider_id == PROVIDER, Case.external_id.in_(references),
                              Job.document_version == Case.document_version)
                       .group_by(Job.status)).all()
     if jobs:
         print("AI demo current jobs:", dict(jobs))
-    for ref, (_, description) in SCENARIOS.items():
-        if ref == "MRI-1045" and not nurse_can_approve(db):
-            description = "Nurse: verify citations. Physician: approve (older API)."
+    for ref in SCENARIOS:
         row = states.get(ref)
-        print(f"{row.case_number if row else 'unseeded'}  {row.status if row else 'absent':23} {description}")
+        if row:
+            print(f"{row.case_number}  {row.status:23} {row.service_code or 'processing'}")
     for number in FRONT:
         row = states.get(f"demo-front-{number}")
         if row:
@@ -627,6 +623,8 @@ if __name__ == "__main__":
             or engine.url.host != "db" or engine.url.database != "policylens"):
         sys.exit("Expected the local PolicyLens demo database.")
     action, *args = sys.argv[1:]
+    if action not in {"status", "snapshot", "rebalance", "repair-diagnoses"}:
+        sys.exit("Scripted recommendations are restricted to automated tests.")
     try:
         with SessionLocal.begin() as db:
             if action in {"status", "snapshot"}:
@@ -638,34 +636,12 @@ if __name__ == "__main__":
                     count = db.scalar(text("SELECT count(*) FROM cases"))
                     print(f"{count}:{snapshot(db, count, library=True)}")
             else:
-                if action in {"seed-all", "reset-all"}:
-                    pdf = Path(__file__).resolve().parents[1] / "dataset/synthetic_policies/Training-MRI.pdf"
-                    apply_all(db, action.removesuffix("-all"), pdf.read_bytes(),
-                              int(args[0]) if args else None, args[1] if len(args) > 1 else None)
-                elif action == "rebalance":
+                if action == "rebalance":
                     added = rebalance(db, int(args[0]), args[1])
-                    db.flush()
                 elif action == "repair-diagnoses":
                     added = repair_diagnoses(db)
-                    db.flush()
-                elif action in {"demo", "demo-migrate"}:
-                    if action == "demo-migrate":
-                        migrate_front(db, int(args[0]), args[1])
-                    added = prepare_demo(db, showcase=True)
-                    db.flush()
-                elif action != "status":
-                    apply(db, action, int(args[0]) if args else None, args[1] if len(args) > 1 else None)
                 status(db)
-        if action in {"demo", "demo-migrate", "repair-diagnoses", "rebalance"}:
+        if action in {"repair-diagnoses", "rebalance"}:
             print(f"Queued {added} analysis jobs. Check make demo-status.", flush=True)
-        if action in {"demo", "demo-migrate"}:
-            deadline = time.monotonic() + 600
-            while time.monotonic() < deadline:
-                with SessionLocal.begin() as db:
-                    if finish_front(db):
-                        break
-                time.sleep(2)
-            else:
-                sys.exit("First page still processing. Check worker and rerun make demo.")
     except ValueError as error:
         sys.exit(str(error))
